@@ -841,9 +841,36 @@ function renderLudo(s) {
   }
   const yards=Object.entries(s.players).map(([id,p])=>`<div class="ludo-yard" style="background:${({red:'#fecaca',blue:'#bfdbfe',green:'#bbf7d0',yellow:'#fef08a'})[p.color]}"><b>${p.color.toUpperCase()} · ${escapeHtml(p.name)}</b><div class="row" style="justify-content:center">${p.tokens.map((pos,i)=>`<button class="ludo-token ${p.color}" ${id!==myId||!isMine||!s.rolled?'disabled':''} onclick="ludoMove(${i})">${i+1}${pos===-1?' · YARD':pos===57?' · HOME':' · '+pos}</button>`).join('')}</div><small>${p.tokens.filter(x=>x===57).length}/4 home</small></div>`).join('');
   const canRoll=isMine&&!s.rolled&&!s.winner;
-  $("gameContent").innerHTML=`<div class="ludo-controls"><h3>${current?escapeHtml(current.name):'Player'}'s turn</h3><div class="ludo-dice">${s.dice||'🎲'}</div><button class="green" onclick="ludoRoll()" ${canRoll?'':'disabled'}>ROLL DICE</button><p>${escapeHtml(s.lastAction)}</p><p class="muted">${isMine?(s.rolled?'Choose one of your tokens.':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p></div><div class="ludo-board" style="grid-template-columns:repeat(15,minmax(12px,1fr));grid-template-rows:repeat(15,minmax(12px,1fr))">${cells.join('')}</div><h3>Players</h3>${yards}${s.winner?`<h2>🏆 ${escapeHtml(s.players[s.winner].name)} wins Ludo!</h2>`:''}`;
+  $("gameContent").innerHTML=`<div class="ludo-controls"><h3>${current?escapeHtml(current.name):'Player'}'s turn</h3><div class="ludo-dice">${s.dice||'🎲'}</div><button type="button" id="ludoRollButton" class="green" onclick="ludoRoll()" ${canRoll?'':'disabled'}>ROLL DICE</button><p>${escapeHtml(s.lastAction)}</p><p class="muted">${isMine?(s.rolled?'Choose one of your tokens.':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p></div><div class="ludo-board" style="grid-template-columns:repeat(15,minmax(12px,1fr));grid-template-rows:repeat(15,minmax(12px,1fr))">${cells.join('')}</div><h3>Players</h3>${yards}${s.winner?`<h2>🏆 ${escapeHtml(s.players[s.winner].name)} wins Ludo!</h2>`:''}`;
 }
-function ludoRoll(){socket.emit('ludo:roll');}
+function ludoRoll(){
+  if (!socket.connected) {
+    toast("Not connected to the game server. Please wait and try again.");
+    return;
+  }
+  if (!room || room.game !== "ludo") {
+    toast("Ludo game is not active. Please rejoin the room.");
+    return;
+  }
+  const state = room.state;
+  const activePlayerId = state?.turnOrder?.[state.turn];
+  if (activePlayerId !== myId) {
+    toast("It is not your turn yet. Wait for your turn to roll.");
+    return;
+  }
+  if (state.rolled) {
+    toast("You already rolled. Select one of your tokens.");
+    return;
+  }
+  const button = $("ludoRollButton");
+  if (button) button.disabled = true;
+  socket.emit("ludo:roll", result => {
+    if (!result?.ok) {
+      toast(result?.message || "The dice roll was not accepted. Please try again.");
+      if (button && room?.state && room.state.turnOrder[room.state.turn] === myId && !room.state.rolled) button.disabled = false;
+    }
+  });
+}
 function ludoMove(i){socket.emit('ludo:move',i);}
 
 function stopLocalLoops() {

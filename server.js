@@ -590,25 +590,36 @@ io.on("connection", socket => {
   });
 
   // LUDO: ROLL DICE
-  socket.on("ludo:roll", () => {
+  socket.on("ludo:roll", ack => {
+    const reply = (ok, message) => {
+      if (typeof ack === "function") ack({ ok, message });
+      if (!ok) sendError(socket, message);
+    };
     const room = getRoom(socket);
     const playerId = getPlayerId(socket);
-    if (!room || room.game !== "ludo" || room.state.winner) return;
+    if (!room || room.game !== "ludo" || !room.state) {
+      return reply(false, "Ludo room not found. Please rejoin the room.");
+    }
     const s = room.state;
+    if (s.winner) return reply(false, "The Ludo game has finished.");
     const currentId = s.turnOrder[s.turn];
-    if (playerId !== currentId) return sendError(socket, "Wait for your Ludo turn.");
-    if (s.rolled) return sendError(socket, "Choose one of your available tokens.");
-    s.dice = 1 + Math.floor(Math.random() * 6);
+    if (!s.players[playerId]) return reply(false, "Your player is not in this Ludo game. Rejoin the room.");
+    if (playerId !== currentId) return reply(false, `It is ${s.players[currentId]?.name || "another player's"} turn. Please wait.`);
+    if (s.rolled) return reply(false, "You already rolled. Select one of your tokens.");
+
+    s.dice = Math.floor(Math.random() * 6) + 1;
     s.rolled = true;
     const tokens = s.players[playerId].tokens;
     const canMove = tokens.some(pos => pos === -1 ? s.dice === 6 : pos + s.dice <= 57);
     s.lastAction = `${s.players[playerId].name} rolled ${s.dice}${canMove ? ". Choose a token." : ". No valid move."}`;
     if (!canMove) {
       s.rolled = false;
+      s.dice = null;
       s.turn = (s.turn + 1) % s.turnOrder.length;
       s.lastAction += " Turn passed.";
     }
     emitRoom(room);
+    reply(true, canMove ? "Dice rolled. Choose a token." : "No valid move. Turn passed.");
   });
 
   // LUDO: MOVE TOKEN
