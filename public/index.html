@@ -39,18 +39,24 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
 .ludo-cell{background:#fff;display:flex;align-items:center;justify-content:center;position:relative;min-width:0;min-height:0;border:1px solid #e2e8f0}
 .ludo-cell.track{background:#fff}
 .ludo-cell.red{background:#ef4444}.ludo-cell.blue{background:#3b82f6}.ludo-cell.green{background:#22c55e}.ludo-cell.yellow{background:#facc15}
-.ludo-cell.lane-red{background:#fecaca}.ludo-cell.lane-blue{background:#bfdbfe}.ludo-cell.lane-green{background:#bbf7d0}.ludo-cell.lane-yellow{background:#fef08a}
+.ludo-cell.lane-red{background:#fca5a5}.ludo-cell.lane-blue{background:#93c5fd}.ludo-cell.lane-green{background:#86efac}.ludo-cell.lane-yellow{background:#fde047}
+.ludo-cell.goal-red{background:#dc2626!important;border:2px solid #991b1b}.ludo-cell.goal-blue{background:#2563eb!important;border:2px solid #1e40af}.ludo-cell.goal-green{background:#16a34a!important;border:2px solid #166534}.ludo-cell.goal-yellow{background:#eab308!important;border:2px solid #a16207}
 .ludo-cell.safe:after{content:"★";font-size:clamp(7px,1.4vw,15px);color:#64748b}
 .ludo-home{position:relative;display:flex;align-items:center;justify-content:center;padding:12%;border:1px solid #fff}
 .ludo-home.red{background:#ef4444}.ludo-home.blue{background:#3b82f6}.ludo-home.green{background:#22c55e}.ludo-home.yellow{background:#facc15}
 .ludo-home-inner{width:100%;height:100%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:10%;padding:10%;background:#fff;border-radius:8px}
-.ludo-yard-token,.ludo-piece{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:900;color:#fff;border:2px solid #fff;box-shadow:0 2px 5px #0006;cursor:pointer}
-.ludo-yard-token{width:100%;height:100%;min-width:0;min-height:0;font-size:clamp(8px,1.3vw,15px)}
-.ludo-piece{width:78%;height:78%;font-size:clamp(7px,1vw,12px);padding:0}
-.ludo-yard-token.red,.ludo-piece.red{background:#dc2626}.ludo-yard-token.blue,.ludo-piece.blue{background:#2563eb}.ludo-yard-token.green,.ludo-piece.green{background:#16a34a}.ludo-yard-token.yellow,.ludo-piece.yellow{background:#ca8a04}
+.ludo-yard-token,.ludo-piece{position:relative;display:flex;align-items:center;justify-content:center;padding:0;background:transparent;border:0;box-shadow:none;cursor:pointer;overflow:visible}
+.ludo-yard-token{width:100%;height:100%;min-width:0;min-height:0}
+.ludo-piece{width:88%;height:88%;min-width:0;min-height:0}
+.ludo-token-art{width:82%;height:88%;overflow:visible;filter:drop-shadow(0 2px 2px #0f172a66)}
+.ludo-yard-token .ludo-token-art{width:72%;height:82%}
+.ludo-token-art path{stroke:#fff;stroke-width:5;stroke-linejoin:round}
+.ludo-token-number{position:absolute;left:50%;top:31%;transform:translate(-50%,-50%);font-size:clamp(7px,1vw,12px);font-weight:900;color:#fff;text-shadow:0 1px 2px #0009;pointer-events:none}
+.ludo-yard-token .ludo-token-number{font-size:clamp(8px,1.25vw,14px);top:31%}
+.ludo-yard-token.red,.ludo-piece.red{color:#dc2626}.ludo-yard-token.blue,.ludo-piece.blue{color:#2563eb}.ludo-yard-token.green,.ludo-piece.green{color:#16a34a}.ludo-yard-token.yellow,.ludo-piece.yellow{color:#ca8a04}
 .ludo-piece:disabled,.ludo-yard-token:disabled{cursor:default;opacity:1}
-.ludo-piece.movable,.ludo-yard-token.movable{outline:3px solid #fff;box-shadow:0 0 0 4px #0f172a,0 3px 8px #0008;animation:ludoPulse .8s infinite alternate}
-@keyframes ludoPulse{to{transform:scale(1.17)}}
+.ludo-piece.movable .ludo-token-art,.ludo-yard-token.movable .ludo-token-art{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 5px #0f172a);animation:ludoPulse .55s infinite alternate}
+@keyframes ludoPulse{to{transform:translateY(-3px) scale(1.08)}}
 .ludo-controls{text-align:center}.ludo-dice{font-size:42px;font-weight:bold;margin:8px}
 .ludo-center{z-index:3;background:conic-gradient(from -45deg,#22c55e 0 25%,#facc15 0 50%,#3b82f6 0 75%,#ef4444 0);clip-path:polygon(50% 50%,0 0,100% 0,100% 100%,0 100%);border:1px solid #fff}
 .ludo-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px}
@@ -857,9 +863,11 @@ function renderLudo(s) {
     (pos===-1 ? (yardTokens[key] ||= []) : (tokensAt[key] ||= [])).push({id,i,color:p.color});
   });
   const piece=(t, yard=false)=>{
-    const movable=t.id===myId && isMine && s.rolled;
+    const canUseYard = yard && s.dice === 6;
+    const movable=t.id===myId && isMine && s.rolled && (yard ? canUseYard : true) && !s.moving;
     const cls=yard?'ludo-yard-token':'ludo-piece';
-    return `<button type="button" class="${cls} ${t.color} ${movable?'movable':''}" ${movable?'':'disabled'} onclick="ludoMove(${t.i})" title="${escapeHtml(s.players[t.id].name)} token ${t.i+1}">${t.i+1}</button>`;
+    const label=`${escapeHtml(s.players[t.id].name)} token ${t.i+1}`;
+    return `<button type="button" class="${cls} ${t.color} ${movable?'movable':''}" ${movable?'':'disabled'} onclick="ludoMove(${t.i})" title="${label}" aria-label="${label}"><svg class="ludo-token-art" viewBox="0 0 100 110" aria-hidden="true"><path d="M50 5 C30 5 17 20 17 39 C17 55 28 66 40 70 L25 91 Q19 99 30 102 L70 102 Q81 99 75 91 L60 70 C72 66 83 55 83 39 C83 20 70 5 50 5Z" fill="currentColor"/><path d="M31 28 C34 17 42 13 50 13" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/></svg><span class="ludo-token-number">${t.i+1}</span></button>`;
   };
   const baseColor=(r,c)=>{
     if(r<=6&&c<=6)return 'red';
@@ -874,10 +882,12 @@ function renderLudo(s) {
     if(base) cls+=' '+base;
     const pathIndex=ludoPath.findIndex(([rr,cc])=>rr===r&&cc===c);
     if(pathIndex>=0) cls='ludo-cell track'+(ludoSafe.has(pathIndex)?' safe':'');
+    if(r>=7&&r<=9&&c>=7&&c<=9) cls='ludo-cell';
     for(const color of Object.keys(ludoHomeLanes)){
       if(ludoHomeLanes[color].some(([rr,cc])=>rr===r&&cc===c)) cls='ludo-cell lane-'+color;
+      const finish=ludoHomeLanes[color][5];
+      if(finish[0]===r&&finish[1]===c) cls='ludo-cell lane-'+color+' goal-'+color;
     }
-    if(r>=7&&r<=9&&c>=7&&c<=9) cls='ludo-cell';
     const key=r+','+c;
     const pieces=tokensAt[key]||[];
     let inner='';
@@ -886,17 +896,17 @@ function renderLudo(s) {
   }
   const homes=Object.entries(s.players).map(([id,p])=>{
     const [r,c]=({red:[1,1],blue:[1,10],green:[10,10],yellow:[10,1]})[p.color];
-    const homeTokens=p.tokens.map((pos,i)=>piece({id,i,color:p.color},true)).join('');
+    const homeTokens=p.tokens.map((pos,i)=>pos===-1?piece({id,i,color:p.color},true):'').join('');
     return `<div class="ludo-home ${p.color}" style="grid-row:${r}/span 6;grid-column:${c}/span 6"><div class="ludo-home-inner">${homeTokens}</div></div>`;
   }).join('');
-  const canRoll=isMine&&!s.rolled&&!s.winner;
+  const canRoll=isMine&&!s.rolled&&!s.winner&&!s.moving;
   $("gameContent").innerHTML=`
     <div class="ludo-controls">
       <h3>${current?escapeHtml(current.name):'Player'}'s turn</h3>
       <div class="ludo-dice">${s.dice||'🎲'}</div>
       <button type="button" id="ludoRollButton" class="green" onclick="ludoRoll()" ${canRoll?'':'disabled'}>ROLL DICE</button>
       <p>${escapeHtml(s.lastAction||'Roll the dice to start.')}</p>
-      <p class="muted">${isMine?(s.rolled?'Select one of the highlighted tokens.':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p>
+      <p class="muted">${s.moving?'Moving token…':isMine?(s.rolled?'Select a highlighted token on the board (or a home token when you rolled 6).':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p>
     </div>
     <div class="ludo-board">${cells.join('')}<div class="ludo-center" style="grid-row:7/span 3;grid-column:7/span 3"></div>${homes}</div>
     <div class="ludo-players">${Object.entries(s.players).map(([id,p])=>`<div class="ludo-player-card"><b style="color:${({red:'#f87171',blue:'#60a5fa',green:'#4ade80',yellow:'#facc15'})[p.color]}">${p.color.toUpperCase()}</b><br>${escapeHtml(p.name)}<br>${p.tokens.filter(x=>x===57).length}/4 home</div>`).join('')}</div>

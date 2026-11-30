@@ -602,6 +602,7 @@ io.on("connection", socket => {
     }
     const s = room.state;
     if (s.winner) return reply(false, "The Ludo game has finished.");
+    if (s.moving) return reply(false, "Please wait for the token to finish moving.");
     const currentId = s.turnOrder[s.turn];
     if (!s.players[playerId]) return reply(false, "Your player is not in this Ludo game. Rejoin the room.");
     if (playerId !== currentId) return reply(false, `It is ${s.players[currentId]?.name || "another player's"} turn. Please wait.`);
@@ -622,16 +623,19 @@ io.on("connection", socket => {
     reply(true, canMove ? "Dice rolled. Choose a token." : "No valid move. Turn passed.");
   });
 
-  // LUDO: MOVE TOKEN
-  socket.on("ludo:move", tokenIndex => {
+  // LUDO: MOVE TOKEN — animate one square at a time for every player.
+  socket.on("ludo:move", async tokenIndex => {
     const room = getRoom(socket);
     const playerId = getPlayerId(socket);
-    if (!room || room.game !== "ludo" || room.state.winner) return;
+    if (!room || room.game !== "ludo" || !room.state || room.state.winner) return;
     const s = room.state;
     const currentId = s.turnOrder[s.turn];
     if (playerId !== currentId) return sendError(socket, "Wait for your Ludo turn.");
+    if (s.moving) return;
     if (!s.rolled || !Number.isInteger(tokenIndex) || tokenIndex < 0 || tokenIndex > 3) return;
+
     const player = s.players[playerId];
+    if (!player) return;
     const oldPos = player.tokens[tokenIndex];
     let newPos;
     if (oldPos === -1) {
@@ -641,7 +645,18 @@ io.on("connection", socket => {
       newPos = oldPos + s.dice;
       if (newPos > 57) return sendError(socket, "You need an exact roll to reach home.");
     }
-    player.tokens[tokenIndex] = newPos;
+
+    const diceValue = s.dice;
+    s.moving = true;
+    // Update the authoritative position and broadcast each square in sequence.
+    const firstStep = oldPos === -1 ? 0 : oldPos + 1;
+    for (let step = firstStep; step <= newPos; step++) {
+      await new Promise(resolve => setTimeout(resolve, 210));
+      if (rooms.get(room.code) !== room || room.state !== s || !s.players[playerId]) return;
+      player.tokens[tokenIndex] = step;
+      emitRoom(room);
+    }
+
     let captured = false;
     if (newPos < 52) {
       const startOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
@@ -649,9 +664,8 @@ io.on("connection", socket => {
       if (!s.safeSquares.includes(globalSquare)) {
         for (const [otherId, other] of Object.entries(s.players)) {
           if (otherId === playerId) continue;
-          const otherOffset = startOffsets[other.color];
           other.tokens = other.tokens.map(pos => {
-            if (pos >= 0 && pos < 52 && (otherOffset + pos) % 52 === globalSquare) {
+            if (pos >= 0 && pos < 52 && (startOffsets[other.color] + pos) % 52 === globalSquare) {
               captured = true;
               return -1;
             }
@@ -660,12 +674,14 @@ io.on("connection", socket => {
         }
       }
     }
+
     const finished = player.tokens.every(pos => pos === 57);
+    s.moving = false;
     if (finished) {
       s.winner = playerId;
       s.lastAction = `${player.name} wins Ludo!`;
     } else {
-      const extraTurn = s.dice === 6 || captured;
+      const extraTurn = diceValue === 6 || captured;
       s.lastAction = `${player.name} moved token ${tokenIndex + 1}${captured ? " and captured an opponent" : ""}.${extraTurn ? " Roll again!" : ""}`;
       if (!extraTurn) s.turn = (s.turn + 1) % s.turnOrder.length;
     }
