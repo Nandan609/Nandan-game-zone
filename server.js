@@ -835,7 +835,10 @@ setInterval(() => {
       }
     }
 
+    // Send automatic updates only for games that need continuous animation.
+if (room.game === "car" || room.game === "space") {
     io.to(room.code).emit("room:update", publicRoom(room));
+}
   }
 }, 50);
 
