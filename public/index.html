@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nandan-game-zone</title>
+<title>Game Zone Multiplayer</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1220;color:#f8fafc;font-family:Arial,sans-serif}
 header{display:flex;justify-content:space-between;align-items:center;padding:16px 6%;background:#111c30;border-bottom:1px solid #29364d}
@@ -26,7 +26,7 @@ kbd{background:#334155;padding:3px 7px;border-radius:5px}
 </style>
 </head>
 <body>
-<header><h2>🎮 Nandan-game-zone</h2><button class="secondary" onclick="leaveRoom()" id="leaveBtn" hidden>LEAVE ROOM</button></header>
+<header><h2>🎮 GAME ZONE MULTIPLAYER</h2><button class="secondary" onclick="leaveRoom()" id="leaveBtn" hidden>LEAVE ROOM</button></header>
 <main class="wrap">
 <section id="connect">
   <h1>Play with your friends</h1><p class="muted">Create a private room and invite up to 3 friends. Four players can join one room.</p>
@@ -66,7 +66,7 @@ let room=null, myId=null, currentGame=null, renderedGame=null, held={gas:false,b
 const $=id=>document.getElementById(id);
 socket.on("connect",()=>{myId=socket.id});
 socket.on("room:joined",r=>{room=r;showLobby()});
-socket.on("room:update",r=>{room=r;if(!$("lobby").classList.contains("hidden"))renderLobby();if(!$("game").classList.contains("hidden"))renderGame()});
+socket.on("room:update",r=>{room=r;if(room.game){renderGame();return;}if(!$("lobby").classList.contains("hidden"))renderLobby();});
 socket.on("app:error",msg=>toast(msg));
 function toast(msg){$("toast").textContent=msg;setTimeout(()=>{if($("toast").textContent===msg)$("toast").textContent=""},4000)}
 function playerName(){return $("playerName").value.trim()||"Player"}
