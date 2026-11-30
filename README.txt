@@ -11,7 +11,7 @@
 ## Run on your Windows PC
 1. Install Node.js LTS from https://nodejs.org/ if it is not installed.
 2. Extract this ZIP file.
-3. Open the extracted `GameZone_Multiplayer` folder in VS Code.
+3. Open the extracted `Nandan-game-zone` folder in VS Code.
 4. Open Terminal in VS Code.
 5. Run:
    ```bash
