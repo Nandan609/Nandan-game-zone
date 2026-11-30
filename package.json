@@ -1,5 +1,5 @@
 {
-  "name": "game-zone-multiplayer",
+  "name": "nandan-game-zone",
   "version": "1.0.0",
   "description": "Four-player online Game Zone using Express and Socket.IO",
   "main": "server.js",
