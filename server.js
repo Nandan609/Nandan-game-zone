@@ -14,7 +14,7 @@ const rooms = new Map();
 const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 2;
 const RECONNECT_GRACE = 30000;
-const games = ["rps", "tic", "space", "car"];
+const games = ["rps", "tic", "space", "car", "ludo"];
 
 function code() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -83,6 +83,7 @@ function freshGame(game, room) {
       turn: 0,
       active: rotatedIds.slice(0, 2),
       winner: null,
+      winnerId: null,
       draw: false,
       message: "The first two players are playing. Others can watch."
     };
@@ -113,20 +114,46 @@ function freshGame(game, room) {
     return {
       over: false,
       winner: null,
+      finishDistance: 3000,
+      obstacles: [],
+      tick: 0,
       players: Object.fromEntries(
-        ids.map((id, i) => [
-          id,
-          {
-            lane: i,
-            speed: 0,
-            distance: 0,
-            finished: false,
-            place: null,
-            color: ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i]
-          }
-        ])
+        ids.map((id, i) => [id, {
+          lane: i,
+          speed: 0,
+          distance: 0,
+          finished: false,
+          place: null,
+          collisions: 0,
+          color: ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i],
+          gas: false,
+          brake: false
+        }])
       ),
-      message: "Hold GAS to accelerate. Use LEFT/RIGHT to change lanes."
+      message: "Race to 3000 metres! Hold GAS, use BRAKE and change lanes to avoid traffic."
+    };
+  }
+
+  if (game === "ludo") {
+    const colors = ["red", "blue", "green", "yellow"];
+    const playerIds = ids.slice();
+    const players = {};
+    playerIds.forEach((id, i) => {
+      players[id] = {
+        color: colors[i],
+        tokens: [-1, -1, -1, -1],
+        name: room.players.get(id)?.name || "Player"
+      };
+    });
+    return {
+      players,
+      turnOrder: playerIds,
+      turn: 0,
+      dice: null,
+      rolled: false,
+      winner: null,
+      lastAction: "Roll the dice. You need a 6 to bring a token out of the yard.",
+      safeSquares: [0, 8, 13, 21, 26, 34, 39, 47]
     };
   }
 
@@ -161,6 +188,14 @@ function removePlayer(room, playerId) {
     delete room.state.moves[playerId];
   }
 
+  if (room.state?.turnOrder) {
+    const oldOrder = room.state.turnOrder;
+    const oldCurrent = oldOrder[room.state.turn];
+    room.state.turnOrder = oldOrder.filter(id => id !== playerId);
+    const nextIndex = room.state.turnOrder.indexOf(oldCurrent);
+    room.state.turn = nextIndex >= 0 ? nextIndex : 0;
+  }
+
   if (!room.players.size) {
     rooms.delete(room.code);
     return;
@@ -177,14 +212,21 @@ function removePlayer(room, playerId) {
     room.state.board = Array(9).fill("");
     room.state.turn = 0;
     room.state.winner = null;
+    room.state.winnerId = null;
     room.state.draw = false;
-    room.state.message = "A player left. A new match is ready.";
+    room.state.message = room.state.active.length < 2 ? "Waiting for another player to join." : "A player left. A new match is ready.";
   }
 
   if (room.game === "rps" && room.state) {
     room.state.results = null;
     room.state.moves = {};
     room.state.message = "A player left. Start the next round.";
+  }
+
+  if (room.game === "ludo" && room.state) {
+    room.state.dice = null;
+    room.state.rolled = false;
+    room.state.lastAction = "A player left. Continue with the next player.";
   }
 
   if (room.game && room.state?.players) {
@@ -352,6 +394,17 @@ io.on("connection", socket => {
     emitRoom(room);
   });
 
+  // RETURN EVERYONE TO THE ROOM LOBBY
+  socket.on("game:back-to-lobby", () => {
+    const room = getRoom(socket);
+    const playerId = getPlayerId(socket);
+    if (!room) return;
+    if (room.hostId !== playerId) return sendError(socket, "Only the host can return everyone to the lobby.");
+    room.game = null;
+    room.state = null;
+    emitRoom(room);
+  });
+
   // RESET GAME
   socket.on("game:reset", () => {
     const room = getRoom(socket);
@@ -383,8 +436,8 @@ io.on("connection", socket => {
     if (!room.players.has(playerId)) return;
 
     if (!["rock", "paper", "scissors"].includes(move)) return;
-    if (room.state.moves[playerId]) return;
 
+    // Players may change their choice until every player has submitted.
     room.state.moves[playerId] = move;
 
     const count = room.players.size;
@@ -414,10 +467,7 @@ io.on("connection", socket => {
 
       room.state.results = {
         moves: Object.fromEntries(
-          [...room.players.values()].map(p => [
-            p.name,
-            moves[p.id]
-          ])
+          [...room.players.values()].map(p => [p.id, moves[p.id]])
         ),
         winners: winners
           .map(id => room.players.get(id)?.name)
@@ -460,6 +510,7 @@ io.on("connection", socket => {
     }
 
     const s = room.state;
+    if (s.active.length < 2) return sendError(socket, "Waiting for another player to join.");
 
     if (!Number.isInteger(index) || index < 0 || index > 8 || s.board[index]) {
       return;
@@ -481,9 +532,11 @@ io.on("connection", socket => {
 
     if (wins.some(c => c.every(i => s.board[i] === s.board[c[0]]))) {
       s.winner = s.turn;
+      s.winnerId = currentId;
       s.message = room.players.get(currentId).name + " wins!";
     } else if (s.board.every(Boolean)) {
       s.draw = true;
+      s.winnerId = null;
       s.message = "It's a draw!";
     } else {
       s.turn = 1 - s.turn;
@@ -536,6 +589,80 @@ io.on("connection", socket => {
     }
   });
 
+  // LUDO: ROLL DICE
+  socket.on("ludo:roll", () => {
+    const room = getRoom(socket);
+    const playerId = getPlayerId(socket);
+    if (!room || room.game !== "ludo" || room.state.winner) return;
+    const s = room.state;
+    const currentId = s.turnOrder[s.turn];
+    if (playerId !== currentId) return sendError(socket, "Wait for your Ludo turn.");
+    if (s.rolled) return sendError(socket, "Choose one of your available tokens.");
+    s.dice = 1 + Math.floor(Math.random() * 6);
+    s.rolled = true;
+    const tokens = s.players[playerId].tokens;
+    const canMove = tokens.some(pos => pos === -1 ? s.dice === 6 : pos + s.dice <= 57);
+    s.lastAction = `${s.players[playerId].name} rolled ${s.dice}${canMove ? ". Choose a token." : ". No valid move."}`;
+    if (!canMove) {
+      s.rolled = false;
+      s.turn = (s.turn + 1) % s.turnOrder.length;
+      s.lastAction += " Turn passed.";
+    }
+    emitRoom(room);
+  });
+
+  // LUDO: MOVE TOKEN
+  socket.on("ludo:move", tokenIndex => {
+    const room = getRoom(socket);
+    const playerId = getPlayerId(socket);
+    if (!room || room.game !== "ludo" || room.state.winner) return;
+    const s = room.state;
+    const currentId = s.turnOrder[s.turn];
+    if (playerId !== currentId) return sendError(socket, "Wait for your Ludo turn.");
+    if (!s.rolled || !Number.isInteger(tokenIndex) || tokenIndex < 0 || tokenIndex > 3) return;
+    const player = s.players[playerId];
+    const oldPos = player.tokens[tokenIndex];
+    let newPos;
+    if (oldPos === -1) {
+      if (s.dice !== 6) return sendError(socket, "You need a 6 to move a token out of the yard.");
+      newPos = 0;
+    } else {
+      newPos = oldPos + s.dice;
+      if (newPos > 57) return sendError(socket, "You need an exact roll to reach home.");
+    }
+    player.tokens[tokenIndex] = newPos;
+    let captured = false;
+    if (newPos < 52) {
+      const startOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
+      const globalSquare = (startOffsets[player.color] + newPos) % 52;
+      if (!s.safeSquares.includes(globalSquare)) {
+        for (const [otherId, other] of Object.entries(s.players)) {
+          if (otherId === playerId) continue;
+          const otherOffset = startOffsets[other.color];
+          other.tokens = other.tokens.map(pos => {
+            if (pos >= 0 && pos < 52 && (otherOffset + pos) % 52 === globalSquare) {
+              captured = true;
+              return -1;
+            }
+            return pos;
+          });
+        }
+      }
+    }
+    const finished = player.tokens.every(pos => pos === 57);
+    if (finished) {
+      s.winner = playerId;
+      s.lastAction = `${player.name} wins Ludo!`;
+    } else {
+      const extraTurn = s.dice === 6 || captured;
+      s.lastAction = `${player.name} moved token ${tokenIndex + 1}${captured ? " and captured an opponent" : ""}.${extraTurn ? " Roll again!" : ""}`;
+      if (!extraTurn) s.turn = (s.turn + 1) % s.turnOrder.length;
+    }
+    s.dice = null;
+    s.rolled = false;
+    emitRoom(room);
+  });
+
   // EXPLICIT LEAVE
   socket.on("room:leave", () => {
     const room = getRoom(socket);
@@ -544,12 +671,16 @@ io.on("connection", socket => {
     if (!room || !playerId) return;
 
     const player = room.players.get(playerId);
+    const leavingRoomCode = room.code;
+
+    // Leave the Socket.IO room before broadcasting the updated room,
+    // so the player who clicked LEAVE cannot receive a stale room update.
+    socket.leave(leavingRoomCode);
 
     if (player && player.socketId === socket.id) {
       removePlayer(room, playerId);
     }
 
-    socket.leave(room.code);
     socket.data.roomCode = null;
     socket.data.playerId = null;
   });
@@ -594,47 +725,40 @@ setInterval(() => {
     if (!s || s.over) continue;
 
     if (room.game === "car") {
-      let place = Object.values(s.players)
-        .filter(p => p.finished).length + 1;
-
-      for (const [id, p] of Object.entries(s.players)) {
+      s.tick++;
+      if (s.tick % 34 === 0 && s.obstacles.length < 8) {
+        s.obstacles.push({ id: s.tick, lane: Math.floor(Math.random() * 4), distance: Math.max(0, ...Object.values(s.players).map(p => p.distance)) + 150 + Math.random() * 220 });
+      }
+      for (const p of Object.values(s.players)) {
         if (p.finished) continue;
-
         const dt = 0.05;
-
-        if (p.gas) {
-          p.speed = Math.min(220, p.speed + 95 * dt);
-        } else {
-          p.speed = Math.max(0, p.speed - 28 * dt);
+        if (p.gas) p.speed = Math.min(240, p.speed + 115 * dt);
+        else p.speed = Math.max(0, p.speed - 18 * dt);
+        if (p.brake) p.speed = Math.max(0, p.speed - 190 * dt);
+        const previous = p.distance;
+        p.distance += (p.speed / 3.6) * dt;
+        const obstacle = s.obstacles.find(o => o.lane === p.lane && o.distance >= previous && o.distance <= p.distance + 2.5);
+        if (obstacle) {
+          p.speed = Math.max(0, p.speed * 0.35);
+          p.collisions++;
+          s.obstacles = s.obstacles.filter(o => o.id !== obstacle.id);
         }
-
-        if (p.brake) {
-          p.speed = Math.max(0, p.speed - 150 * dt);
-        }
-
-        p.distance += p.speed / 3.6 * dt;
-
-        if (p.distance >= 1000) {
-          p.distance = 1000;
+        if (p.distance >= s.finishDistance) {
+          p.distance = s.finishDistance;
           p.finished = true;
-          p.place = place++;
+          p.place = Object.values(s.players).filter(x => x.finished).length;
+          p.gas = false;
+          p.brake = false;
         }
       }
-
+      s.obstacles = s.obstacles.filter(o => o.distance > Math.min(...Object.values(s.players).map(p => p.distance)) - 35);
       if (Object.values(s.players).every(p => p.finished)) {
         s.over = true;
-
-        const winner = Object.entries(s.players)
-          .sort((a, b) => a[1].place - b[1].place)[0];
-
-        s.winner = winner
-          ? room.players.get(winner[0])?.name
-          : "Unknown";
-
+        const winner = Object.entries(s.players).sort((a, b) => a[1].place - b[1].place)[0];
+        s.winner = winner ? room.players.get(winner[0])?.name : "Unknown";
         s.message = "Race finished! Winner: " + s.winner;
       }
     }
-
     else if (room.game === "space") {
       s.frame++;
 

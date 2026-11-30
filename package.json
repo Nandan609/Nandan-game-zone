@@ -1,7 +1,7 @@
 {
   "name": "nandan-game-zone",
-  "version": "1.0.0",
-  "description": "Four-player online Game Zone using Express and Socket.IO",
+  "version": "2.0.0",
+  "description": "Four-player multiplayer Game Zone with Ludo, racing and classic games",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

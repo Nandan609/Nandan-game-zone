@@ -35,6 +35,16 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .choice{font-size:32px;min-width:100px;padding:20px}
 canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:12px;max-width:100%;margin:14px auto}
 #raceCanvas,#spaceCanvas{width:360px;height:470px}
+.ludo-board{display:grid;grid-template-columns:repeat(15,minmax(17px,1fr));grid-template-rows:repeat(15,minmax(17px,1fr));width:min(94vw,540px);aspect-ratio:1;margin:18px auto;background:#e2e8f0;border:5px solid #e2e8f0;border-radius:12px;overflow:hidden;gap:1px}
+.ludo-cell{background:#f8fafc;display:flex;align-items:center;justify-content:center;position:relative;font-size:10px;min-width:0;min-height:0}
+.ludo-cell.track{background:#cbd5e1}
+.ludo-cell.red{background:#fecaca}.ludo-cell.blue{background:#bfdbfe}.ludo-cell.green{background:#bbf7d0}.ludo-cell.yellow{background:#fef08a}
+.ludo-token{padding:6px 9px;margin:2px;border:2px solid #fff;border-radius:50%;font-size:10px;min-width:34px;box-shadow:0 1px 4px #0007}
+.ludo-piece{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:9px;color:white;font-weight:bold;margin:1px;border:1px solid white}.ludo-piece.red{background:#dc2626}.ludo-piece.blue{background:#2563eb}.ludo-piece.green{background:#16a34a}.ludo-piece.yellow{background:#ca8a04}
+.ludo-token.red{background:#dc2626}.ludo-token.blue{background:#2563eb}.ludo-token.green{background:#16a34a}.ludo-token.yellow{background:#ca8a04}
+.ludo-yard{padding:8px;border-radius:10px;margin:5px;text-align:center;font-size:12px;font-weight:bold}
+.ludo-controls{text-align:center}.ludo-dice{font-size:34px;font-weight:bold;margin:8px}
+@media(max-width:600px){.ludo-board{grid-template-columns:repeat(15,minmax(13px,1fr));grid-template-rows:repeat(15,minmax(13px,1fr));border-width:3px}.ludo-token{font-size:8px}}
 @media(max-width:600px){
  header{padding:14px}
  .wrap{padding:16px 12px}
@@ -129,7 +139,13 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
     <div class="card" onclick="chooseGame('car')" id="card-car">
       <div class="emoji">🏎️ 🏁</div>
       <h3>4-Player Car Racing</h3>
-      <p class="muted">Race your friends to the finish line.</p>
+      <p class="muted">Race, brake, change lanes and avoid traffic.</p>
+    </div>
+
+    <div class="card" onclick="chooseGame('ludo')" id="card-ludo">
+      <div class="emoji">🎲 🔴 🔵 🟢 🟡</div>
+      <h3>4-Player Ludo</h3>
+      <p class="muted">Roll the dice, capture tokens and race home.</p>
     </div>
 
   </div>
@@ -157,7 +173,7 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
 <section id="game" class="hidden">
 
   <div class="row">
-    <button class="secondary" onclick="backToLobby()">← ROOM LOBBY</button>
+    <button class="secondary" onclick="backToLobby()">← RETURN TO ROOM LOBBY</button>
     <h2 id="gameTitle"></h2>
   </div>
 
@@ -193,7 +209,8 @@ const names = {
   rps: "Rock Paper Scissors",
   tic: "Tic Tac Toe",
   space: "Co-op Space Shooter",
-  car: "4-Player Car Racing"
+  car: "4-Player Car Racing",
+  ludo: "4-Player Ludo"
 };
 
 // Persistent player identity
@@ -243,11 +260,12 @@ socket.on("room:joined", r => {
 
 socket.on("room:update", r => {
   room = r;
-
   if (room.game) {
     renderGame();
-  } else if (!$("lobby").classList.contains("hidden")) {
-    renderLobby();
+  } else if (room) {
+    selectedGame = null;
+    renderedGame = null;
+    showLobby();
   }
 });
 
@@ -408,14 +426,10 @@ function confirmStartGame() {
 
 function backToLobby() {
   if (!room) return;
-
-  $("game").classList.add("hidden");
-  $("lobby").classList.remove("hidden");
-
-  stopLocalLoops();
-  renderedGame = null;
-
-  renderLobby();
+  if (room.hostId !== myId) {
+    return toast("Ask the host to return everyone to the lobby.");
+  }
+  socket.emit("game:back-to-lobby");
 }
 
 function leaveRoom() {
@@ -426,6 +440,7 @@ function leaveRoom() {
 
   room = null;
   currentGame = null;
+  renderedGame = null;
   selectedGame = null;
 
   stopLocalLoops();
@@ -477,6 +492,7 @@ function renderGame() {
   if (currentGame === "tic") renderTic(s);
   if (currentGame === "space") renderSpace(s);
   if (currentGame === "car") renderCar(s);
+  if (currentGame === "ludo") renderLudo(s);
 }
 
 // ROCK PAPER SCISSORS
@@ -488,9 +504,10 @@ function renderRps(s) {
 
     <p>
       ${submitted
-        ? "Your choice is locked. Waiting for everyone..."
+        ? "Your current choice is " + s.moves[myId] + ". You can change it until everyone has chosen."
         : "Choose your move:"}
     </p>
+    <p class="muted">${Object.keys(s.moves).length} / ${room.players.length} players have chosen.</p>
 
     <div class="row" style="justify-content:center">
       ${[
@@ -499,7 +516,7 @@ function renderRps(s) {
         ["scissors", "✌️"]
       ].map(([v, e]) => `
         <button class="choice"
-          ${submitted || s.results ? "disabled" : ""}
+          ${s.results ? "disabled" : ""}
           onclick="rpsMove('${v}')">
           ${e}<br><small>${v}</small>
         </button>
@@ -511,15 +528,15 @@ function renderRps(s) {
     ${room.players.map(p => `
       <div class="player">
         ${escapeHtml(p.name)}
-        <span>${s.moves[p.id] ? "✅ Submitted" : "⌛ Choosing"}</span>
+        <span>${s.moves[p.id] ? "✅ " + s.moves[p.id] : "⌛ Choosing"}</span>
       </div>
     `).join("")}
 
     ${s.results ? `
       <h3>Results</h3>
 
-      ${Object.entries(s.results.moves).map(([n, m]) => `
-        <div class="player">${escapeHtml(n)} <b>${m}</b></div>
+      ${room.players.map(p => `
+        <div class="player">${escapeHtml(p.name)} <b>${s.results.moves[p.id] || "—"}</b></div>
       `).join("")}
 
       <h3>
@@ -562,11 +579,11 @@ function renderTic(s) {
     </p>
 
     <p>
-      ${mine < 0
-        ? "You are watching this match."
-        : myTurn
-          ? "Your turn!"
-          : "Waiting for opponent..."}
+      ${s.winner !== null
+        ? (s.winnerId === myId ? "You won this match!" : (room.players.find(p => p.id === s.winnerId)?.name || "Opponent") + " won this match!")
+        : s.draw ? "Match drawn!" : mine < 0
+          ? "You are watching this match."
+          : myTurn ? "Your turn!" : "Waiting for opponent..."}
     </p>
 
     <div id="ticBoard">
@@ -705,97 +722,68 @@ function spaceInput(which) {
 function renderCar(s) {
   if (!$("raceCanvas")) {
     $("gameContent").innerHTML = `
+      <div class="row" style="justify-content:space-between"><b>START</b><b>FINISH · 3000 m</b></div>
       <canvas id="raceCanvas" width="360" height="470"></canvas>
-
-      <p>
-        Race to 1000 metres. Toggle GAS to accelerate,
-        BRAKE to slow down, LEFT/RIGHT to switch lanes.
-      </p>
-
+      <p>Distance: <b id="myDistance">0 m</b> / 3000 m · Collisions: <b id="myCollisions">0</b></p>
+      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Change lanes to avoid traffic. Keyboard: ↑ gas, ↓ brake, ←/→ lanes.</p>
       <div class="row" style="justify-content:center">
-        <button id="gasToggle" onclick="toggleCar('gas')">⬆ GAS: OFF</button>
-        <button class="red" id="brakeToggle" onclick="toggleCar('brake')">BRAKE: OFF</button>
+        <button id="gasToggle" onpointerdown="setCarControl('gas',true)" onpointerup="setCarControl('gas',false)" onpointerleave="setCarControl('gas',false)" ontouchcancel="setCarControl('gas',false)">⬆ HOLD GAS</button>
+        <button class="red" id="brakeToggle" onpointerdown="setCarControl('brake',true)" onpointerup="setCarControl('brake',false)" onpointerleave="setCarControl('brake',false)" ontouchcancel="setCarControl('brake',false)">BRAKE</button>
         <button onclick="carLane('left')">⬅ LANE</button>
         <button onclick="carLane('right')">LANE ➡</button>
       </div>
-
-      <h3>Standings</h3>
-      <div id="carStandings"></div>
-      <h2 id="carWinner"></h2>
+      <h3>Standings</h3><div id="carStandings"></div><h2 id="carWinner"></h2>
     `;
   }
-
+  const mine = s.players[myId];
+  if (mine) {
+    $("myDistance").textContent = Math.floor(mine.distance) + " m";
+    $("myCollisions").textContent = mine.collisions || 0;
+  }
   const entries = Object.entries(s.players);
-
-  $("carStandings").innerHTML = entries
-    .sort((a, b) => b[1].distance - a[1].distance)
-    .map(([id, p], i) => `
-      <div class="player">
-        ${i + 1}. ${escapeHtml(
-          room.players.find(x => x.id === id)?.name || "Player"
-        )}
-
-        <span>
-          ${Math.floor(p.distance)}m ·
-          ${Math.floor(p.speed)} km/h
-          ${p.finished ? "🏁" : ""}
-        </span>
-      </div>
-    `).join("");
-
-  $("gasToggle").textContent =
-    "⬆ GAS: " + (held.gas ? "ON" : "OFF");
-
-  $("brakeToggle").textContent =
-    "BRAKE: " + (held.brake ? "ON" : "OFF");
-
-  $("carWinner").textContent =
-    s.over ? "🏆 " + s.winner + " wins!" : "";
-
+  $("carStandings").innerHTML = entries.sort((a,b)=>b[1].distance-a[1].distance).map(([id,p],i)=>
+    `<div class="player">${i+1}. ${escapeHtml(room.players.find(x=>x.id===id)?.name||"Player")} <span>${Math.floor(p.distance)}m · ${Math.floor(p.speed)} km/h ${p.finished?"🏁 FINISHED":""}</span></div>`).join("");
+  $("carWinner").textContent = s.over ? "🏆 " + s.winner + " wins the race!" : (mine?.finished ? "You crossed the finish line! Waiting for other racers..." : "");
   drawCar(s);
 }
 
 function drawCar(s) {
-  const c = $("raceCanvas");
-  if (!c) return;
-
+  const c = $("raceCanvas"); if (!c) return;
   const x = c.getContext("2d");
-
-  x.fillStyle = "#14532d";
-  x.fillRect(0, 0, 360, 470);
-
-  x.fillStyle = "#334155";
-  x.fillRect(45, 0, 270, 470);
-
-  x.strokeStyle = "#f8fafc";
-  x.setLineDash([20, 18]);
-  x.lineWidth = 3;
-
-  for (let i = 1; i < 4; i++) {
-    x.beginPath();
-    x.moveTo(45 + i * 67.5, 0);
-    x.lineTo(45 + i * 67.5, 470);
-    x.stroke();
-  }
-
+  x.fillStyle="#166534"; x.fillRect(0,0,360,470);
+  x.fillStyle="#374151"; x.fillRect(38,0,284,470);
+  x.fillStyle="#9ca3af"; x.fillRect(45,0,270,470);
+  x.fillStyle="#334155"; x.fillRect(50,0,260,470);
+  x.strokeStyle="#f8fafc"; x.lineWidth=3; x.setLineDash([22,18]);
+  for(let i=1;i<4;i++){x.beginPath();x.moveTo(50+i*65,0);x.lineTo(50+i*65,470);x.stroke();}
   x.setLineDash([]);
-
-  for (const [id, p] of Object.entries(s.players)) {
-    const laneX = 78 + p.lane * 67;
-    const y = 390 - (p.distance % 300) * 0.8;
-
-    x.fillStyle = p.color;
-    x.fillRect(laneX - 15, y, 30, 52);
-
-    x.fillStyle = "#dbeafe";
-    x.fillRect(laneX - 9, y + 8, 18, 12);
-
-    if (id === myId) {
-      x.strokeStyle = "#fff";
-      x.lineWidth = 3;
-      x.strokeRect(laneX - 18, y - 3, 36, 58);
-    }
+  // Finish banner at the top; progress and start/finish are also shown above the track.
+  for(let r=0;r<2;r++)for(let col=0;col<12;col++){x.fillStyle=(r+col)%2?"#fff":"#111827";x.fillRect(50+col*21.66,r*12,21.66,12);x.fillRect(50+col*21.66,438+r*12,21.66,12);}
+  const mine=s.players[myId];
+  const base=mine?mine.distance:0;
+  for(const o of (s.obstacles||[])){
+    const rel=o.distance-base;
+    if(rel < -30 || rel > 600) continue;
+    const y=410-rel*0.65;
+    const xx=82+o.lane*65;
+    x.fillStyle="#f97316";x.fillRect(xx-12,y-18,24,30);
+    x.fillStyle="#111827";x.fillRect(xx-8,y-12,16,7);
   }
+  for(const [id,p] of Object.entries(s.players)){
+    const xx=82+p.lane*65;
+    const rel=p.distance-base;
+    const y=id===myId?365:Math.max(28,Math.min(330,365-rel*0.55));
+    x.fillStyle=p.color;x.fillRect(xx-13,y,26,48);
+    x.fillStyle="#dbeafe";x.fillRect(xx-8,y+7,16,10);
+    x.fillStyle="#111827";x.fillRect(xx-17,y+7,4,10);x.fillRect(xx+13,y+7,4,10);
+    if(id===myId){x.strokeStyle="#fff";x.lineWidth=2;x.strokeRect(xx-17,y-3,34,54);}
+  }
+  x.fillStyle="#fff";x.font="12px Arial";x.fillText("TRACK · 3000 m",130,455);
+}
+
+function setCarControl(k, value) {
+  held[k] = value;
+  sendCarInput();
 }
 
 function toggleCar(k) {
@@ -815,6 +803,48 @@ function carLane(d) {
 function sendCarInput() {
   socket.emit("car:input", held);
 }
+
+// LUDO BOARD
+const ludoOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
+const ludoPath = (() => {
+  const a=[];
+  // 52 spaces around the outer square track.
+  for(let c=1;c<=14;c++) a.push([1,c]);
+  for(let r=2;r<=14;r++) a.push([r,14]);
+  for(let c=13;c>=1;c--) a.push([14,c]);
+  for(let r=13;r>=2;r--) a.push([r,1]);
+  return a;
+})();
+function renderLudo(s) {
+  const currentId=s.turnOrder[s.turn];
+  const current=s.players[currentId];
+  const isMine=currentId===myId;
+  const cells=[];
+  const occupied={};
+  for(const [id,p] of Object.entries(s.players)) p.tokens.forEach((pos,i)=>{
+    if(pos<0)return;
+    let rc;
+    if(pos<52){const square=(ludoOffsets[p.color]+pos)%52;rc=ludoPath[square];}
+    else {
+      const lane={red:[[8,2],[8,3],[8,4],[8,5],[8,6],[8,7]],blue:[[2,8],[3,8],[4,8],[5,8],[6,8],[7,8]],green:[[8,13],[8,12],[8,11],[8,10],[8,9],[8,8]],yellow:[[13,8],[12,8],[11,8],[10,8],[9,8],[8,8]]}[p.color];
+      rc=lane[Math.min(5,pos-52)];
+    }
+    const key=rc.join(',');(occupied[key] ||= []).push({id,i,color:p.color});
+  });
+  const tokenAt=(r,c)=> (occupied[r+','+c]||[]).map(t=>`<span class="ludo-piece ${t.color}" title="${escapeHtml(s.players[t.id].name)} token ${t.i+1}">${t.i+1}</span>`).join('');
+  for(let r=1;r<=15;r++)for(let c=1;c<=15;c++){
+    const base=(r<=6&&c<=6)?'red':(r<=6&&c>=10)?'blue':(r>=10&&c<=6)?'yellow':(r>=10&&c>=10)?'green':'';
+    const isPath=ludoPath.some(([rr,cc])=>rr===r&&cc===c);
+    const homeLane=[[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[2,8],[3,8],[4,8],[5,8],[6,8],[7,8],[8,13],[8,12],[8,11],[8,10],[8,9],[8,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,8]].some(([rr,cc])=>rr===r&&cc===c);
+    const bg=base || (isPath?'track':homeLane?'yellow':'');
+    cells.push(`<div class="ludo-cell ${bg}" style="grid-row:${r};grid-column:${c}">${tokenAt(r,c)}</div>`);
+  }
+  const yards=Object.entries(s.players).map(([id,p])=>`<div class="ludo-yard" style="background:${({red:'#fecaca',blue:'#bfdbfe',green:'#bbf7d0',yellow:'#fef08a'})[p.color]}"><b>${p.color.toUpperCase()} · ${escapeHtml(p.name)}</b><div class="row" style="justify-content:center">${p.tokens.map((pos,i)=>`<button class="ludo-token ${p.color}" ${id!==myId||!isMine||!s.rolled?'disabled':''} onclick="ludoMove(${i})">${i+1}${pos===-1?' · YARD':pos===57?' · HOME':' · '+pos}</button>`).join('')}</div><small>${p.tokens.filter(x=>x===57).length}/4 home</small></div>`).join('');
+  const canRoll=isMine&&!s.rolled&&!s.winner;
+  $("gameContent").innerHTML=`<div class="ludo-controls"><h3>${current?escapeHtml(current.name):'Player'}'s turn</h3><div class="ludo-dice">${s.dice||'🎲'}</div><button class="green" onclick="ludoRoll()" ${canRoll?'':'disabled'}>ROLL DICE</button><p>${escapeHtml(s.lastAction)}</p><p class="muted">${isMine?(s.rolled?'Choose one of your tokens.':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p></div><div class="ludo-board" style="grid-template-columns:repeat(15,minmax(12px,1fr));grid-template-rows:repeat(15,minmax(12px,1fr))">${cells.join('')}</div><h3>Players</h3>${yards}${s.winner?`<h2>🏆 ${escapeHtml(s.players[s.winner].name)} wins Ludo!</h2>`:''}`;
+}
+function ludoRoll(){socket.emit('ludo:roll');}
+function ludoMove(i){socket.emit('ludo:move',i);}
 
 function stopLocalLoops() {
   held = { gas: false, brake: false };
