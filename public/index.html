@@ -977,7 +977,7 @@ function sendCarInput() {
 // LUDO BOARD — classic 15 × 15 cross-shaped board
 const ludoOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
 
-let cricketView = "stadium";
+let cricketView = "bowling";
 let cricket3DLastState = null;
 let cricket3DFrame = null;
 let cricketHeld = { forward:false, back:false, left:false, right:false };
@@ -1017,40 +1017,62 @@ function cricketKeyboard(e,down){
 window.addEventListener("keydown",e=>cricketKeyboard(e,true));
 window.addEventListener("keyup",e=>cricketKeyboard(e,false));
 
-function cricketMakePlayer(THREE, shirtColor, x, z, facing=1, role="fielder"){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=facing>0?0:Math.PI;
-  const mat=new THREE.MeshStandardMaterial({color:shirtColor,roughness:.76});
-  const skin=new THREE.MeshStandardMaterial({color:0xb87950,roughness:.9});
-  const trousers=new THREE.MeshStandardMaterial({color:0x172b40,roughness:.88});
-  const shoes=new THREE.MeshStandardMaterial({color:0xe8edf2,roughness:.8});
-  const limb=(parent,a,b,r,material)=>{
-    const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(vb,va);
-    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r,d.length(),8),material);
-    mesh.position.copy(va).add(vb).multiplyScalar(.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
-    mesh.castShadow=true;parent.add(mesh);return mesh;
-  };
-  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.4,.92,12),mat);torso.position.y=1.38;torso.castShadow=true;g.add(torso);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,14,12),skin);head.position.set(0,1.98,0);head.castShadow=true;g.add(head);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.245,14,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:role==="umpire"?0x111827:0xf5f5f5}));cap.position.set(0,2.08,0);g.add(cap);
-  const leftArm=new THREE.Group();leftArm.position.set(-.28,1.65,0);g.add(leftArm);
-  limb(leftArm,[0,0,0],[-.12,-.48,.02],.105,mat);
-  const rightArm=new THREE.Group();rightArm.position.set(.28,1.65,0);g.add(rightArm);
-  limb(rightArm,[0,0,0],[.12,-.48,.02],.105,mat);
-  const leftLeg=new THREE.Group();leftLeg.position.set(-.17,1.03,0);g.add(leftLeg);
-  limb(leftLeg,[0,0,0],[-.04,-.72,.02],.13,trousers);
-  const rightLeg=new THREE.Group();rightLeg.position.set(.17,1.03,0);g.add(rightLeg);
-  limb(rightLeg,[0,0,0],[.04,-.72,.02],.13,trousers);
-  for(const xoff of [-.04,.04]){const shoe=new THREE.Mesh(new THREE.BoxGeometry(.2,.12,.34),shoes);shoe.position.set(xoff,.08,.1);shoe.castShadow=true;g.add(shoe);}
+function cricketSfx(kind){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    const ac=window.__cricketAC||(window.__cricketAC=new AC());if(ac.state==="suspended")ac.resume();
+    const t=ac.currentTime,out=ac.destination;
+    if(kind==="hit"||kind==="stump"){
+      const o=ac.createOscillator(),g=ac.createGain(),h=kind==="hit";o.type=h?"square":"triangle";
+      o.frequency.setValueAtTime(h?950:300,t);o.frequency.exponentialRampToValueAtTime(h?110:60,t+.1);
+      g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(out);o.start(t);o.stop(t+.15);
+    }else{
+      const len=Math.floor(ac.sampleRate*1.8),buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+      for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+      const src=ac.createBufferSource();src.buffer=buf;const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=kind==="six"?900:650;f.Q.value=.5;
+      const g=ac.createGain();g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(kind==="six"?.3:.2,t+.35);g.gain.exponentialRampToValueAtTime(.001,t+1.8);
+      src.connect(f);f.connect(g);g.connect(out);src.start(t);
+    }
+  }catch(e){}
+}
+function cricketTextures(THREE,enc){
+  if(window.__cricketTex)return window.__cricketTex;
+  const mk=(w,h,draw)=>{const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(enc)t.encoding=THREE.sRGBEncoding;return t;};
+  const T={};
+  T.grass=mk(256,256,(x,w,h)=>{x.fillStyle="#1f8a43";x.fillRect(0,0,w,h);x.fillStyle="#2aa653";x.fillRect(0,0,w/2,h);for(let i=0;i<2600;i++){x.fillStyle=Math.random()<.5?"#1a7a3a33":"#3ab86533";x.fillRect(Math.random()*w,Math.random()*h,2,3);}});
+  T.pitch=mk(128,512,(x,w,h)=>{x.fillStyle="#cdb386";x.fillRect(0,0,w,h);for(let i=0;i<900;i++){x.fillStyle=Math.random()<.5?"#b9996a44":"#e3d0a544";x.fillRect(Math.random()*w,Math.random()*h,3,2);}x.strokeStyle="#9a7e5244";for(let i=0;i<14;i++){x.beginPath();x.moveTo(Math.random()*w,Math.random()*h);x.lineTo(Math.random()*w,Math.random()*h);x.stroke();}});
+  T.crowd=mk(256,128,(x,w,h)=>{x.fillStyle="#2a3a52";x.fillRect(0,0,w,h);const cs=["#e4bd72","#3e8fc4","#d95b55","#eeeeee","#54a66a","#8b5cf6","#f59e0b"];for(let r=0;r<16;r++)for(let c=0;c<64;c++){x.fillStyle="#1c2a3d";x.fillRect(c*4,r*8+5,4,3);x.fillStyle=cs[(Math.random()*cs.length)|0];x.beginPath();x.arc(c*4+2,r*8+3,1.9,0,7);x.fill();}});
+  T.sky=mk(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#2f78c8");g.addColorStop(.6,"#8ec3ea");g.addColorStop(1,"#d9ecf7");x.fillStyle=g;x.fillRect(0,0,w,h);});
+  T.ads=mk(512,64,(x,w,h)=>{x.fillStyle="#0b2a4a";x.fillRect(0,0,w,h);x.fillStyle="#facc15";x.font="900 34px sans-serif";x.textBaseline="middle";x.fillText("NANDAN GAME ZONE",18,34);x.fillStyle="#fff";x.fillRect(w-12,0,12,h);});
+  return window.__cricketTex=T;
+}
+function cricketMakePlayer(THREE,shirtColor,x,z,role="fielder",faceY=0){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=faceY;
+  const M=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+  const shirt=M(shirtColor,.7),skin=M(0xa9714a,.9),white=M(0xf4f4f0,.7);
+  const pants=M(role==="umpire"?0x1b1f2a:(role==="batter"||role==="keeper")?0xf2f2ee:0x1a2d4a,.85);
+  const add=(geo,mt,px,py,pz,parent=g)=>{const m=new THREE.Mesh(geo,mt);m.position.set(px,py,pz);m.castShadow=true;parent.add(m);return m;};
+  const limb=(parent,b,r,mt)=>{const d=new THREE.Vector3(...b),m=new THREE.Mesh(new THREE.CylinderGeometry(r*.8,r,d.length(),8),mt);m.position.copy(d).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.castShadow=true;parent.add(m);};
+  add(new THREE.CylinderGeometry(.33,.38,.9,12),shirt,0,1.4,0);
+  const head=new THREE.Group();head.position.set(0,1.97,0);g.add(head);
+  add(new THREE.SphereGeometry(.22,14,12),skin,0,0,0,head);
+  if(role==="batter"){
+    add(new THREE.SphereGeometry(.27,14,10,0,Math.PI*2,0,Math.PI*.62),M(0x16324f,.5),0,.04,0,head);
+    add(new THREE.BoxGeometry(.32,.16,.04),M(0x20262e,.6),0,-.06,.24,head);
+  }else add(new THREE.SphereGeometry(.245,14,8,0,Math.PI*2,0,Math.PI/2),M(role==="umpire"?0x111827:role==="keeper"?0xf5f5f5:shirtColor,.7),0,.08,0,head);
+  const hands=role==="batter"||role==="keeper"?M(0xf0f0ea,.6):skin,hr=role==="keeper"?.13:.075;
+  const arm=s=>{const a=new THREE.Group();a.position.set(s*.34,1.72,0);g.add(a);limb(a,[s*.08,-.62,.02],.1,shirt);add(new THREE.SphereGeometry(hr,8,8),hands,s*.08,-.64,.02,a);return a;};
+  const leftArm=arm(-1),rightArm=arm(1);
+  const leg=s=>{const l=new THREE.Group();l.position.set(s*.16,1.0,0);g.add(l);limb(l,[s*.03,-.9,0],.13,pants);add(new THREE.BoxGeometry(.2,.13,.34),white,s*.03,-.94,.08,l);
+    if(role==="batter"||role==="keeper")add(new THREE.BoxGeometry(.24,.52,.22),white,s*.03,-.55,.05,l);return l;};
+  const leftLeg=leg(-1),rightLeg=leg(1);
   let bat=null;
   if(role==="batter"){
-    bat=new THREE.Group();bat.position.set(.39,1.05,.12);
-    const wood=new THREE.MeshStandardMaterial({color:0xe7c58c,roughness:.58});
-    const grip=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.4,8),new THREE.MeshStandardMaterial({color:0x222831}));
-    grip.position.y=.2;bat.add(grip);
-    const blade=new THREE.Mesh(new THREE.BoxGeometry(.19,.92,.075),wood);blade.position.y=.83;blade.castShadow=true;bat.add(blade);g.add(bat);
+    bat=new THREE.Group();bat.position.set(.3,1.1,.36);g.add(bat);
+    add(new THREE.CylinderGeometry(.04,.04,.4,8),M(0x222831),0,.12,0,bat);
+    add(new THREE.BoxGeometry(.19,.85,.07),M(0xe7c58c,.55),0,-.5,0,bat);
   }
-  g.userData={leftArm,rightArm,leftLeg,rightLeg,bat,role};
+  g.userData={leftArm,rightArm,leftLeg,rightLeg,bat,head,role};
   return g;
 }
 
@@ -1058,133 +1080,206 @@ function initCricket3D(state,cameraView,action){
   const host=document.getElementById("cricket3D");if(!host)return;
   if(window.__cricket3DDispose){window.__cricket3DDispose();window.__cricket3DDispose=null;}
   if(!window.THREE){host.innerHTML='<div class="cricket-load">3D engine could not load. Check your internet connection and refresh.</div>';return;}
-  const THREE=window.THREE,scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x83bce0);scene.fog=new THREE.Fog(0x83bce0,75,145);
-  const camera=new THREE.PerspectiveCamera(48,host.clientWidth/host.clientHeight,.1,240);
-  let renderer;
-  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});}
-  catch(e){host.innerHTML='<div class="cricket-load">WebGL is unavailable in this browser. Enable hardware acceleration to play 3D Cricket.</div>';return;}
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.setSize(host.clientWidth,host.clientHeight);
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  if("outputEncoding" in renderer)renderer.outputEncoding=THREE.sRGBEncoding;
+  const THREE=window.THREE,small=Math.min(host.clientWidth||360,innerWidth)<720;
+  if(!document.getElementById("cricketFx")){const st=document.createElement("style");st.id="cricketFx";st.textContent='.cricket-callout{position:absolute;left:50%;top:32%;z-index:5;font:900 clamp(34px,9vw,68px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 26px var(--c,#facc15);pointer-events:none;white-space:nowrap;animation:cricketPop 1.9s ease-out forwards}@keyframes cricketPop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{transform:translate(-50%,-50%) scale(1.18);opacity:1}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-75%) scale(1);opacity:0}}.cricket-swipe{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;background:#071827e0;color:#fde68a;font:800 11px system-ui,sans-serif;padding:7px 12px;border-radius:999px;pointer-events:none;animation:cricketPulse 1.4s ease-in-out infinite;white-space:nowrap}@keyframes cricketPulse{50%{opacity:.45}}';document.head.appendChild(st);}
+  let renderer=window.__cricketRenderer;
+  if(!renderer){
+    try{renderer=new THREE.WebGLRenderer({antialias:!small,powerPreference:"high-performance"});}
+    catch(e){host.innerHTML='<div class="cricket-load">WebGL is unavailable in this browser. Enable hardware acceleration to play 3D Cricket.</div>';return;}
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    if("outputEncoding" in renderer)renderer.outputEncoding=THREE.sRGBEncoding;
+    renderer.domElement.addEventListener("webglcontextlost",()=>{window.__cricketRenderer=null;window.__cricketTex=null;});
+    window.__cricketRenderer=renderer;
+  }
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.5:2));renderer.setSize(host.clientWidth,host.clientHeight);
   host.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xe9f5ff,0x314b28,1.35));
-  const sun=new THREE.DirectionalLight(0xfff0d2,1.55);sun.position.set(-28,48,26);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-48;sun.shadow.camera.right=48;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;scene.add(sun);
-  const stadiumFill=new THREE.DirectionalLight(0xd9eaff,.65);stadiumFill.position.set(24,20,-28);scene.add(stadiumFill);
+  const TX=cricketTextures(THREE,"outputEncoding" in renderer);
+  const isBat=!!(state.teams&&state.teams[state.battingTeam]&&state.teams[state.battingTeam].includes(myId));
+  renderer.domElement.style.touchAction=(isBat&&state.pendingDelivery)?"none":"pan-y";
+  const scene=new THREE.Scene();scene.background=TX.sky;scene.fog=new THREE.Fog(0xcfe6f5,95,200);
+  const camera=new THREE.PerspectiveCamera(46,host.clientWidth/host.clientHeight,.1,320);
+  scene.add(new THREE.HemisphereLight(0xeaf5ff,0x3a5530,1.15));
+  const sun=new THREE.DirectionalLight(0xfff0d2,1.45);sun.position.set(-30,50,28);sun.castShadow=true;const sm=small?1024:2048;sun.shadow.mapSize.set(sm,sm);
+  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,far:140});scene.add(sun);
   const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-  const ground=new THREE.Mesh(new THREE.CircleGeometry(38,96),mat(0x167b3c));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
-  for(let i=0;i<14;i++){
-    const stripe=new THREE.Mesh(new THREE.RingGeometry(16+i*.72,16.65+i*.72,96),mat(i%2?0x208b47:0x24934b));
-    stripe.rotation.x=-Math.PI/2;stripe.position.y=-.055+i*.0002;scene.add(stripe);
-  }
-  const inner=new THREE.Mesh(new THREE.CircleGeometry(16,64),mat(0x299b50));inner.rotation.x=-Math.PI/2;inner.position.y=-.045;scene.add(inner);
-  const boundary=new THREE.Mesh(new THREE.TorusGeometry(36.3,.22,8,128),mat(0xf5d77c));boundary.rotation.x=Math.PI/2;boundary.position.y=.09;scene.add(boundary);
-  const pitch=new THREE.Mesh(new THREE.BoxGeometry(7.2,.18,23),mat(0xc7ad80));pitch.position.y=.045;pitch.receiveShadow=true;scene.add(pitch);
-  const pitchTop=new THREE.Mesh(new THREE.BoxGeometry(5.8,.025,21),mat(0xd8c39b));pitchTop.position.y=.15;scene.add(pitchTop);
-  for(const z of [-9.1,9.1]){
-    const crease=new THREE.Mesh(new THREE.BoxGeometry(7.3,.035,.16),mat(0xffffff));crease.position.set(0,.18,z);scene.add(crease);
-    for(let x of [-.27,0,.27]){const stump=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.05,10),mat(0xfaf5e8));stump.position.set(x,.72,z+(z>0?-.24:.24));stump.castShadow=true;scene.add(stump);}
-    const bail=new THREE.Mesh(new THREE.BoxGeometry(.72,.07,.12),mat(0xfaf5e8));bail.position.set(0,1.27,z+(z>0?-.24:.24));scene.add(bail);
-  }
-  // Oval stadium bowl with multiple seating decks and roof canopy.
-  for(let tier=0;tier<5;tier++){
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(39.5+tier*2.05,.72,6,144),mat([0x263d59,0x354e6c,0x263d59,0x425a75,0x253b56][tier]));
-    ring.rotation.x=Math.PI/2;ring.position.y=2+tier*1.55;scene.add(ring);
-    const fascia=new THREE.Mesh(new THREE.TorusGeometry(40+tier*2.05,.09,5,144),mat(0x91a6b8));fascia.rotation.x=Math.PI/2;fascia.position.y=2.6+tier*1.55;scene.add(fascia);
-  }
-  // Crowd figures: low-poly seated spectators in team-color clusters.
-  const crowdGeo=new THREE.BoxGeometry(.23,.36,.22);
-  const crowd=new THREE.InstancedMesh(crowdGeo,mat(0xffffff),720),crowdDummy=new THREE.Object3D();
-  const crowdColors=[0xe4bd72,0x3e8fc4,0xd95b55,0xeeeeee,0x54a66a];
-  for(let i=0;i<720;i++){
-    const a=i/720*Math.PI*2,tier=i%4,rad=40.5+Math.floor(i/180)*2.05;
-    crowdDummy.position.set(Math.cos(a)*rad,2.4+tier*1.55,Math.sin(a)*rad);
-    crowdDummy.rotation.set(0,-a,0);crowdDummy.updateMatrix();crowd.setMatrixAt(i,crowdDummy.matrix);
-    crowd.setColorAt(i,new THREE.Color(crowdColors[i%crowdColors.length]));
-  }
-  crowd.instanceMatrix.needsUpdate=true;if(crowd.instanceColor)crowd.instanceColor.needsUpdate=true;scene.add(crowd);
-  // Floodlight towers and glowing light clusters.
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2+.35,x=Math.cos(a)*39,z=Math.sin(a)*39;
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,17,8),mat(0x536779));pole.position.set(x,8.5,z);scene.add(pole);
-    const rig=new THREE.Mesh(new THREE.BoxGeometry(3.5,.6,.8),mat(0xf7f2d9));rig.position.set(x,17.2,z);scene.add(rig);
-    for(let j=0;j<5;j++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:0xfff5c5}));lamp.position.set(x-1.25+j*.62,17.15,z);scene.add(lamp);}
-  }
+  const rep=(t,x,y)=>{const c=t.clone();c.needsUpdate=true;c.repeat.set(x,y);return c;};
+  const SZ=9.4;
+  // Ground, pitch, markings
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(42,96),new THREE.MeshStandardMaterial({map:rep(TX.grass,14,14),roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(15.9,16.08,96),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;scene.add(ring);
+  const pitch=new THREE.Mesh(new THREE.BoxGeometry(3.4,.05,22.6),new THREE.MeshStandardMaterial({map:TX.pitch,roughness:1}));pitch.position.y=.025;pitch.receiveShadow=true;scene.add(pitch);
+  for(const z of [-8.2,8.2,-SZ,SZ]){const c=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(z)>9?2.6:3.6,.012,.07),mat(0xffffff));c.position.set(0,.056,z);scene.add(c);}
+  const rope=new THREE.Mesh(new THREE.TorusGeometry(36.2,.13,6,128),mat(0xffffff));rope.rotation.x=Math.PI/2;rope.position.y=.14;scene.add(rope);
+  const ads=new THREE.Mesh(new THREE.CylinderGeometry(37.6,37.6,1.1,96,1,true),new THREE.MeshBasicMaterial({map:rep(TX.ads,8,1),side:THREE.DoubleSide}));ads.position.y=.55;scene.add(ads);
+  // Stands with crowd texture, roof and floodlights
+  const crowdTex=rep(TX.crowd,26,1);
+  const stand=new THREE.Mesh(new THREE.CylinderGeometry(60,39.5,15,96,1,true),new THREE.MeshBasicMaterial({map:crowdTex,side:THREE.DoubleSide,color:0xc9c9c9}));stand.position.y=7.8;scene.add(stand);
+  const roof=new THREE.Mesh(new THREE.TorusGeometry(60,.9,6,96),mat(0x8ea3b8));roof.rotation.x=Math.PI/2;roof.position.y=15.4;scene.add(roof);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+.35,x=Math.cos(a)*61,z=Math.sin(a)*61;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.2,.35,30,8),mat(0x536779));pole.position.set(x,15,z);scene.add(pole);
+    const rig=new THREE.Mesh(new THREE.BoxGeometry(6,1.6,1),new THREE.MeshBasicMaterial({color:0xfff5c5}));rig.position.set(x,30.5,z);rig.lookAt(0,10,0);scene.add(rig);}
+  // Stumps
+  const mkStumps=z=>{const grp=new THREE.Group();grp.position.set(0,0,z);const st=[],bl=[];
+    [-.2,0,.2].forEach(x=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.9,8),mat(0xf7efd8,.5));m.position.set(x,.47,0);m.castShadow=true;grp.add(m);st.push(m);});
+    [-.1,.1].forEach(x=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.2,6),mat(0xd9382c,.5));b.rotation.z=Math.PI/2;b.position.set(x,.95,0);grp.add(b);bl.push(b);});
+    scene.add(grp);return{st,bl};};
+  const bowlEnd=mkStumps(-SZ),batEnd=mkStumps(SZ);
+  // People
   const battingColor=state.battingTeam===0?0x1672c8:0xd13b3b,bowlingColor=state.battingTeam===0?0xd13b3b:0x1672c8;
-  const bowler=cricketMakePlayer(THREE,bowlingColor,0,-8,-1,"bowler");scene.add(bowler);
-  const batter=cricketMakePlayer(THREE,battingColor,0,7,1,"batter");scene.add(batter);
-  const keeper=cricketMakePlayer(THREE,bowlingColor,0,11,-1,"keeper");keeper.scale.setScalar(.9);scene.add(keeper);
-  const ump=cricketMakePlayer(THREE,0xf3f0e8,2.4,9.5,1,"umpire");ump.scale.setScalar(.82);scene.add(ump);
-  const fielders=[];
-  for(let i=0;i<9;i++){const a=i/9*Math.PI*2;const f=cricketMakePlayer(THREE,bowlingColor,Math.cos(a)*17,Math.sin(a)*17,1,"fielder");f.scale.setScalar(.82);scene.add(f);fielders.push(f);}
-  // Cheer squad: distinct stylized 3D characters with animated arms and legs.
-  const cheerleaders=[];
-  for(let i=0;i<3;i++){const c=cricketMakePlayer(THREE,[0xf472b6,0x8b5cf6,0xf59e0b][i],-8+i*8,31,1,"cheerleader");c.scale.setScalar(.82);scene.add(c);cheerleaders.push(c);}
-  const ball=new THREE.Mesh(new THREE.SphereGeometry(.22,18,14),mat(0xc92532,.38));ball.castShadow=true;ball.position.set(0,1.1,-8);scene.add(ball);
-  const ballTrail=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),new THREE.MeshBasicMaterial({color:0xffd8d8,transparent:true,opacity:.45}));scene.add(ballTrail);
-  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.38,20),new THREE.MeshBasicMaterial({color:0x142414,transparent:true,opacity:.28}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.17;scene.add(shadow);
-  const cams={stadium:[0,45,55,0,0,0],bowling:[0,5,-19,0,1,7],batting:[8,5,19,0,1,-7]};
-  const cp=cams[cameraView]||cams.stadium;camera.position.set(cp[0],cp[1],cp[2]);camera.lookAt(cp[3],cp[4],cp[5]);
-  let alive=true,start=performance.now(),duration=action==="delivery"?1350:action==="shot"?2400:0;
-  const outcome=state.lastOutcome||{},anim=outcome.animation||{};
-  const footwork=Array.isArray(anim.footwork)?anim.footwork:[];
-  batter.position.x=(footwork.includes("left")?-.42:footwork.includes("right")?.42:0);
-  batter.position.z=7+(footwork.includes("forward")?-.55:footwork.includes("back")?.55:0);
-  const from=action==="shot"?[batter.position.x,1.05,batter.position.z]:[0,1.05,-8];
-  const angle=Number(anim.angle)||0,dist=Number(anim.distance)||20,height=Number(anim.height)||7;
-  const deliveryLine=state.lastDelivery?.line||"middle";
-  const deliveryStyle=state.lastDelivery?.style||"fast";
-  const deliveryX=deliveryLine==="leg"?-.62:deliveryLine==="off"?.62:0;
-  const to=action==="shot"?[Math.sin(angle)*dist,height,-7-Math.cos(angle)*dist]:[deliveryX,1.15,7];
-  if(!duration){ball.position.set(0,.3,7);shadow.position.set(0,.17,7);}
-  let chaseTarget=null;
-  function resize(){if(!alive)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
-  window.addEventListener("resize",resize);const observer=window.ResizeObserver?new ResizeObserver(resize):null;if(observer)observer.observe(host);
+  const bowler=cricketMakePlayer(THREE,bowlingColor,-1.6,-14,"bowler",0);
+  const batter=cricketMakePlayer(THREE,battingColor,0,7.9,"batter",Math.PI*1.5);batter.userData.head.rotation.y=-Math.PI/2;
+  const keeper=cricketMakePlayer(THREE,bowlingColor,.3,12.8,"keeper",Math.PI);keeper.scale.setScalar(.9);
+  const ump=cricketMakePlayer(THREE,0xf3f0e8,1.8,-11,"umpire",0);ump.scale.setScalar(.9);
+  [bowler,batter,keeper,ump].forEach(p=>scene.add(p));
+  const fpos=[[-4,15],[-6.2,13.8],[-17,6],[-21,-6],[-8,-17],[8,-18],[20,-4],[19,8],[7,22]],fielders=[];
+  fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,bowlingColor,x,z,"fielder",Math.atan2(-x,-z));f.scale.setScalar(.88);f.userData.goal=null;scene.add(f);fielders.push(f);});
+  const cheer=[];[0xf472b6,0x8b5cf6,0xf59e0b].forEach((c,i)=>{const p=cricketMakePlayer(THREE,c,-10+i*10,33,"cheerleader",Math.PI);p.scale.setScalar(.85);scene.add(p);cheer.push(p);});
+  // Ball, trail, shadow
+  const ball=new THREE.Group();ball.add(new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),mat(0xc92532,.35)));
+  const seam=new THREE.Mesh(new THREE.TorusGeometry(.172,.012,6,24),mat(0xffffff));ball.add(seam);ball.children[0].castShadow=true;scene.add(ball);
+  const trail=[];for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.1,6,6),new THREE.MeshBasicMaterial({color:0xffd0d0,transparent:true,opacity:0}));scene.add(m);trail.push(m);}
+  const hist=[],bshadow=new THREE.Mesh(new THREE.CircleGeometry(.3,16),new THREE.MeshBasicMaterial({color:0x102010,transparent:true,opacity:.3}));bshadow.rotation.x=-Math.PI/2;scene.add(bshadow);
+  // Delivery and shot data from server state
+  const outcome=state.lastOutcome||{},anim=outcome.animation||{},ld=state.lastDelivery||{};
+  const runs=Number(outcome.runs)||0,dis=outcome.wicket?(outcome.dismissal||anim.dismissal||"out"):null;
+  const style=ld.style||"fast",pace=Number(ld.pace||state.pace)||70,len=ld.length||"good";
+  const dxEnd=ld.line==="leg"?-.5:ld.line==="off"?.5:0;
+  const zb=len==="yorker"||style==="yorker"?6.3:len==="full"?5.1:(len==="bouncer"||len==="short"||style==="bouncer")?1.0:3.3;
+  const bh=zb>6?.1:zb>5?.5:zb<2?1.2:.85;
+  const sdir=style==="leg-spin"?-1:1;
+  const fw=Array.isArray(anim.footwork)?anim.footwork:[];
+  const from=[dxEnd+(fw.includes("left")?-.3:fw.includes("right")?.3:0),1.05,7.35];
+  const hitStumps=action==="shot"&&dis==="bowled",isCatch=action==="shot"&&dis==="caught",pad=action==="shot"&&dis==="lbw";
+  let ang=Number(anim.angle)||0,dist=Number(anim.distance)||12,hgt=Number(anim.height)||2;
+  if(pad){dist=2;ang=-.2;hgt=1.2;}
+  if(isCatch&&hgt<4.5)hgt=4.5;
+  if(runs>=4){hgt=runs===6?Math.max(hgt,9):Math.min(hgt,2.5);}
+  const need=runs===6?41:37.5;
+  const tp=()=>[Math.sin(ang)*dist,7.35-Math.cos(ang)*dist];
+  if(runs>=4&&!dis){let n=0;while(Math.hypot(...tp())<need&&n++<40)dist+=2;}
+  let [tx,tz]=tp();
+  const gnd=hgt<3.5,endY=isCatch?1.6:gnd?.17:.35;
+  let chaser=null;
+  if(action==="shot"&&!hitStumps){
+    const tgt=isCatch?[tx,tz]:[from[0]+(tx-from[0])*.8,from[2]+(tz-from[2])*.8];
+    let bd=1e9;fielders.forEach(f=>{const d=Math.hypot(f.position.x-tgt[0],f.position.z-tgt[1]);if(d<bd){bd=d;chaser=f;}});
+    fielders.forEach(f=>{f.userData.goal=f===chaser?tgt:[f.position.x+(tgt[0]-f.position.x)*.12,f.position.z+(tgt[1]-f.position.z)*.12];f.userData.speed=f===chaser?9:2.4;});
+    if(isCatch){tx=chaser.userData.goal[0];tz=chaser.userData.goal[1];}
+  }
+  const dur=action==="delivery"?2400-pace*9:action==="shot"?(hitStumps?1900:3000):0,start=performance.now();
+  // Cameras
+  const VIEWS={bowling:{p:[0,4.4,-20],l:[0,1.2,8],f:42},batting:{p:[0,4.3,17.5],l:[0,1,-6],f:46},stadium:{p:[0,30,50],l:[0,0,2],f:50}};
+  const V=VIEWS[cameraView]||VIEWS.bowling;
+  const camPos=new THREE.Vector3(...V.p),look=new THREE.Vector3(...V.l),dPos=new THREE.Vector3(),dLook=new THREE.Vector3();
+  let alive=true,last=performance.now(),cheerAmt=0,knock=-1,called=false,swung=false,shake=0;
+  const callout=(txt,col)=>{const d=document.createElement("div");d.className="cricket-callout";d.textContent=txt;d.style.setProperty("--c",col||"#facc15");host.appendChild(d);setTimeout(()=>d.remove(),2000);};
+  if(isBat&&state.pendingDelivery&&action!=="delivery"){const h=document.createElement("div");h.className="cricket-swipe";h.textContent="SWIPE ON THE FIELD TO HIT: ↑ straight  → cover  ← pull";host.appendChild(h);}
+  function resize(){if(!alive)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=V.f*(w/h<1?1.45:1);camera.updateProjectionMatrix();renderer.setSize(w,h);}
+  resize();window.addEventListener("resize",resize);const observer=window.ResizeObserver?new ResizeObserver(resize):null;if(observer)observer.observe(host);
+  // Swipe-to-bat for touch and mouse
+  let sw0=null;const cv=renderer.domElement;
+  const down=e=>{sw0={x:e.clientX,y:e.clientY,t:performance.now()};};
+  const up=e=>{
+    if(!sw0)return;const dx=e.clientX-sw0.x,dy=e.clientY-sw0.y,len=Math.hypot(dx,dy),dt=Math.max(60,performance.now()-sw0.t);sw0=null;
+    if(len<28||!isBat||!room?.state?.pendingDelivery)return;
+    const a=Math.atan2(-dy,dx)*180/Math.PI,speed=len/dt;
+    const shot=a>60&&a<=120?(len>140&&speed>1.2?"loft":"straight"):a>-15&&a<=60?"cover":(a>120||a<=-165)?"pull":(a>-105&&a<=-75)?"defend":"back";
+    const power=Math.round(Math.min(100,30+len*.35+speed*18)),pw=document.getElementById("cricketShotPower"),pv=document.getElementById("cricketPowerValue");
+    if(pw){pw.value=power;if(pv)pv.textContent=power+"%";}
+    cricketShot(shot);
+  };
+  cv.addEventListener("pointerdown",down);cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",()=>{sw0=null;});
+  const ease=u=>u*u*(3-2*u),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
   function animate(now){
     if(!alive)return;
-    const elapsed=(now-start)/1000,t=duration?Math.min(1,elapsed/(duration/1000)):0;
-    const wave=Math.sin(now*.004);
-    // Continuous ready-position animation, run-up and delivery action.
-    bowler.userData.leftLeg.rotation.x=action==="delivery"&&t<.7?Math.sin(t*12)*.75:Math.sin(now*.0015)*.035;
-    bowler.userData.rightLeg.rotation.x=action==="delivery"&&t<.7?-Math.sin(t*12)*.75:0;
-    bowler.userData.rightArm.rotation.x=action==="delivery"?-1.8+Math.sin(t*8)*1.1:Math.sin(now*.0018)*.06;
-    bowler.userData.leftArm.rotation.x=action==="delivery"?.7:0;
-    batter.userData.leftLeg.rotation.x=Math.sin(now*.0017)*.025;
-    batter.userData.rightLeg.rotation.x=-Math.sin(now*.0017)*.025;
-    batter.userData.bat.rotation.x=action==="shot"?-1.1*Math.sin(Math.min(1,t*1.35)*Math.PI/2):-.18;
-    batter.userData.rightArm.rotation.x=action==="shot"?-1.1:0;
-    keeper.userData.leftArm.rotation.x=Math.sin(now*.003)*.08;
-    keeper.userData.rightArm.rotation.x=-Math.sin(now*.003)*.08;
-    cheerleaders.forEach((c,i)=>{
-      const phase=now*.006+i*1.8;
-      c.userData.leftArm.rotation.z=Math.sin(phase)*1.45;
-      c.userData.rightArm.rotation.z=-Math.sin(phase)*1.45;
-      c.userData.leftLeg.rotation.x=Math.sin(phase*1.4)*.35;
-      c.userData.rightLeg.rotation.x=-Math.sin(phase*1.4)*.35;
-      c.position.y=Math.abs(Math.sin(phase))*0.22;
-    });
-    fielders.forEach((f,i)=>{
-      if(action==="shot"&&t>.2&&t<.94){
-        const targetX=to[0]*.68,targetZ=to[2]*.68;
-        const dx=targetX-f.position.x,dz=targetZ-f.position.z;
-        if(Math.hypot(dx,dz)<24){f.position.x+=dx*.012;f.position.z+=dz*.012;f.userData.leftLeg.rotation.x=Math.sin(now*.018+i)*.65;f.userData.rightLeg.rotation.x=-f.userData.leftLeg.rotation.x;f.userData.rightArm.rotation.x=-.9;}
-      }
-    });
-    if(duration){
-      const xBase=from[0]+(to[0]-from[0])*t,z=from[2]+(to[2]-from[2])*t;
-      const swing=action==="delivery"&&deliveryStyle==="swing"?Math.sin(t*Math.PI)*.85:0;
-      const spin=action==="delivery"&&deliveryStyle.includes("spin")?Math.sin(t*Math.PI*2)*.42:0;
-      const x=xBase+swing+spin;
-      const arc=action==="delivery"?Math.sin(t*Math.PI)*(deliveryStyle==="bouncer"||state.lastDelivery?.length==="bouncer"?3.8:deliveryStyle==="yorker"?1.0:2.1):Math.sin(t*Math.PI)*height;
-      ball.position.set(x,Math.max(.26,from[1]+(to[1]-from[1])*t+arc),z);
-      ball.rotation.x+=.18;ball.rotation.z+=.12;ballTrail.position.copy(ball.position);shadow.position.set(x,.17,z);
-      if(cameraView==="stadium"&&action==="shot"&&t>.12){const followX=x*.25,followZ=z*.25;camera.position.lerp(new THREE.Vector3(followX,Math.max(18,25+arc*.4),Math.max(26,48+z*.15)),.035);camera.lookAt(x*.5,1,z*.5);}
-      if(t>=1){duration=0;ball.position.set(to[0],.28,to[2]);}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const t=dur?Math.min(1,(now-start)/dur):0,bu=bowler.userData,btu=batter.userData;
+    const idle=Math.sin(now*.002);
+    // Bowler
+    if(action==="delivery"){
+      const run=clamp(t/.42,0,1),e=ease(run),cyc=Math.sin(now*.02);
+      bowler.position.set(-1.6+1.0*e+(t>.52?Math.min(.6,(t-.52)*2):0),Math.sin(clamp((t-.36)/.22,0,1)*Math.PI)*.3,t<.42?-14+5.6*e:Math.min(-7.4,-8.4+Math.max(0,t-.52)*3.4));
+      const au=clamp((t-.42)/.2,0,1);
+      bu.leftLeg.rotation.x=t<.42?cyc*.9:.3;bu.rightLeg.rotation.x=t<.42?-cyc*.9:-.3;
+      bu.rightArm.rotation.x=t<.42?-cyc*.7:-au*Math.PI*2;bu.leftArm.rotation.x=t<.42?cyc*.7:-1.2+au;
+    }else{
+      const after=action==="shot"||state.pendingDelivery;
+      bowler.position.set(after?-.6:-1.6,0,after?-7.9:-14);
+      bu.leftArm.rotation.x=idle*.05;bu.rightArm.rotation.x=-idle*.05;bu.leftLeg.rotation.x=bu.rightLeg.rotation.x=0;
     }
-    renderer.render(scene,camera);cricket3DFrame=requestAnimationFrame(animate);
+    // Batter
+    let ph=.2;
+    if(action==="delivery")ph=.2+.7*ease(clamp((t-.3)/.4,0,1));
+    else if(action==="shot")ph=t<.18?.9-1.1*(t/.18):-.2-1.5*clamp((t-.18)/.22,0,1);
+    else if(state.pendingDelivery)ph=.9;
+    btu.bat.rotation.z=ph;
+    btu.leftArm.rotation.x=btu.rightArm.rotation.x=-.65;
+    batter.rotation.y=Math.PI*1.5-(action==="shot"?ang*clamp(t/.2,0,1):0);
+    batter.position.set(from[0],0,7.9+(fw.includes("forward")?-.5:fw.includes("back")?.5:0));
+    btu.leftLeg.rotation.x=idle*.03;btu.rightLeg.rotation.x=-idle*.03;
+    keeper.userData.leftArm.rotation.x=keeper.userData.rightArm.rotation.x=-.9+idle*.05;
+    // Ball
+    let bx=-1.3,by=1.25,bz=-13.8,moving=false;
+    if(action==="delivery"){
+      const tr=.52;
+      if(t<tr){bx=bowler.position.x+.3;by=1.2+clamp((t-.42)/.1,0,1)*1.1;bz=bowler.position.z+.3;}
+      else{
+        const x0=-.6+.3,y0=2.3,z0=-8.0,s=clamp((t-tr)/(1-tr),0,1),tb=(zb-z0)/(7.35-z0);moving=true;
+        bz=z0+(7.35-z0)*s;bx=x0+(dxEnd-x0)*s+(style==="swing"?Math.sin(s*Math.PI)*.7:0);
+        if(s<tb){by=.2+(y0-.2)*(1-(s/tb)*(s/tb));}
+        else{const u=(s-tb)/(1-tb);by=.2+(1.05-.2)*u+bh*4*u*(1-u);if(style.includes("spin"))bx+=sdir*.7*u;}
+      }
+    }else if(action==="shot"){
+      if(t<.18){bx=from[0];by=from[1];bz=from[2];}
+      else{
+        const b=clamp((t-.18)/(hitStumps?.22:.78),0,1),bb=hitStumps?b:gnd?1-Math.pow(1-b,1.7):b;moving=b<1;
+        if(!swung){swung=true;cricketSfx("hit");if(navigator.vibrate)navigator.vibrate(runs>=4||dis?[60,40,90]:30);}
+        if(hitStumps){bx=from[0]*(1-b);by=1.05-.55*b;bz=from[2]+(SZ-from[2])*b;}
+        else{
+          bx=from[0]+(tx-from[0])*bb;bz=from[2]+(tz-from[2])*bb;
+          by=gnd?.17+Math.abs(Math.sin(b*Math.PI*(1.5+dist/10)))*Math.max(.5,hgt)*.5*(1-b)+(isCatch?(endY-.17)*b*b:0):Math.max(.18,1.05+(endY-1.05)*b+Math.max(hgt,5)*4*b*(1-b));
+        }
+        if(b>=1&&hitStumps&&knock<0){knock=now;cricketSfx("stump");cricketSfx("four");shake=.5;cheerAmt=1;callout("BOWLED!","#ef4444");called=true;}
+        if(!called&&b>.55&&!hitStumps){called=true;
+          const txt=dis?(dis==="run-out"?"RUN OUT!":dis.toUpperCase()+"!"):runs===6?"SIX!":runs===4?"FOUR!":runs?runs+(runs>1?" RUNS":" RUN"):"DOT BALL";
+          callout(txt,dis?"#ef4444":runs>=4?"#facc15":"#7dd3fc");
+          if(dis||runs>=4){cheerAmt=1;shake=runs===6?.45:.3;cricketSfx(runs===6?"six":"four");}
+        }
+      }
+    }else if(state.pendingDelivery){bx=from[0];by=from[1];bz=from[2];}
+    ball.position.set(bx,by,bz);ball.rotation.x+=moving?.5:0;ball.rotation.z+=moving?.3:0;bshadow.position.set(bx,.06,bz);bshadow.scale.setScalar(clamp(1.4-by*.12,.5,1.3));
+    if(moving){hist.unshift([bx,by,bz]);if(hist.length>10)hist.pop();}else hist.length=0;
+    trail.forEach((m,i)=>{const h=hist[i+1];if(h){m.position.set(h[0],h[1],h[2]);m.material.opacity=.45*(1-i/10);m.scale.setScalar(1-i*.07);}else m.material.opacity=0;});
+    // Wicket break
+    if(knock>=0){const kt=(now-knock)/1000;
+      batEnd.st.forEach((m,i)=>{const k=Math.min(1,kt*3);m.rotation.z=[-1.1,.35,1.2][i]*k;m.position.y=.47-.12*k;});
+      batEnd.bl.forEach((m,i)=>{m.position.set((i?.1:-.1)+(i?1:-1)*.9*kt,Math.max(.06,.95+2.4*kt-5*kt*kt),-.7*kt);m.rotation.x=kt*9;});}
+    // Fielders
+    fielders.forEach((f,i)=>{const u=f.userData;let moveSpeed=0;
+      if(action==="shot"&&t>.22&&u.goal){const dx=u.goal[0]-f.position.x,dz=u.goal[1]-f.position.z,d=Math.hypot(dx,dz);
+        if(d>.25){const st=Math.min(d,u.speed*dt);f.position.x+=dx/d*st;f.position.z+=dz/d*st;f.rotation.y=Math.atan2(dx,dz);moveSpeed=st/Math.max(dt,.001);}}
+      const sw=moveSpeed>.5?Math.sin(now*.018+i)*.8:0;u.leftLeg.rotation.x=sw;u.rightLeg.rotation.x=-sw;
+      const up2=f===chaser&&isCatch&&t>.7;u.leftArm.rotation.x=up2?-2.8:moveSpeed>.5?-sw:0;u.rightArm.rotation.x=up2?-2.8:moveSpeed>.5?sw:0;});
+    // Crowd and cheer squad
+    cheerAmt=Math.max(0,cheerAmt-dt*.5);crowdTex.offset.y=Math.sin(now*.02)*.012*cheerAmt;
+    cheer.forEach((c,i)=>{const p=now*.006+i*1.8,k=.4+cheerAmt*1.1;c.userData.leftArm.rotation.z=Math.sin(p)*1.45*k;c.userData.rightArm.rotation.z=-Math.sin(p)*1.45*k;c.position.y=Math.abs(Math.sin(p))*(.12+.5*cheerAmt);});
+    // Camera
+    dPos.set(...V.p);dLook.set(...V.l);
+    const follow=(action==="shot"&&t>.2)||(action==="delivery"&&t>.52);
+    if(action==="shot"&&t>.2){
+      if(cameraView==="stadium")dPos.set(ball.position.x*.3,26+Math.min(10,by),46+ball.position.z*.15);
+      else if(cameraView==="bowling")dPos.set(0,18,38);
+      dLook.copy(ball.position);
+    }else if(follow)dLook.set(ball.position.x*.6,1.2,ball.position.z*.8+1);
+    camPos.lerp(dPos,.06);look.lerp(dLook,.1);
+    shake=Math.max(0,shake-dt*1.2);
+    camera.position.copy(camPos);if(shake)camera.position.add(new THREE.Vector3((Math.random()-.5)*shake,(Math.random()-.5)*shake,0));
+    camera.lookAt(look);renderer.render(scene,camera);cricket3DFrame=requestAnimationFrame(animate);
   }
   cricket3DFrame=requestAnimationFrame(animate);
-  window.__cricket3DDispose=()=>{alive=false;cancelAnimationFrame(cricket3DFrame);window.removeEventListener("resize",resize);if(observer)observer.disconnect();renderer.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});};
+  window.__cricket3DDispose=()=>{alive=false;cancelAnimationFrame(cricket3DFrame);window.removeEventListener("resize",resize);if(observer)observer.disconnect();
+    cv.removeEventListener("pointerdown",down);cv.removeEventListener("pointerup",up);
+    scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});};
 }
 
 function renderCricket(s){
@@ -1223,8 +1318,8 @@ function renderCricket(s){
       <div class="cricket-score-team right"><small>${escapeHtml(s.teamNames[1])}</small><strong>${s.runs[1]}/${s.wickets[1]}</strong><span>${s.innings===1&&batting===1?"BATTING":""}</span></div>
     </div>
     <div class="cricket-match-strip"><span>BAT: <b>${roster(s.teams[batting][0])}</b></span><span>NON-STRIKER: <b>${roster(s.teams[batting][1]||s.teams[batting][0])}</b></span><span>BOWLER: <b>${roster(s.teams[bowling][0])}</b></span>${s.innings===2?`<span>REQUIRED: <b>${Math.max(0,s.target-s.runs[batting])}</b></span>`:""}</div>
-    <div class="cricket-camera">${[["bowling","BOWLING VIEW"],["batting","BATTING VIEW"],["stadium","STADIUM VIEW"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
-    <div class="cricket-3d-wrap" id="cricket3D"><div class="cricket-3d-hud">${cricketView.toUpperCase()} · LIVE MATCH</div><div class="cricket-3d-hint">3D stadium · animated players · live ball</div>
+    <div class="cricket-camera">${[["bowling","TV VIEW"],["batting","BATTER VIEW"],["stadium","STADIUM VIEW"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
+    <div class="cricket-3d-wrap" id="cricket3D"><div class="cricket-3d-hud">${cricketView.toUpperCase()} · LIVE MATCH</div><div class="cricket-3d-hint">${isBat&&s.pendingDelivery?"SWIPE TO HIT":"3D stadium · live ball"}</div>
       <div class="cricket-overlay-controls"><div class="cricket-overlay-top"><span>LIVE</span><b>${escapeHtml(s.lastDelivery?`${s.lastDelivery.style.toUpperCase()} · ${s.lastDelivery.line.toUpperCase()} · ${s.lastDelivery.length.toUpperCase()} · ${s.lastDelivery.pace}%`:"READY")}</b></div><div class="cricket-overlay-bottom"><span>${s.pendingDelivery?"BALL IN PLAY · CHOOSE YOUR SHOT":"WAITING FOR NEXT DELIVERY"}</span><b>${s.lastOutcome?.timing||"MATCH DAY"}</b></div></div>
     </div>
     <div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>

@@ -81,3 +81,15 @@ The Cricket game uses Three.js in the browser and the existing Socket.IO server 
 ## Verification status
 
 The updated `server.js` and the inline browser JavaScript were checked with Node.js syntax validation. The ZIP was not run through a live browser/WebGL multiplayer session in this environment. Dependency installation timed out, so a live server startup, two-/four-client match, camera interaction, mobile-device test and Render deployment are **not claimed as completed**. Please perform the run steps above and test with real devices/browsers before public release.
+
+## Cricket 3D v2 (mobile realism upgrade)
+
+- Textured mowed outfield, worn pitch, 30-yard circle, rope, sponsor boards, sky gradient and a full stadium bowl with crowd texture and floodlights.
+- Better player models: helmet, pads, gloves, caps, proper bat. Bowler runs up and bowls with a real over-arm action; batter takes a side-on stance and swings along the shot direction.
+- Ball physics: release from the hand, pitch-length bounce (yorker/full/good/bouncer), swing and spin, ball trail, ground shadow, rolling and lofted shots.
+- Fielders chase the ball, catchers put their hands up, stumps and bails break on a bowled dismissal.
+- Big FOUR / SIX / WICKET call-outs, cheering crowd, camera shake, synthesized bat/crowd sounds and phone vibration.
+- Mobile: **swipe on the field to bat** (up = straight, up-fast = loft, right = cover, left = pull, down = defend, diagonal-down = back foot; swipe length/speed sets power). Buttons still work.
+- TV view (behind bowler) is now the default; Batter and Stadium views auto-follow the ball.
+- One shared WebGL context is reused between balls (prevents mobile "too many contexts" crashes). Server logic is unchanged.
+- Not tested in a live browser in this environment: please test on a real phone.
