@@ -1,43 +1,83 @@
-# Nandan Game Zone - Updated
+# Nandan Game Zone
 
-## Included games
-- Rock Paper Scissors: each player can change their choice until all players have submitted; results are revealed together.
-- Tic Tac Toe: server-enforced turns, two active players, spectators, and shared winner state.
-- Co-op Space Shooter.
-- Car Racing: 3000 metre race, start/finish markers, hold-to-accelerate and brake controls, lane changes, traffic obstacles and collision penalties.
-- Ludo: 2-4 players, red/blue/green/yellow colors, four tokens per player, dice rolls, animated square-by-square movement, captures with a hand/kick effect, safe squares, exact roll to finish, and extra turns on a six or capture.
-- Cricket Championship: exactly 2 players (1v1) or 4 players (2v2), custom team names, two 12-ball overs per innings, batting shot direction and power, fast/off-spin/leg-spin/swing/yorker bowling, adjustable pace, three camera views, score/wicket tracking, and match result.
+Node.js + Express + Socket.IO multiplayer game website. Supports up to four players per room.
+
+## Games included
+
+- Rock Paper Scissors
+- Tic Tac Toe
+- Co-op Space Shooter
+- Car Racing
+- Ludo
+- Cricket 3D (2-player 1v1 or 4-player 2v2)
+
+Existing room creation/joining, room codes, host permissions, player identities, reconnect window, and game navigation are retained.
+
+## Cricket 3D update
+
+The Cricket game uses Three.js in the browser and the existing Socket.IO server for shared match state.
+
+### Included gameplay
+
+- Procedurally generated 3D cricket ground, central pitch, creases, wickets, boundary, multi-tier stands, crowd instances and floodlight towers.
+- Low-poly 3D player characters for bowler, batter, wicketkeeper, umpire and fielders, plus three animated boundary cheer squad characters.
+- Continuous player idle/limb movement, bowler run-up and arm action, batting swing, fielder chase response, ball flight, spin/swing offsets, bounce arcs and stadium camera ball-follow.
+- Three camera positions: Bowling, Batting and Stadium.
+- Seven delivery selections: Fast, Off Spin, Leg Spin, Swing, Yorker, Bouncer and Good Length.
+- Pace, line and length selectors.
+- Batting shot controls: Defend, Straight, Cover Drive, Pull, Loft and Back Foot.
+- Shot power and timing grade input; WASD/arrow movement and keyboard shot shortcuts on desktop, with touch movement buttons on mobile.
+- 2 overs (12 legal balls) per innings, runs, wickets, target, innings switching, match result, wides, no-balls, catches, bowled, LBW and run-outs.
+- Server-authoritative outcome calculation and shared scoreboard updates.
+- Team names are host-editable. Team assignment follows room join order: first half of players are Team 1, second half are Team 2.
+
+### Important implementation notes
+
+- Player models are procedural low-poly Three.js meshes generated in code. They are not imported motion-capture characters or externally rigged skeletal animation assets.
+- The batting timing control is a player-selected timing skill input; the server uses it with delivery pace/style, shot type and power to calculate the result. This is not a frame-perfect bat/ball collision simulator.
+- Cricket scoring and innings state are calculated on the server. The browser renders the ball flight and animations from the server's resulting match state.
+- The 3D renderer is loaded from the Three.js r128 CDN URL in `public/index.html`. Players need internet access for that script to load. The rest of the site continues to serve through the Node server.
+- Match rooms are held in server memory. A server restart clears active rooms.
 
 ## Run locally on Windows
-1. Extract the ZIP.
-2. Open the extracted `Nandan-game-zone-updated` folder in VS Code.
-3. Open Terminal in VS Code.
-4. Run:
-   ```bash
+
+1. Install Node.js LTS (includes npm).
+2. Extract this ZIP.
+3. Open the extracted `Nandan-game-zone` folder in VS Code or PowerShell.
+4. Install dependencies:
+
+   ```powershell
    npm install
+   ```
+
+5. Start the server:
+
+   ```powershell
    npm start
    ```
-5. Open `http://localhost:3000` in your browser.
-6. For multiplayer testing, open the URL in two or more browsers/devices and join using the room code.
-7. For Cricket, use exactly 2 or 4 players. Players are assigned to teams in room-join order (first half = Team 1, second half = Team 2). The host can rename both teams at the start.
+
+6. Open `http://localhost:3000`.
+7. For multiplayer, open the site in two or four separate browser sessions/devices and join the same room using its six-character room code.
+8. Select Cricket in the lobby. Cricket requires exactly two or four connected players.
 
 ## Deploy on Render
-- Build command: `npm install`
-- Start command: `npm start`
-- Make sure the Render service is connected to the GitHub repository and branch where these updated files are pushed.
 
-## Room controls
-- Only the host can start a game, restart it, or return everyone to the room lobby.
-- Any player can use LEAVE ROOM to exit. The host role moves to another player if the host leaves.
-- Players can rejoin after a refresh during the 30-second reconnect window.
+1. Push the complete project folder to a GitHub repository.
+2. In Render, create a **Web Service** and connect the repository.
+3. Set:
+   - **Runtime:** Node
+   - **Build command:** `npm install`
+   - **Start command:** `npm start`
+4. Deploy. Render supplies the `PORT` environment variable; the server listens on it.
+5. Open the Render URL in two or four separate browser sessions to test multiplayer.
 
-Note: The game state is stored in server memory. Rooms are cleared if the Render service restarts or sleeps; persistent rooms would require a database or shared session store.
+## Room controls and reconnects
 
+- Only the host can start/restart a game or return everyone to the lobby.
+- Any player can leave the room.
+- A player can reconnect after a refresh during the 30-second reconnect grace period, provided the room is still active.
+- Rooms are in-memory and are not persistent across service restarts or instance replacement. Persistent matchmaking requires a database/shared session store.
 
-## Cricket 3D simulation update
-- Replaced the emoji/flat cricket field with a real-time Three.js 3D scene.
-- Added a circular outfield, central pitch, creases, wickets, tiered stadium stands, floodlights, bowler, batter, umpire and fielders.
-- Bowling, batting and stadium camera buttons now select distinct 3D camera positions. This also fixes the old camera-view conditional that referenced the wrong variable.
-- A bowling action animates the ball travelling from the bowler to the batter; a batting action animates the ball flight toward the outfield.
-- The existing multiplayer server remains authoritative for innings, runs, wickets, bowling styles and batting outcomes.
-- Three.js is loaded from cdnjs, so browsers need internet access to load the 3D renderer.
+## Verification status
+
+The updated `server.js` and the inline browser JavaScript were checked with Node.js syntax validation. The ZIP was not run through a live browser/WebGL multiplayer session in this environment. Dependency installation timed out, so a live server startup, two-/four-client match, camera interaction, mobile-device test and Render deployment are **not claimed as completed**. Please perform the run steps above and test with real devices/browsers before public release.
