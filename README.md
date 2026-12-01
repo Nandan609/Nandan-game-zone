@@ -93,3 +93,12 @@ The updated `server.js` and the inline browser JavaScript were checked with Node
 - TV view (behind bowler) is now the default; Batter and Stadium views auto-follow the ball.
 - One shared WebGL context is reused between balls (prevents mobile "too many contexts" crashes). Server logic is unchanged.
 - Not tested in a live browser in this environment: please test on a real phone.
+
+## v2.3 · New UI and TV-style cricket
+
+- Whole site redesigned: sticky top bar with room chip, hero with create/join card, game showcase, avatar player list, featured Cricket card, sticky Start bar, toast messages. Mobile-first, safe-area aware, 16px inputs (no iOS zoom), 44px+ touch targets.
+- Cricket screen is now a broadcast layout: TV scoreboard bar (teams, score-wickets, overs, batter/bowler, run rate, last-6-ball dots), camera switch, LIVE badge and a full-screen button (tries landscape on Android).
+- Live timing meter for the batter: the needle crosses the green zone exactly when the ball reaches you; the shot you press is graded from where the needle is (green = PERFECT, yellow = GOOD, red = POOR). Swipe on the field or use the on-screen shot buttons.
+- Bowler gets a delivery chip row plus a big BOWL button; pace, line, length, power and footwork are in "More controls".
+- Kits: blue vs yellow with jersey numbers, red umpire, horizontal mowing stripes, worn pitch ends, yellow landing ring on the pitch, higher TV camera behind the bowler.
+- Not run in a real browser here. Please test on a phone and a desktop before publishing.

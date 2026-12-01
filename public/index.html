@@ -3,8 +3,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Game Zone Multiplayer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b1a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<title>Nandan Game Zone · Play with friends</title>
 
 <style>
 *{box-sizing:border-box}
@@ -200,152 +203,204 @@ canvas{max-width:100%;height:auto}
  .cricket-match-footer{justify-content:center;font-size:9px}
 }
 
+
+:root{--bg:#070b1a;--surf:#111a38;--surf2:#18244b;--line:#263463;--text:#eef2ff;--muted:#8f9cc4;--brand:#5b7cff;--brand2:#8a5cff;--amber:#ffb627;--ok:#1fcf95;--bad:#ff5a73;--font:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--disp:"Bricolage Grotesque","DM Sans",system-ui,sans-serif}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:var(--font);background-color:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;line-height:1.5;background-image:radial-gradient(52rem 28rem at 88% -8%,#2f45c466,transparent 62%),radial-gradient(40rem 26rem at -8% 6%,#6a2fd144,transparent 62%);background-attachment:fixed;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--disp);letter-spacing:-.015em;line-height:1.12}
+.muted{color:var(--muted)}.small{font-size:13px}
+.topbar{position:sticky;top:0;z-index:50;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#070b1acc;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid #ffffff14}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;min-width:0}
+.logo{flex:none;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;font:800 19px var(--disp);box-shadow:0 6px 20px #5b7cff55}
+.brand-name{font:700 17px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brand-name b{color:var(--amber);font-weight:800}
+.top-actions{display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surf2);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}.chip b{color:var(--text);letter-spacing:.12em;font-family:var(--disp)}
+.wrap{max-width:1120px;padding:20px max(16px,env(safe-area-inset-left)) 40px}
+button{font-family:inherit;min-height:46px;border-radius:13px;padding:11px 20px;font-size:15px;font-weight:700;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;box-shadow:0 8px 22px #4a5cff40;transition:transform .12s,filter .15s}
+button:hover:not(:disabled){filter:brightness(1.1)}button:active:not(:disabled){transform:scale(.97)}
+button:focus-visible,input:focus-visible,.game-card:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.secondary{background:var(--surf2);box-shadow:none;border:1px solid var(--line)}
+.ghost{background:transparent;box-shadow:none;border:1px solid var(--line);color:var(--text);min-height:40px;padding:8px 14px;font-size:14px}
+.green{background:linear-gradient(135deg,#17c38a,#0d9f73);box-shadow:0 8px 22px #17c38a33}
+.red{background:linear-gradient(135deg,#ff5a73,#d92d4b);box-shadow:none}
+.block{width:100%;margin:0}
+input,select{font-family:inherit;background:#0a1230;color:var(--text);border:1.5px solid var(--line);padding:14px 15px;border-radius:13px;font-size:16px;width:100%;transition:border-color .15s}
+input:focus{border-color:var(--brand);outline:0;box-shadow:0 0 0 4px #5b7cff33}
+input::placeholder{color:#5f6c98}
+label{font-size:13px;font-weight:700;color:var(--muted)}
+.panel{background:linear-gradient(180deg,#141f45,#101936);border:1px solid var(--line);border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 18px 40px #0005}
+.hero{display:grid;gap:22px;align-items:center;padding:14px 0 8px}
+.hero h1{font-size:clamp(34px,8.6vw,64px);margin:0 0 12px;font-weight:800}
+.hero h1 em{font-style:normal;background:linear-gradient(120deg,#ffb627,#ff6a88);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:clamp(16px,3.8vw,19px);color:var(--muted);max-width:30em;margin:0 0 16px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.pills span{padding:7px 13px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff1c;font-size:13px;font-weight:600}
+.join-card{margin:0}.join-card .field{display:grid;gap:7px;margin-bottom:14px}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:16px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row input{flex:1;min-width:0}
+#roomCode{text-transform:uppercase;letter-spacing:.22em;text-align:center;font-weight:800;font-family:var(--disp)}
+.section-title{font-size:22px;margin:26px 0 12px}
+.showcase{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding-inline:16px}.showcase::-webkit-scrollbar{display:none}
+.show-tile{flex:none;width:150px;scroll-snap-align:start;border-radius:18px;padding:14px;background:linear-gradient(145deg,var(--g1),var(--g2));box-shadow:0 12px 26px #0006}
+.show-tile span{font-size:34px;display:block;margin-bottom:12px;filter:drop-shadow(0 4px 6px #0005)}.show-tile b{font:700 15px var(--disp);display:block}.show-tile small{opacity:.85}
+.room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.code-big{font:800 clamp(34px,10vw,52px)/1 var(--disp);letter-spacing:.18em;color:var(--amber);margin-top:2px}
+.players{display:grid;gap:8px;margin:12px 0}
+.player{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#0a1230;border:1px solid var(--line);margin:0}
+.avatar{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 16px var(--disp);color:#fff;background:var(--av,#5b7cff)}
+.p-name{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:#ffffff12;color:var(--muted)}.badge.host{background:#ffb62722;color:var(--amber)}.badge.warn{background:#ff5a7322;color:var(--bad)}
+.games{display:grid;gap:12px;grid-template-columns:1fr}
+.game-card{position:relative;display:flex;gap:14px;align-items:center;padding:14px;border-radius:20px;background:#111a38;border:2px solid var(--line);cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s,box-shadow .15s}
+.game-card:hover{transform:translateY(-2px);border-color:#4a5cff}
+.game-card.selected{border-color:var(--amber);box-shadow:0 0 0 4px #ffb62726,0 18px 40px #0007;background:#16214a}
+.gc-art{flex:none;width:72px;height:72px;border-radius:20px;background:linear-gradient(145deg,var(--g1),var(--g2));display:grid;place-items:center;font-size:36px;box-shadow:0 10px 22px #0006}
+.gc-body{min-width:0}.gc-body h3{margin:0 0 3px;font-size:18px}.gc-body p{margin:0 0 8px;color:var(--muted);font-size:14px}
+.gc-tags{display:flex;gap:6px;flex-wrap:wrap}.gc-tags i{font-style:normal;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#ffffff10}
+.gc-check{position:absolute;top:10px;right:12px;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#241500;display:none;place-items:center;font-weight:900}.game-card.selected .gc-check{display:grid}
+.game-card.feat{background:linear-gradient(135deg,var(--g1),var(--g2));border-color:transparent}.game-card.feat .gc-art{background:#ffffff26}.game-card.feat p{color:#ffffffd0}.game-card.feat .gc-tags i{background:#00000030}
+.game-card.feat.selected{border-color:var(--amber)}
+.startbar{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:12px 12px 12px 18px;border-radius:20px;background:#0c1332ee;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 18px 40px #000a}
+.startbar b{display:block;font-family:var(--disp);font-size:16px}.startbar .muted{font-size:12.5px}.startbar button{margin:0;flex:none}
+.game-bar{display:flex;align-items:center;gap:12px;margin-bottom:6px}.game-bar h2{margin:0;font-size:20px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{color:var(--amber);font-weight:700;min-height:24px}
+#game .panel{padding:16px}#restartBtn{width:100%;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;max-width:min(92vw,440px);padding:12px 18px;border-radius:14px;background:#fff;color:#0b1020;font-weight:700;font-size:14px;box-shadow:0 14px 40px #000a;text-align:center}.toast:empty{display:none}
+#game[data-game=cricket] .panel{padding:0;background:none;border:0;box-shadow:none;margin:0}
+#game[data-game=cricket] #gameStatus{display:none}
+@media(min-width:720px){.hero{grid-template-columns:1.15fr .85fr;gap:44px;padding:44px 0 14px}.games{grid-template-columns:repeat(2,1fr)}.game-card.feat{grid-column:1/-1;padding:22px}.game-card.feat .gc-art{width:96px;height:96px;font-size:50px}.game-card.feat h3{font-size:24px}.panel{padding:26px}.showcase{display:none}}
+@media(min-width:1000px){.games{grid-template-columns:repeat(3,1fr)}.game-card{flex-direction:column;align-items:flex-start;padding:20px}.game-card.feat{flex-direction:row;align-items:center}.gc-art{width:64px;height:64px}}
+@media(max-width:420px){.brand-name{font-size:15px}button{padding:11px 16px}.startbar{padding:10px 10px 10px 14px}}
+/* ---- Cricket broadcast UI ---- */
+#game .cricket-3d-wrap{margin:0;border:0;border-radius:20px;background:#06101f;box-shadow:0 22px 50px #000b;aspect-ratio:16/9;height:auto;min-height:0;max-height:78vh;width:100%}
+@media(max-width:820px){#game .cricket-3d-wrap{aspect-ratio:auto;height:calc(100svh - 150px);min-height:440px;max-height:760px;border-radius:16px}}
+#game:fullscreen{background:var(--bg);overflow:auto;padding:0}#game:fullscreen .game-bar{display:none}#game:fullscreen .cricket-3d-wrap{height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0}
+.stage-top{position:absolute;z-index:4;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}.stage-top>*{pointer-events:auto}
+.seg{display:flex;background:#050d1bcc;border:1px solid #ffffff26;border-radius:12px;padding:3px;gap:2px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.seg button{min-height:32px;margin:0;padding:6px 11px;font-size:11px;font-weight:800;letter-spacing:.04em;background:transparent;box-shadow:none;color:#c8d4f5;border-radius:9px}.seg button.active{background:#fff;color:#0b1020}
+.icon-btn{min-height:38px;width:40px;padding:0;margin:0;border-radius:12px;background:#050d1bcc;border:1px solid #ffffff26;box-shadow:none;font-size:16px}
+.live-dot{display:inline-flex;align-items:center;gap:6px;background:#050d1bcc;border:1px solid #ffffff26;border-radius:10px;padding:6px 10px;font:800 11px var(--font);letter-spacing:.08em;color:#fff}.live-dot:before{content:"";width:8px;height:8px;border-radius:50%;background:#ff3b4e;animation:cricketPulse 1.2s infinite}
+.meter{position:absolute;z-index:4;top:58px;left:50%;transform:translateX(-50%);width:min(72%,380px);pointer-events:none;text-align:center}
+.meter-bar{position:relative;height:14px;border-radius:8px;border:2px solid #fff;background:linear-gradient(90deg,#e5484d 0 24.7%,#ffd23f 24.7% 42%,#2fd27a 42% 58%,#ffd23f 58% 75.3%,#e5484d 75.3%);box-shadow:0 4px 14px #0009}
+.meter-bar i{position:absolute;top:-13px;left:0;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:13px solid #fff;transform:translateX(-50%);filter:drop-shadow(0 2px 2px #000a)}
+.meter span{display:inline-block;margin-top:7px;font:800 11px var(--font);letter-spacing:.16em;color:#fff;background:#050d1bd0;padding:3px 11px;border-radius:6px}
+.shotpad{position:absolute;z-index:4;right:10px;bottom:70px;display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.shotpad button,.bowl-chip{min-height:42px;min-width:64px;margin:0;padding:8px 12px;font-size:11.5px;font-weight:800;letter-spacing:.04em;background:#050d1bd9;border:1.5px solid #ffffff4d;box-shadow:none;border-radius:999px;color:#fff}
+.shotpad button.pri{background:linear-gradient(135deg,#ffb627,#ff8a1f);color:#241500;border-color:#fff8}
+.bowlpad{position:absolute;z-index:4;left:10px;right:10px;bottom:70px;display:flex;align-items:center;gap:10px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:2px}.chips::-webkit-scrollbar{display:none}
+.bowl-chip{flex:none;min-height:38px}.bowl-chip.active{background:#fff;color:#0b1020}
+.bowl-go{flex:none;width:70px;height:70px;min-height:0;margin:0;padding:0;border-radius:50%;font-size:13px;font-weight:900;letter-spacing:.06em;background:radial-gradient(circle at 30% 25%,#ffd45a,#f59e0b);color:#241500;border:3px solid #fffb;box-shadow:0 8px 24px #000a}
+.tvbar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1.15fr) auto minmax(0,1.7fr) minmax(0,1.15fr);align-items:stretch;min-height:56px;background:#0a1226f2;border-top:2px solid #ffffff33;color:#fff;font-family:var(--font)}
+.tv-score{display:flex;flex-direction:column;justify-content:center;padding:6px 12px;background:var(--c);min-width:0}.tv-score .tv-name{font:800 11px var(--font);letter-spacing:.05em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tv-score strong{font:800 clamp(20px,5vw,28px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.tv-score.r{text-align:right;color:#10224d}.tv-score.on{box-shadow:inset 0 -4px 0 #fff}
+.tv-over{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 14px;background:#e9edf8;color:#10224d}.tv-over small{font:800 9px var(--font);letter-spacing:.14em}.tv-over b{font:800 22px/1 var(--disp)}
+.tv-mid{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 12px;min-width:0;font-size:12px}.tv-mid div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.tv-mid span{font-weight:800;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;font-size:11.5px}.tv-mid em{font-style:normal;color:#8fa2d4;font-size:10px;font-weight:700}
+.dots{display:flex;gap:4px;align-items:center}.dots i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font:800 9px var(--font);font-style:normal;background:#3b4570;color:#fff}.dots i.w{background:#ef4444}.dots i.f{background:#3b82f6}.dots i.s{background:#a855f7}.dots i.r{background:#f59e0b;color:#241500}
+@media(max-width:560px){.tvbar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.tv-mid{display:none}.tv-score strong{font-size:22px}.tv-score{padding:6px 9px}}
+.cricket-adv{margin:14px 0;border:1px solid var(--line);border-radius:18px;background:#0e1736;overflow:hidden}.cricket-adv summary{cursor:pointer;padding:15px 18px;font-weight:700;list-style:none}.cricket-adv summary::-webkit-details-marker{display:none}.cricket-adv summary:after{content:"＋";float:right;color:var(--amber)}.cricket-adv[open] summary:after{content:"－"}.cricket-adv .cricket-controls{padding:0 14px 14px}
+.cricket-event{margin:12px 0 0;font-size:clamp(15px,3.6vw,20px);background:#0e1736;border:1px solid var(--line);border-radius:14px;min-height:0;padding:11px 14px}
+.cricket-result{margin-top:12px}
 </style>
 </head>
 
 <body>
 
-<header>
-  <h2>🎮 GAME ZONE MULTIPLAYER</h2>
-  <button class="secondary" onclick="leaveRoom()" id="leaveBtn" hidden>
-    LEAVE ROOM
-  </button>
+<header class="topbar">
+  <a class="brand" href="/"><span class="logo">N</span><span class="brand-name">Nandan <b>Game Zone</b></span></a>
+  <div class="top-actions">
+    <span class="chip hidden" id="roomChip">ROOM <b id="roomChipCode"></b></span>
+    <button class="ghost" onclick="leaveRoom()" id="leaveBtn" hidden>Leave</button>
+  </div>
 </header>
 
 <main class="wrap">
 
 <!-- CREATE / JOIN -->
 <section id="connect">
-  <h1>Play with your friends</h1>
-  <p class="muted">
-    Create a private room and invite up to 3 friends.
-    Minimum 2 players and maximum 4 players.
-  </p>
-
-  <div class="panel">
-    <label>Your player name</label>
-
-    <div class="row">
-      <input id="playerName" maxlength="18" placeholder="Enter your name">
+  <div class="hero">
+    <div>
+      <h1>Game night, <em>wherever</em> your friends are.</h1>
+      <p class="lead">Start a private room, share the code and play together. Cricket, Ludo, racing and more, right in your browser.</p>
+      <div class="pills"><span>2–4 players</span><span>No sign-up</span><span>Works on phones</span></div>
     </div>
-
-    <div class="row" style="margin-top:12px">
-      <button onclick="createRoom()">＋ CREATE ROOM</button>
-      <span class="muted">or join a friend's room</span>
-    </div>
-
-    <div class="row">
-      <input id="roomCode" maxlength="6" placeholder="6-character room code">
-      <button class="green" onclick="joinRoom()">JOIN ROOM</button>
+    <div class="panel join-card">
+      <div class="field"><label for="playerName">Your name</label><input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname"></div>
+      <button class="block" onclick="createRoom()">Create a room</button>
+      <div class="or">or join a friend</div>
+      <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="green" style="margin:0" onclick="joinRoom()">Join</button></div>
     </div>
   </div>
+  <h2 class="section-title">What you can play</h2>
+  <div class="showcase"><div class="show-tile" style="--g1:#12a36b;--g2:#0b6b8f"><span>🏏</span><b>Cricket Championship</b><small>2–4 players</small></div><div class="show-tile" style="--g1:#e0475b;--g2:#f2994a"><span>🎲</span><b>4-Player Ludo</b><small>2–4 players</small></div><div class="show-tile" style="--g1:#2f6bff;--g2:#7a3cff"><span>🏎️</span><b>Car Racing</b><small>2–4 players</small></div><div class="show-tile" style="--g1:#7a3cff;--g2:#d946ef"><span>🚀</span><b>Space Shooter</b><small>2–4 players</small></div><div class="show-tile" style="--g1:#0ea5a4;--g2:#2563eb"><span>⭕</span><b>Tic Tac Toe</b><small>2 players</small></div><div class="show-tile" style="--g1:#f59e0b;--g2:#ef4444"><span>✊</span><b>Rock Paper Scissors</b><small>2–4 players</small></div></div>
 </section>
 
 <!-- LOBBY -->
 <section id="lobby" class="hidden">
-
+  <div class="panel room-head">
+    <div><span class="muted small">Room code</span><div class="code-big" id="roomCodeLabel"></div></div>
+    <div class="row"><button class="secondary" onclick="copyRoomCode()">Copy</button><button onclick="shareRoom()">Invite friends</button></div>
+  </div>
   <div class="panel">
-    <h1>
-      Room
-      <span id="roomCodeLabel" style="color:#38bdf8"></span>
-    </h1>
-
-    <p class="muted">
-      Share this code with your friends. Minimum 2, maximum 4 players.
-      Friends can join until the host starts the game.
-    </p>
-
-    <button class="secondary" onclick="copyRoomCode()">COPY ROOM CODE</button>
-
-    <h3>Players (<span id="playerCount">0</span>/4)</h3>
-    <div id="players"></div>
-
-    <p id="hostHint" class="muted"></p>
+    <h3 style="margin:0">Players <span class="muted"><span id="playerCount">0</span>/4</span></h3>
+    <div id="players" class="players"></div>
+    <p id="hostHint" class="muted small" style="margin:0"></p>
   </div>
-
-  <h2>Choose a game</h2>
-
-  <div class="grid">
-
-    <div class="card" onclick="chooseGame('rps')" id="card-rps">
-      <div class="emoji">✊ ✋ ✌️</div>
-      <h3>Rock Paper Scissors</h3>
-      <p class="muted">All players choose. Highest move wins the round.</p>
+  <h2 class="section-title">Pick a game</h2>
+  <div class="games">
+    <div class="game-card feat" role="button" tabindex="0" id="card-cricket" onclick="chooseGame('cricket')" onkeydown="if(event.key==='Enter')chooseGame('cricket')" style="--g1:#12a36b;--g2:#0b6b8f">
+      <div class="gc-art">🏏</div>
+      <div class="gc-body"><h3>Cricket Championship</h3><p>1v1 or 2v2, 2 overs, 3D stadium with TV, batter and stadium cameras.</p><div class="gc-tags"><i>2–4 players</i><i>Featured</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
-    <div class="card" onclick="chooseGame('tic')" id="card-tic">
-      <div class="emoji">⭕ ❌</div>
-      <h3>Tic Tac Toe</h3>
-      <p class="muted">Two players play; others can watch.</p>
+    <div class="game-card" role="button" tabindex="0" id="card-ludo" onclick="chooseGame('ludo')" onkeydown="if(event.key==='Enter')chooseGame('ludo')" style="--g1:#e0475b;--g2:#f2994a">
+      <div class="gc-art">🎲</div>
+      <div class="gc-body"><h3>4-Player Ludo</h3><p>Roll, capture and race your tokens home.</p><div class="gc-tags"><i>2–4 players</i><i>Classic</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
-    <div class="card" onclick="chooseGame('space')" id="card-space">
-      <div class="emoji">🚀 👾</div>
-      <h3>Co-op Space Shooter</h3>
-      <p class="muted">All players fight together.</p>
+    <div class="game-card" role="button" tabindex="0" id="card-car" onclick="chooseGame('car')" onkeydown="if(event.key==='Enter')chooseGame('car')" style="--g1:#2f6bff;--g2:#7a3cff">
+      <div class="gc-art">🏎️</div>
+      <div class="gc-body"><h3>Car Racing</h3><p>Race, brake, switch lanes and dodge traffic.</p><div class="gc-tags"><i>2–4 players</i><i>Racing</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
-    <div class="card" onclick="chooseGame('car')" id="card-car">
-      <div class="emoji">🏎️ 🏁</div>
-      <h3>4-Player Car Racing</h3>
-      <p class="muted">Race, brake, change lanes and avoid traffic.</p>
+    <div class="game-card" role="button" tabindex="0" id="card-space" onclick="chooseGame('space')" onkeydown="if(event.key==='Enter')chooseGame('space')" style="--g1:#7a3cff;--g2:#d946ef">
+      <div class="gc-art">🚀</div>
+      <div class="gc-body"><h3>Space Shooter</h3><p>Team up and clear the waves together.</p><div class="gc-tags"><i>2–4 players</i><i>Co-op</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
-    <div class="card" onclick="chooseGame('ludo')" id="card-ludo">
-      <div class="emoji">🎲 🔴 🔵 🟢 🟡</div>
-      <h3>4-Player Ludo</h3>
-      <p class="muted">Roll the dice, capture tokens and race home.</p>
+    <div class="game-card" role="button" tabindex="0" id="card-tic" onclick="chooseGame('tic')" onkeydown="if(event.key==='Enter')chooseGame('tic')" style="--g1:#0ea5a4;--g2:#2563eb">
+      <div class="gc-art">⭕</div>
+      <div class="gc-body"><h3>Tic Tac Toe</h3><p>Two play, everyone else watches.</p><div class="gc-tags"><i>2 players</i><i>Quick</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
-    <div class="card" onclick="chooseGame('cricket')" id="card-cricket">
-      <div class="emoji">🏏 🏟️ 🏆</div>
-      <h3>Cricket Championship</h3>
-      <p class="muted">1v1 or 2v2 · 2 overs · batting, bowling and stadium views.</p>
+    <div class="game-card" role="button" tabindex="0" id="card-rps" onclick="chooseGame('rps')" onkeydown="if(event.key==='Enter')chooseGame('rps')" style="--g1:#f59e0b;--g2:#ef4444">
+      <div class="gc-art">✊</div>
+      <div class="gc-body"><h3>Rock Paper Scissors</h3><p>Everyone picks. The highest move wins.</p><div class="gc-tags"><i>2–4 players</i><i>Quick</i></div></div>
+      <span class="gc-check">✓</span>
     </div>
-
   </div>
-
-  <div class="panel">
-    <h3 id="selectedGameText">No game selected</h3>
-
-    <button
-      class="green"
-      id="startGameBtn"
-      onclick="confirmStartGame()"
-      disabled
-    >
-      START GAME
-    </button>
-
-    <p id="startHint" class="muted">
-      Select a game. At least 2 players are required.
-    </p>
+  <div class="startbar">
+    <div><b id="selectedGameText">No game selected</b><span class="muted" id="startHint">Select a game. At least 2 players are required.</span></div>
+    <button class="green" id="startGameBtn" onclick="confirmStartGame()" disabled>Start</button>
   </div>
-
 </section>
 
 <!-- GAME -->
 <section id="game" class="hidden">
-
-  <div class="row">
-    <button class="secondary" onclick="backToLobby()">← RETURN TO ROOM LOBBY</button>
+  <div class="game-bar">
+    <button class="ghost" onclick="backToLobby()">← Lobby</button>
     <h2 id="gameTitle"></h2>
   </div>
-
   <div class="panel">
     <div class="status" id="gameStatus">Waiting...</div>
     <div id="gameContent"></div>
   </div>
-
-  <button id="restartBtn" class="green hidden" onclick="resetGame()">
-    RESTART GAME
-  </button>
-
+  <button id="restartBtn" class="green hidden" onclick="resetGame()">Restart game</button>
 </section>
 
-<div id="toast" class="status"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 </main>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
@@ -473,14 +528,14 @@ function showConnect() {
   $("connect").classList.remove("hidden");
   $("lobby").classList.add("hidden");
   $("game").classList.add("hidden");
-  $("leaveBtn").hidden = true;
+  $("leaveBtn").hidden = true; $("roomChip").classList.add("hidden");
 }
 
 function showLobby() {
   $("connect").classList.add("hidden");
   $("game").classList.add("hidden");
   $("lobby").classList.remove("hidden");
-  $("leaveBtn").hidden = false;
+  $("leaveBtn").hidden = false; $("roomChipCode").textContent = room ? room.code : ""; $("roomChip").classList.remove("hidden");
 
   renderLobby();
 }
@@ -491,19 +546,19 @@ function renderLobby() {
   $("roomCodeLabel").textContent = room.code;
   $("playerCount").textContent = room.players.length;
 
+  const avc=["#5b7cff","#e0475b","#12a36b","#f59e0b"];
   $("players").innerHTML = room.players.map((p, i) => `
     <div class="player">
-      <span>${i + 1}. ${escapeHtml(p.name)}</span>
-      <span>
-        ${p.id === room.hostId ? "👑 HOST" : "PLAYER"}
-        ${p.connected === false ? " · RECONNECTING" : ""}
-      </span>
+      <span class="avatar" style="--av:${avc[i % 4]}">${escapeHtml((p.name || "?").trim().charAt(0).toUpperCase() || "?")}</span>
+      <span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>
+      ${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}
+      <span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : "Player"}</span>
     </div>
   `).join("");
 
   $("hostHint").textContent =
     room.hostId === myId
-      ? "You are the host. Select a game and click START GAME."
+      ? "You are the host. Pick a game, then press Start."
       : "Waiting for the host to select and start a game.";
 
   updateStartButton();
@@ -519,6 +574,12 @@ function escapeHtml(s) {
   }[c]));
 }
 
+function shareRoom(){
+  if(!room) return;
+  const text = "Join my Nandan Game Zone room with code " + room.code;
+  if (navigator.share) navigator.share({ title: "Nandan Game Zone", text, url: location.href }).catch(()=>{});
+  else copyRoomCode();
+}
 function copyRoomCode() {
   if (!room) return;
 
@@ -535,11 +596,8 @@ function chooseGame(game) {
 
   selectedGame = game;
 
-  document.querySelectorAll(".card").forEach(card => {
-    card.style.borderColor = "#354965";
-  });
-
-  $("card-" + game).style.borderColor = "#38bdf8";
+  document.querySelectorAll(".game-card").forEach(card => card.classList.remove("selected"));
+  $("card-" + game).classList.add("selected");
   $("selectedGameText").textContent = "Selected: " + names[game];
 
   updateStartButton();
@@ -559,9 +617,9 @@ function updateStartButton() {
   } else if (!enoughPlayers) {
     $("startHint").textContent = "At least 2 players are required.";
   } else if (!selectedGame) {
-    $("startHint").textContent = "Select a game to continue.";
+    $("startHint").textContent = "Pick a game to continue.";
   } else {
-    $("startHint").textContent = "Ready! Click START GAME.";
+    $("startHint").textContent = "Ready to go. Press Start.";
   }
 }
 
@@ -605,7 +663,7 @@ function leaveRoom() {
   $("connect").classList.remove("hidden");
   $("lobby").classList.add("hidden");
   $("game").classList.add("hidden");
-  $("leaveBtn").hidden = true;
+  $("leaveBtn").hidden = true; $("roomChip").classList.add("hidden");
 
   $("playerName").value = "";
   $("roomCode").value = "";
@@ -630,9 +688,9 @@ function renderGame() {
   $("connect").classList.add("hidden");
   $("lobby").classList.add("hidden");
   $("game").classList.remove("hidden");
-  $("leaveBtn").hidden = false;
+  $("leaveBtn").hidden = false; $("roomChipCode").textContent = room ? room.code : ""; $("roomChip").classList.remove("hidden");
 
-  $("gameTitle").textContent = names[currentGame];
+  $("gameTitle").textContent = names[currentGame]; $("game").dataset.game = currentGame;
   hostResetButton();
 
   if (renderedGame !== currentGame) {
@@ -978,6 +1036,18 @@ function sendCarInput() {
 const ludoOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
 
 let cricketView = "bowling";
+let cricketStyleSel = "fast", cricketAdvOpen = false;
+const cricketKit = [{shirt:0x1d5fd6,pants:0x16398a,css:"#1d5fd6"},{shirt:0xf4c20d,pants:0xe0ad00,css:"#f4c20d"}];
+function cricketPick(st){cricketStyleSel=st;document.querySelectorAll(".bowl-chip").forEach(b=>b.classList.toggle("active",b.dataset.st===st));}
+function cricketGo(){cricketBowl(cricketStyleSel);}
+function cricketFullscreen(){
+  const el=$("game");
+  try{
+    if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+    const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);
+    Promise.resolve(r).then(()=>{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(()=>{});}).catch(()=>{});
+  }catch(e){toast("Full screen is not supported on this browser.");}
+}
 let cricket3DLastState = null;
 let cricket3DFrame = null;
 let cricketHeld = { forward:false, back:false, left:false, right:false };
@@ -994,8 +1064,10 @@ function cricketBowl(style){
 }
 function cricketShot(direction){
   const power=Number($("cricketShotPower")?.value||65);
-  const timing=Number($("cricketTiming")?.value||72);
-  socket.emit("cricket:shot",{direction,power,timing,footwork:Object.keys(cricketHeld).filter(k=>cricketHeld[k])});
+  let timing=Number($("cricketTiming")?.value||72);
+  const mt=window.__cricketMeter;
+  if(mt){const p=(performance.now()-mt.start)/(2*mt.dur);timing=Math.round(Math.max(0,Math.min(100,100-Math.abs(p-.5)*150)));}
+  socket.emit("cricket:shot",{direction,power,timing,footwork:Object.keys(cricketHeld).filter(k=>cricketHeld[k])});window.__cricketMeter=null;
 }
 function cricketMove(key,down){
   if(!(key in cricketHeld)) return;
@@ -1039,21 +1111,25 @@ function cricketTextures(THREE,enc){
   if(window.__cricketTex)return window.__cricketTex;
   const mk=(w,h,draw)=>{const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(enc)t.encoding=THREE.sRGBEncoding;return t;};
   const T={};
-  T.grass=mk(256,256,(x,w,h)=>{x.fillStyle="#1f8a43";x.fillRect(0,0,w,h);x.fillStyle="#2aa653";x.fillRect(0,0,w/2,h);for(let i=0;i<2600;i++){x.fillStyle=Math.random()<.5?"#1a7a3a33":"#3ab86533";x.fillRect(Math.random()*w,Math.random()*h,2,3);}});
-  T.pitch=mk(128,512,(x,w,h)=>{x.fillStyle="#cdb386";x.fillRect(0,0,w,h);for(let i=0;i<900;i++){x.fillStyle=Math.random()<.5?"#b9996a44":"#e3d0a544";x.fillRect(Math.random()*w,Math.random()*h,3,2);}x.strokeStyle="#9a7e5244";for(let i=0;i<14;i++){x.beginPath();x.moveTo(Math.random()*w,Math.random()*h);x.lineTo(Math.random()*w,Math.random()*h);x.stroke();}});
+  T.grass=mk(256,256,(x,w,h)=>{x.fillStyle="#24934a";x.fillRect(0,0,w,h);x.fillStyle="#3bb862";x.fillRect(0,0,w,h/2);for(let i=0;i<2600;i++){x.fillStyle=Math.random()<.5?"#1a7a3a33":"#3ab86533";x.fillRect(Math.random()*w,Math.random()*h,2,3);}});
+  T.pitch=mk(128,512,(x,w,h)=>{x.fillStyle="#d6c394";x.fillRect(0,0,w,h);[.07,.93].forEach(f=>{const gr=x.createRadialGradient(w/2,h*f,4,w/2,h*f,70);gr.addColorStop(0,"#8a6f45cc");gr.addColorStop(1,"#8a6f4500");x.fillStyle=gr;x.fillRect(0,h*f-80,w,160);});for(let i=0;i<900;i++){x.fillStyle=Math.random()<.5?"#b9996a44":"#e3d0a544";x.fillRect(Math.random()*w,Math.random()*h,3,2);}x.strokeStyle="#9a7e5244";for(let i=0;i<14;i++){x.beginPath();x.moveTo(Math.random()*w,Math.random()*h);x.lineTo(Math.random()*w,Math.random()*h);x.stroke();}});
   T.crowd=mk(256,128,(x,w,h)=>{x.fillStyle="#2a3a52";x.fillRect(0,0,w,h);const cs=["#e4bd72","#3e8fc4","#d95b55","#eeeeee","#54a66a","#8b5cf6","#f59e0b"];for(let r=0;r<16;r++)for(let c=0;c<64;c++){x.fillStyle="#1c2a3d";x.fillRect(c*4,r*8+5,4,3);x.fillStyle=cs[(Math.random()*cs.length)|0];x.beginPath();x.arc(c*4+2,r*8+3,1.9,0,7);x.fill();}});
   T.sky=mk(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#2f78c8");g.addColorStop(.6,"#8ec3ea");g.addColorStop(1,"#d9ecf7");x.fillStyle=g;x.fillRect(0,0,w,h);});
   T.ads=mk(512,64,(x,w,h)=>{x.fillStyle="#0b2a4a";x.fillRect(0,0,w,h);x.fillStyle="#facc15";x.font="900 34px sans-serif";x.textBaseline="middle";x.fillText("NANDAN GAME ZONE",18,34);x.fillStyle="#fff";x.fillRect(w-12,0,12,h);});
   return window.__cricketTex=T;
 }
-function cricketMakePlayer(THREE,shirtColor,x,z,role="fielder",faceY=0){
+function cricketMakePlayer(THREE,kit,x,z,role="fielder",faceY=0,num=0){
+  const shirtColor=kit.shirt;
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=faceY;
   const M=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
   const shirt=M(shirtColor,.7),skin=M(0xa9714a,.9),white=M(0xf4f4f0,.7);
-  const pants=M(role==="umpire"?0x1b1f2a:(role==="batter"||role==="keeper")?0xf2f2ee:0x1a2d4a,.85);
+  const pants=M(kit.pants,.85);
   const add=(geo,mt,px,py,pz,parent=g)=>{const m=new THREE.Mesh(geo,mt);m.position.set(px,py,pz);m.castShadow=true;parent.add(m);return m;};
   const limb=(parent,b,r,mt)=>{const d=new THREE.Vector3(...b),m=new THREE.Mesh(new THREE.CylinderGeometry(r*.8,r,d.length(),8),mt);m.position.copy(d).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.castShadow=true;parent.add(m);};
   add(new THREE.CylinderGeometry(.33,.38,.9,12),shirt,0,1.4,0);
+  if(num){const k=shirtColor+"_"+num,C=window.__cricketNums||(window.__cricketNums={});
+    if(!C[k]){const c=document.createElement("canvas");c.width=c.height=64;const q=c.getContext("2d");q.fillStyle="#"+shirtColor.toString(16).padStart(6,"0");q.fillRect(0,0,64,64);q.fillStyle=shirtColor===0xf4c20d?"#10224d":"#ffffff";q.font="800 40px sans-serif";q.textAlign="center";q.textBaseline="middle";q.fillText(String(num),32,34);const tx=new THREE.CanvasTexture(c);if(window.__cricketRenderer&&"outputEncoding" in window.__cricketRenderer)tx.encoding=THREE.sRGBEncoding;C[k]=tx;}
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(.36,.36),new THREE.MeshStandardMaterial({map:C[k],roughness:.7}));pl.position.set(0,1.5,-.375);pl.rotation.y=Math.PI;g.add(pl);}
   const head=new THREE.Group();head.position.set(0,1.97,0);g.add(head);
   add(new THREE.SphereGeometry(.22,14,12),skin,0,0,0,head);
   if(role==="batter"){
@@ -1081,14 +1157,14 @@ function initCricket3D(state,cameraView,action){
   if(window.__cricket3DDispose){window.__cricket3DDispose();window.__cricket3DDispose=null;}
   if(!window.THREE){host.innerHTML='<div class="cricket-load">3D engine could not load. Check your internet connection and refresh.</div>';return;}
   const THREE=window.THREE,small=Math.min(host.clientWidth||360,innerWidth)<720;
-  if(!document.getElementById("cricketFx")){const st=document.createElement("style");st.id="cricketFx";st.textContent='.cricket-callout{position:absolute;left:50%;top:32%;z-index:5;font:900 clamp(34px,9vw,68px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 26px var(--c,#facc15);pointer-events:none;white-space:nowrap;animation:cricketPop 1.9s ease-out forwards}@keyframes cricketPop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{transform:translate(-50%,-50%) scale(1.18);opacity:1}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-75%) scale(1);opacity:0}}.cricket-swipe{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;background:#071827e0;color:#fde68a;font:800 11px system-ui,sans-serif;padding:7px 12px;border-radius:999px;pointer-events:none;animation:cricketPulse 1.4s ease-in-out infinite;white-space:nowrap}@keyframes cricketPulse{50%{opacity:.45}}';document.head.appendChild(st);}
+  if(!document.getElementById("cricketFx")){const st=document.createElement("style");st.id="cricketFx";st.textContent='.cricket-callout{position:absolute;left:50%;top:32%;z-index:5;font:900 clamp(34px,9vw,68px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #0007,0 0 26px var(--c,#facc15);pointer-events:none;white-space:nowrap;animation:cricketPop 1.9s ease-out forwards}@keyframes cricketPop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}12%{transform:translate(-50%,-50%) scale(1.18);opacity:1}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-75%) scale(1);opacity:0}}.cricket-swipe{position:absolute;left:10px;bottom:72px;z-index:3;background:#071827e0;color:#fde68a;font:800 11px system-ui,sans-serif;padding:7px 12px;border-radius:999px;pointer-events:none;animation:cricketPulse 1.4s ease-in-out infinite;white-space:nowrap}@keyframes cricketPulse{50%{opacity:.45}}';document.head.appendChild(st);}
   let renderer=window.__cricketRenderer;
   if(!renderer){
     try{renderer=new THREE.WebGLRenderer({antialias:!small,powerPreference:"high-performance"});}
     catch(e){host.innerHTML='<div class="cricket-load">WebGL is unavailable in this browser. Enable hardware acceleration to play 3D Cricket.</div>';return;}
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     if("outputEncoding" in renderer)renderer.outputEncoding=THREE.sRGBEncoding;
-    renderer.domElement.addEventListener("webglcontextlost",()=>{window.__cricketRenderer=null;window.__cricketTex=null;});
+    renderer.domElement.addEventListener("webglcontextlost",()=>{window.__cricketRenderer=null;window.__cricketTex=null;window.__cricketNums=null;});
     window.__cricketRenderer=renderer;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.5:2));renderer.setSize(host.clientWidth,host.clientHeight);
@@ -1125,19 +1201,20 @@ function initCricket3D(state,cameraView,action){
     scene.add(grp);return{st,bl};};
   const bowlEnd=mkStumps(-SZ),batEnd=mkStumps(SZ);
   // People
-  const battingColor=state.battingTeam===0?0x1672c8:0xd13b3b,bowlingColor=state.battingTeam===0?0xd13b3b:0x1672c8;
-  const bowler=cricketMakePlayer(THREE,bowlingColor,-1.6,-14,"bowler",0);
-  const batter=cricketMakePlayer(THREE,battingColor,0,7.9,"batter",Math.PI*1.5);batter.userData.head.rotation.y=-Math.PI/2;
-  const keeper=cricketMakePlayer(THREE,bowlingColor,.3,12.8,"keeper",Math.PI);keeper.scale.setScalar(.9);
-  const ump=cricketMakePlayer(THREE,0xf3f0e8,1.8,-11,"umpire",0);ump.scale.setScalar(.9);
+  const KB=cricketKit[state.battingTeam],KW=cricketKit[1-state.battingTeam];
+  const bowler=cricketMakePlayer(THREE,KW,-1.6,-14,"bowler",0,95);
+  const batter=cricketMakePlayer(THREE,KB,0,7.9,"batter",Math.PI*1.5,16);batter.userData.head.rotation.y=-Math.PI/2;
+  const keeper=cricketMakePlayer(THREE,KW,.3,12.8,"keeper",Math.PI,1);keeper.scale.setScalar(.9);
+  const ump=cricketMakePlayer(THREE,{shirt:0xd93a2f,pants:0x1b1f2a},1.8,-11,"umpire",0,0);ump.scale.setScalar(.9);
   [bowler,batter,keeper,ump].forEach(p=>scene.add(p));
   const fpos=[[-4,15],[-6.2,13.8],[-17,6],[-21,-6],[-8,-17],[8,-18],[20,-4],[19,8],[7,22]],fielders=[];
-  fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,bowlingColor,x,z,"fielder",Math.atan2(-x,-z));f.scale.setScalar(.88);f.userData.goal=null;scene.add(f);fielders.push(f);});
-  const cheer=[];[0xf472b6,0x8b5cf6,0xf59e0b].forEach((c,i)=>{const p=cricketMakePlayer(THREE,c,-10+i*10,33,"cheerleader",Math.PI);p.scale.setScalar(.85);scene.add(p);cheer.push(p);});
+  fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,KW,x,z,"fielder",Math.atan2(-x,-z),[7,18,45,10,33,8,77,3,24][fpos.findIndex(q=>q[0]===x&&q[1]===z)]);f.scale.setScalar(.88);f.userData.goal=null;scene.add(f);fielders.push(f);});
+  const cheer=[];[0xf472b6,0x8b5cf6,0xf59e0b].forEach((c,i)=>{const p=cricketMakePlayer(THREE,{shirt:c,pants:0xffffff},-10+i*10,33,"cheerleader",Math.PI,0);p.scale.setScalar(.85);scene.add(p);cheer.push(p);});
   // Ball, trail, shadow
   const ball=new THREE.Group();ball.add(new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),mat(0xc92532,.35)));
   const seam=new THREE.Mesh(new THREE.TorusGeometry(.172,.012,6,24),mat(0xffffff));ball.add(seam);ball.children[0].castShadow=true;scene.add(ball);
   const trail=[];for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.1,6,6),new THREE.MeshBasicMaterial({color:0xffd0d0,transparent:true,opacity:0}));scene.add(m);trail.push(m);}
+  const ringM=new THREE.Mesh(new THREE.RingGeometry(.25,.36,28),new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide,transparent:true,opacity:.9}));ringM.rotation.x=-Math.PI/2;ringM.visible=false;scene.add(ringM);
   const hist=[],bshadow=new THREE.Mesh(new THREE.CircleGeometry(.3,16),new THREE.MeshBasicMaterial({color:0x102010,transparent:true,opacity:.3}));bshadow.rotation.x=-Math.PI/2;scene.add(bshadow);
   // Delivery and shot data from server state
   const outcome=state.lastOutcome||{},anim=outcome.animation||{},ld=state.lastDelivery||{};
@@ -1167,8 +1244,9 @@ function initCricket3D(state,cameraView,action){
     if(isCatch){tx=chaser.userData.goal[0];tz=chaser.userData.goal[1];}
   }
   const dur=action==="delivery"?2400-pace*9:action==="shot"?(hitStumps?1900:3000):0,start=performance.now();
+  if(action==="delivery")window.__cricketMeter={start,dur};else if(action==="shot"||!state.pendingDelivery)window.__cricketMeter=null;
   // Cameras
-  const VIEWS={bowling:{p:[0,4.4,-20],l:[0,1.2,8],f:42},batting:{p:[0,4.3,17.5],l:[0,1,-6],f:46},stadium:{p:[0,30,50],l:[0,0,2],f:50}};
+  const VIEWS={bowling:{p:[0,7.2,-22],l:[0,.8,5],f:38},batting:{p:[0,4.3,17.5],l:[0,1,-6],f:46},stadium:{p:[0,30,50],l:[0,0,2],f:50}};
   const V=VIEWS[cameraView]||VIEWS.bowling;
   const camPos=new THREE.Vector3(...V.p),look=new THREE.Vector3(...V.l),dPos=new THREE.Vector3(),dLook=new THREE.Vector3();
   let alive=true,last=performance.now(),cheerAmt=0,knock=-1,called=false,swung=false,shake=0;
@@ -1193,6 +1271,7 @@ function initCricket3D(state,cameraView,action){
   function animate(now){
     if(!alive)return;
     const dt=Math.min(.05,(now-last)/1000);last=now;
+    {const mt=window.__cricketMeter,nd=document.getElementById("cricketMeterNeedle");if(nd){if(mt){nd.style.left=(clamp((now-mt.start)/(2*mt.dur),0,1.02)*100)+"%";nd.style.display="";}else nd.style.display="none";}}
     const t=dur?Math.min(1,(now-start)/dur):0,bu=bowler.userData,btu=batter.userData;
     const idle=Math.sin(now*.002);
     // Bowler
@@ -1248,6 +1327,7 @@ function initCricket3D(state,cameraView,action){
       }
     }else if(state.pendingDelivery){bx=from[0];by=from[1];bz=from[2];}
     ball.position.set(bx,by,bz);ball.rotation.x+=moving?.5:0;ball.rotation.z+=moving?.3:0;bshadow.position.set(bx,.06,bz);bshadow.scale.setScalar(clamp(1.4-by*.12,.5,1.3));
+    if(action==="delivery"){ringM.visible=t<.85;ringM.position.set(dxEnd*.7,.07,zb);ringM.material.opacity=.9*(1-t);}
     if(moving){hist.unshift([bx,by,bz]);if(hist.length>10)hist.pop();}else hist.length=0;
     trail.forEach((m,i)=>{const h=hist[i+1];if(h){m.position.set(h[0],h[1],h[2]);m.material.opacity=.45*(1-i/10);m.scale.setScalar(1-i*.07);}else m.material.opacity=0;});
     // Wicket break
@@ -1310,21 +1390,32 @@ function renderCricket(s){
     <div class="cricket-footwork"><span>FOOTWORK</span><b id="cricketFootwork">READY</b></div>
     <div class="cricket-movement">${[["left","◀"],["forward","▲"],["back","▼"],["right","▶"]].map(([k,v])=>`<button onpointerdown="cricketMove('${k}',true)" onpointerup="cricketMove('${k}',false)" onpointerleave="cricketMove('${k}',false)" onpointercancel="cricketMove('${k}',false)">${v}</button>`).join("")}</div>
     <small>${isBat?"Move with WASD / arrow keys. J cover · K straight · L pull · I loft · Space defend.":"Batting controls are locked until your team bats."}</small></div>`;
+  const strikerId=s.teams[batting][s.strikerIndex||0]||s.teams[batting][0];
+  const hist=(s.overHistory&&s.overHistory[batting])||[];
+  const dots=hist.slice(-6).map(v=>`<i class="${v==="W"?"w":v==="4"?"f":v==="6"?"s":v==="0"?"":"r"}">${escapeHtml(String(v))}</i>`).join("")||'<i>·</i>';
+  const rr=s.balls?(s.runs[batting]/(s.balls/6)).toFixed(2):"0.00";
+  const tvbar=`<div class="tvbar">
+      <div class="tv-score${batting===0?" on":""}" style="--c:${cricketKit[0].css}"><span class="tv-name">${escapeHtml(s.teamNames[0])}</span><strong>${s.runs[0]}-${s.wickets[0]}</strong></div>
+      <div class="tv-over"><small>OVERS</small><b>${overs}</b></div>
+      <div class="tv-mid"><div><span>${roster(strikerId)}</span><em>BAT · RR ${rr}</em></div><div><span>${roster(s.teams[bowling][0])}</span><em>${s.innings===2?"NEED "+Math.max(0,s.target-s.runs[batting]):"BOWL"}</em></div><div class="dots">${dots}</div></div>
+      <div class="tv-score r${batting===1?" on":""}" style="--c:${cricketKit[1].css}"><span class="tv-name">${escapeHtml(s.teamNames[1])}</span><strong>${s.runs[1]}-${s.wickets[1]}</strong></div>
+    </div>`;
+  const showShots=isBat&&s.pendingDelivery&&!s.result,showBowl=isBowl&&!s.pendingDelivery&&!s.result;
+  const shotPad=showShots?`<div class="shotpad">${[["loft","LOFT",1],["straight","STRAIGHT",1],["cover","COVER",1],["pull","PULL",0],["defend","PUSH",0],["back","BACK",0]].map(([k,v,pr])=>`<button class="${pr?"pri":""}" onclick="cricketShot('${k}')">${v}</button>`).join("")}</div>`:"";
+  const bowlPad=showBowl?`<div class="bowlpad"><div class="chips">${["fast","off-spin","leg-spin","swing","yorker","bouncer","good-length"].map(st=>`<button class="bowl-chip${cricketStyleSel===st?" active":""}" data-st="${st}" onclick="cricketPick('${st}')">${st.toUpperCase().replace("-"," ")}</button>`).join("")}</div><button class="bowl-go" onclick="cricketGo()">BOWL</button></div>`:"";
+  const meter=showShots?`<div class="meter"><div class="meter-bar"><i id="cricketMeterNeedle" style="display:none"></i></div><span>HIT WHEN THE BALL REACHES YOU</span></div>`:"";
   $("gameContent").innerHTML=`
     ${s.balls===0&&s.innings===1?setup:""}
-    <div class="cricket-scoreboard">
-      <div class="cricket-score-team"><small>${escapeHtml(s.teamNames[0])}</small><strong>${s.runs[0]}/${s.wickets[0]}</strong><span>${s.innings===1&&batting===0?"BATTING":""}</span></div>
-      <div class="cricket-score-center"><b>INNINGS ${s.innings} / 2</b><strong>${overs} <small>OV</small></strong><span>${s.innings===2?"TARGET "+s.target:"2 OVERS · 12 BALLS"}</span></div>
-      <div class="cricket-score-team right"><small>${escapeHtml(s.teamNames[1])}</small><strong>${s.runs[1]}/${s.wickets[1]}</strong><span>${s.innings===1&&batting===1?"BATTING":""}</span></div>
-    </div>
-    <div class="cricket-match-strip"><span>BAT: <b>${roster(s.teams[batting][0])}</b></span><span>NON-STRIKER: <b>${roster(s.teams[batting][1]||s.teams[batting][0])}</b></span><span>BOWLER: <b>${roster(s.teams[bowling][0])}</b></span>${s.innings===2?`<span>REQUIRED: <b>${Math.max(0,s.target-s.runs[batting])}</b></span>`:""}</div>
-    <div class="cricket-camera">${[["bowling","TV VIEW"],["batting","BATTER VIEW"],["stadium","STADIUM VIEW"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
-    <div class="cricket-3d-wrap" id="cricket3D"><div class="cricket-3d-hud">${cricketView.toUpperCase()} · LIVE MATCH</div><div class="cricket-3d-hint">${isBat&&s.pendingDelivery?"SWIPE TO HIT":"3D stadium · live ball"}</div>
-      <div class="cricket-overlay-controls"><div class="cricket-overlay-top"><span>LIVE</span><b>${escapeHtml(s.lastDelivery?`${s.lastDelivery.style.toUpperCase()} · ${s.lastDelivery.line.toUpperCase()} · ${s.lastDelivery.length.toUpperCase()} · ${s.lastDelivery.pace}%`:"READY")}</b></div><div class="cricket-overlay-bottom"><span>${s.pendingDelivery?"BALL IN PLAY · CHOOSE YOUR SHOT":"WAITING FOR NEXT DELIVERY"}</span><b>${s.lastOutcome?.timing||"MATCH DAY"}</b></div></div>
+    <div class="cricket-3d-wrap" id="cricket3D">
+      <div class="stage-top">
+        <div class="seg">${[["bowling","TV"],["batting","BATTER"],["stadium","STADIUM"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="live-dot">LIVE</span><button class="icon-btn" onclick="cricketFullscreen()" aria-label="Full screen">⛶</button></div>
+      </div>
+      ${meter}${shotPad}${bowlPad}${tvbar}
     </div>
     <div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>
-    ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:`<div class="cricket-controls">${bowlingControls}${battingControls}</div>`}
-    <div class="cricket-match-footer"><span>THIS INNINGS: ${s.balls}/12 LEGAL BALLS</span><span>WICKETS: ${s.wickets[batting]}/10</span><span>RUNS: ${s.runs[batting]}</span></div>`;
+    ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:""}
+    <details class="cricket-adv" ${cricketAdvOpen?"open":""} ontoggle="cricketAdvOpen=this.open"><summary>More controls: pace, line, length, power, footwork</summary><div class="cricket-controls">${bowlingControls}${battingControls}</div></details>`;
   initCricket3D(s,cricketView,action);
 }
 
