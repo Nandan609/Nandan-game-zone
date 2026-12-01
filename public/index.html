@@ -74,6 +74,52 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
  #ticBoard{grid-template-columns:repeat(3,75px)}
  .tic{width:75px;height:75px}
 }
+
+.ludo-kick-hand{z-index:20;display:grid;place-items:center;font-size:clamp(24px,5vw,46px);pointer-events:none;animation:kickHand .85s ease-in-out infinite alternate;filter:drop-shadow(0 4px 3px #0008)}
+@keyframes kickHand{from{transform:translate(-12px,4px) rotate(-25deg) scale(.85)}to{transform:translate(12px,-10px) rotate(20deg) scale(1.2)}}
+.ludo-being-kicked{animation:tokenKick .75s ease-in-out infinite alternate!important}
+@keyframes tokenKick{from{transform:translateX(-5px) rotate(-12deg)}to{transform:translate(8px,-7px) rotate(16deg)}}
+.ludo-capture-pop{position:sticky;bottom:12px;z-index:10;margin:12px auto;padding:14px 18px;max-width:520px;text-align:center;border-radius:14px;background:linear-gradient(120deg,#f97316,#dc2626);color:#fff;font-size:clamp(16px,3vw,22px);box-shadow:0 10px 30px #0008;animation:capturePop .35s ease-out}
+@keyframes capturePop{from{transform:scale(.6) rotate(-5deg);opacity:0}to{transform:scale(1);opacity:1}}
+/* Cricket stadium and responsive layout */
+.cricket-score{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#081a2c;border:1px solid #36516c;border-radius:14px;padding:14px;margin:12px 0}
+.cricket-score strong{font-size:clamp(22px,4vw,34px);color:#facc15}
+.cricket-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cricket-team{background:#1e344e;border-radius:12px;padding:12px}
+.cricket-stage{height:clamp(230px,42vw,390px);position:relative;overflow:hidden;border-radius:16px;border:3px solid #60758c;background:radial-gradient(ellipse at center,#2e9d55 0 34%,#167443 35% 62%,#0b5936 63%);margin:14px 0}
+.cricket-stage:before{content:"";position:absolute;inset:8% 20%;border:2px solid #ffffff55;border-radius:50%}
+.cricket-pitch{position:absolute;left:38%;top:15%;width:24%;height:70%;background:linear-gradient(90deg,#b89b6c,#e5d1a5,#b89b6c);border:2px solid #f5e6c8;border-radius:5px}
+.cricket-stumps{position:absolute;left:50%;transform:translateX(-50%);height:32px;width:28px;border-bottom:5px solid #fff;top:12%}
+.cricket-stumps.bottom{top:auto;bottom:12%}
+.cricket-batter{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);font-size:clamp(32px,6vw,55px);filter:drop-shadow(0 3px 3px #0008)}
+.cricket-bowler{position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:clamp(28px,5vw,46px)}
+.cricket-ball{position:absolute;left:50%;top:45%;width:15px;height:15px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 0 12px #fff;animation:cricketBall .8s ease-in-out infinite alternate}
+@keyframes cricketBall{from{transform:translate(-40px,-35px)}to{transform:translate(45px,35px)}}
+.cricket-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cricket-control-panel{background:#0c1b30;border:1px solid #344a65;border-radius:12px;padding:14px;min-width:0}
+.cricket-control-panel button{margin:4px 2px}
+.cricket-camera button.active{background:#f59e0b;color:#111827}
+.cricket-control-panel input[type=range]{width:100%;accent-color:#38bdf8}
+.cricket-event{font-size:clamp(18px,3vw,26px);font-weight:900;text-align:center;color:#facc15;padding:12px;min-height:52px}
+.cricket-delivery{display:flex;gap:8px;flex-wrap:wrap}
+.cricket-delivery button{flex:1}
+.cricket-team-input{width:100%;min-width:0}
+.cricket-roster{font-size:13px;color:#cbd5e1;margin-top:6px}
+.cricket-result{padding:16px;border-radius:14px;background:linear-gradient(120deg,#14532d,#1e3a8a);text-align:center;font-size:clamp(20px,4vw,30px);font-weight:900}
+@media(max-width:650px){
+ .cricket-teams,.cricket-controls{grid-template-columns:1fr}
+ .cricket-score{padding:10px}
+ .cricket-stage{height:250px}
+ .wrap{width:100%;max-width:100%;padding:14px 10px}
+ .panel{padding:14px;margin:12px 0}
+ .ludo-board{width:min(96vw,650px);max-width:100%}
+ header{gap:8px;flex-wrap:wrap}
+ header h2{font-size:17px}
+ button{padding:11px 13px}
+}
+html,body{max-width:100%;overflow-x:hidden}
+main,section,.panel,.grid,.card{min-width:0}
+canvas{max-width:100%;height:auto}
 </style>
 </head>
 
@@ -171,6 +217,12 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
       <p class="muted">Roll the dice, capture tokens and race home.</p>
     </div>
 
+    <div class="card" onclick="chooseGame('cricket')" id="card-cricket">
+      <div class="emoji">🏏 🏟️ 🏆</div>
+      <h3>Cricket Championship</h3>
+      <p class="muted">1v1 or 2v2 · 2 overs · batting, bowling and stadium views.</p>
+    </div>
+
   </div>
 
   <div class="panel">
@@ -233,7 +285,8 @@ const names = {
   tic: "Tic Tac Toe",
   space: "Co-op Space Shooter",
   car: "4-Player Car Racing",
-  ludo: "4-Player Ludo"
+  ludo: "4-Player Ludo",
+  cricket: "Cricket Championship"
 };
 
 // Persistent player identity
@@ -516,6 +569,7 @@ function renderGame() {
   if (currentGame === "space") renderSpace(s);
   if (currentGame === "car") renderCar(s);
   if (currentGame === "ludo") renderLudo(s);
+  if (currentGame === "cricket") renderCricket(s);
 }
 
 // ROCK PAPER SCISSORS
@@ -841,6 +895,86 @@ function sendCarInput() {
 
 // LUDO BOARD — classic 15 × 15 cross-shaped board
 const ludoOffsets = { red: 0, blue: 13, green: 26, yellow: 39 };
+
+let cricketView = "stadium";
+function setCricketView(view){ cricketView=view; if(room?.state) renderCricket(room.state); }
+function cricketSetTeams(){
+  if(!room || room.hostId!==myId) return toast("Only the host can set team names.");
+  socket.emit("cricket:team-names",[$("cricketTeamA")?.value,$("cricketTeamB")?.value]);
+}
+function cricketBowl(style){
+  const pace=Number($("cricketPace")?.value||70);
+  socket.emit("cricket:bowl",{style,pace});
+}
+function cricketShot(direction){
+  const power=Number($("cricketShotPower")?.value||65);
+  socket.emit("cricket:shot",{direction,power});
+}
+function renderCricket(s){
+  const teamA=s.teamNames?.[0]||"Thunder Strikers";
+  const teamB=s.teamNames?.[1]||"Royal Challengers";
+  const batting=s.battingTeam;
+  const bowling=1-batting;
+  const isBat=s.teams[batting].includes(myId);
+  const isBowl=s.teams[bowling].includes(myId);
+  const overs=`${Math.floor(s.balls/6)}.${s.balls%6}`;
+  const teamMarkup=(team,i)=>`<div class="cricket-team"><b>${escapeHtml(s.teamNames[i])}</b><div class="cricket-roster">${team.map(id=>escapeHtml(room.players.find(p=>p.id===id)?.name||"Player")).join(" & ")}</div></div>`;
+  const setup=room.hostId===myId?`<div class="cricket-control-panel"><h3>🏆 Create your teams</h3><div class="cricket-teams"><input class="cricket-team-input" id="cricketTeamA" maxlength="22" value="${escapeHtml(teamA)}" placeholder="Team 1 name"><input class="cricket-team-input" id="cricketTeamB" maxlength="22" value="${escapeHtml(teamB)}" placeholder="Team 2 name"></div><button class="green" onclick="cricketSetTeams()">SAVE TEAM NAMES</button></div>`:`<p class="muted">Waiting for the host to confirm team names.</p>`;
+  const view=cricketView==="stadium"
+    ? `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps"></div><div class="cricket-stumps bottom"></div><div class="cricket-bowler">🏃</div><div class="cricket-batter">🏏</div><div class="cricket-ball"></div><div style="position:absolute;top:8px;left:12px;font-weight:900">LIVE STADIUM VIEW</div><div style="position:absolute;bottom:8px;left:0;right:0;text-align:center">🏟️ 🏏 👏 👏 🏟️</div></div>`
+    : view==="bowling"
+    ? `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps bottom"></div><div class="cricket-bowler" style="top:8%">🏃‍♂️</div><div class="cricket-batter" style="bottom:10%">🏏</div><div class="cricket-ball"></div><div style="position:absolute;top:8px;left:12px;font-weight:900">BOWLING CAMERA · ${escapeHtml(s.bowlerStyle)}</div></div>`
+    : `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps"></div><div class="cricket-batter" style="bottom:12%;font-size:65px">🏏</div><div class="cricket-ball" style="top:38%"></div><div class="cricket-bowler" style="top:8%">🏃</div><div style="position:absolute;top:8px;left:12px;font-weight:900">BATTER'S CAMERA</div></div>`;
+  $("gameContent").innerHTML=`
+    ${s.balls===0&&s.innings===1?setup:""}
+    <div class="cricket-score">
+      <div><small>${escapeHtml(s.teamNames[0])}</small><br><strong>${s.runs[0]}/${s.wickets[0]}</strong></div>
+      <div style="text-align:center"><small>INNINGS ${s.innings} · ${overs} / 2 OVERS</small><br><b>${s.innings===2&&s.target!==null?"TARGET "+s.target:"12 BALLS PER INNINGS"}</b></div>
+      <div style="text-align:right"><small>${escapeHtml(s.teamNames[1])}</small><br><strong>${s.runs[1]}/${s.wickets[1]}</strong></div>
+    </div>
+    <div class="cricket-teams">${teamMarkup(s.teams[0],0)}${teamMarkup(s.teams[1],1)}</div>
+    <div class="row cricket-camera" style="justify-content:center;margin-top:12px">
+      <button class="${cricketView==="bowling"?"active":""}" onclick="setCricketView('bowling')">🎯 BOWLING VIEW</button>
+      <button class="${cricketView==="batting"?"active":""}" onclick="setCricketView('batting')">🏏 BATTING VIEW</button>
+      <button class="${cricketView==="stadium"?"active":""}" onclick="setCricketView('stadium')">🏟️ STADIUM VIEW</button>
+    </div>
+    ${view}
+    <div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>
+    ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:`
+    <div class="cricket-controls">
+      <div class="cricket-control-panel">
+        <h3>🎯 Bowling controls</h3>
+        <p class="muted">${isBowl?"Choose your delivery and set the speed.":"Waiting for the bowling team."}</p>
+        <div class="cricket-delivery">
+          <button ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('fast')">FAST</button>
+          <button ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('off-spin')">OFF SPIN</button>
+          <button ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('leg-spin')">LEG SPIN</button>
+          <button ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('swing')">SWING</button>
+          <button ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('yorker')">YORKER</button>
+        </div>
+        <label for="cricketPace">Bowling pace: <b id="cricketPaceValue">${s.pace}%</b></label>
+        <input id="cricketPace" type="range" min="20" max="100" value="${s.pace}" oninput="$('cricketPaceValue').textContent=this.value+'%'">
+        <p class="muted">Select a bowling type, adjust pace, then the batting team plays.</p>
+      </div>
+      <div class="cricket-control-panel">
+        <h3>🏏 Batting controls</h3>
+        <p class="muted">${isBat?"Choose shot direction and power after the bowler delivers.":"Waiting for the batting team."}</p>
+        <label for="cricketShotPower">Shot power</label>
+        <input id="cricketShotPower" type="range" min="1" max="100" value="65">
+        <div class="cricket-delivery">
+          <button ${!isBat||!s.pendingDelivery?"disabled":""} onclick="cricketShot('left')">↖ LEFT</button>
+          <button ${!isBat||!s.pendingDelivery?"disabled":""} onclick="cricketShot('straight')">⬆ STRAIGHT</button>
+          <button ${!isBat||!s.pendingDelivery?"disabled":""} onclick="cricketShot('right')">↗ RIGHT</button>
+          <button ${!isBat||!s.pendingDelivery?"disabled":""} onclick="cricketShot('back')">⬇ BACK</button>
+          <button ${!isBat||!s.pendingDelivery?"disabled":""} onclick="cricketShot('defend')">🛡️ DEFEND</button>
+        </div>
+      </div>
+    </div>`}
+    <p class="muted" style="text-align:center">2 overs per innings · ${s.balls} legal balls bowled this innings · ${s.wickets[batting]} wickets</p>
+    ${s.lastEvent?.includes("SIX")||s.lastEvent?.includes("FOUR")||s.lastEvent?.includes("WICKET")?`<div class="cricket-event">🎉 🥁 💃 CHEER SQUAD CELEBRATION! 💃 🥁 🎉</div>`:""}
+  `;
+}
+
 const ludoPath = [
   [7,2],[7,3],[7,4],[7,5],[7,6],
   [6,7],[5,7],[4,7],[3,7],[2,7],[1,7],
@@ -883,7 +1017,7 @@ function renderLudo(s) {
   const piece=(t, yard=false)=>{
     const canUseYard = yard && s.dice === 6;
     const movable=t.id===myId && isMine && s.rolled && (yard ? canUseYard : true) && !s.moving;
-    const cls=yard?'ludo-yard-token':'ludo-piece';
+    const cls=(yard?'ludo-yard-token':'ludo-piece') + (s.captureEffect?.playerId===t.id && s.captureEffect?.tokenIndex===t.i ? ' ludo-being-kicked' : '');
     const label=`${escapeHtml(s.players[t.id].name)} token ${t.i+1}`;
     return `<button type="button" class="${cls} ${t.color} ${movable?'movable':''}" ${movable?'':'disabled'} onclick="ludoMove(${t.i})" title="${label}" aria-label="${label}"><svg class="ludo-token-art" viewBox="0 0 100 110" aria-hidden="true"><path d="M50 5 C30 5 17 20 17 39 C17 55 28 66 40 70 L25 91 Q19 99 30 102 L70 102 Q81 99 75 91 L60 70 C72 66 83 55 83 39 C83 20 70 5 50 5Z" fill="currentColor"/><path d="M31 28 C34 17 42 13 50 13" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/></svg><span class="ludo-token-number">${t.i+1}</span></button>`;
   };
@@ -940,8 +1074,9 @@ function renderLudo(s) {
       <p>${escapeHtml(s.lastAction||'Roll the dice to start.')}</p>
       <p class="muted">${s.moving?'Moving token…':isMine?(s.rolled?'Select a highlighted token on the board (or a home token when you rolled 6).':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p>
     </div>
-    <div class="ludo-board">${cells.join('')}<div class="ludo-center" style="grid-row:7/span 3;grid-column:7/span 3"></div>${homes}</div>
+    <div class="ludo-board">${cells.join('')}<div class="ludo-center" style="grid-row:7/span 3;grid-column:7/span 3"></div>${homes}${s.captureEffect?`<div class="ludo-kick-hand" style="grid-row:8;grid-column:8">✋</div>`:''}</div>
     <div class="ludo-players">${Object.entries(s.players).map(([id,p])=>`<div class="ludo-player-card"><b style="color:${({red:'#991b1b',blue:'#60a5fa',green:'#4ade80',yellow:'#facc15'})[p.color]}">${p.color.toUpperCase()}</b><br>${escapeHtml(p.name)}<br>${p.tokens.filter(x=>x===57).length}/4 home</div>`).join('')}</div>
+    ${s.captureEffect?`<div class="ludo-capture-pop">✋ <b>${escapeHtml(s.captureEffect.attackerName)}</b> kicked ${escapeHtml(s.captureEffect.victimName)}'s token back home!</div>`:''}
     ${s.winner?`<h2>🏆 ${escapeHtml(s.players[s.winner].name)} wins Ludo!</h2>`:''}`;
 }
 function ludoRoll(){

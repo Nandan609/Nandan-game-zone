@@ -14,7 +14,7 @@ const rooms = new Map();
 const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 2;
 const RECONNECT_GRACE = 30000;
-const games = ["rps", "tic", "space", "car", "ludo"];
+const games = ["rps", "tic", "space", "car", "ludo", "cricket"];
 
 function code() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -153,6 +153,29 @@ function freshGame(game, room) {
     };
   }
 
+  if (game === "cricket") {
+    const teamSize = ids.length === 4 ? 2 : 1;
+    const teams = [ids.slice(0, teamSize), ids.slice(teamSize)];
+    return {
+      teamNames: ["Thunder Strikers", "Royal Challengers"],
+      teams,
+      innings: 1,
+      battingTeam: 0,
+      balls: 0,
+      totalBalls: 12,
+      runs: [0, 0],
+      wickets: [0, 0],
+      target: null,
+      strikerIndex: 0,
+      bowlerStyle: "fast",
+      pace: 70,
+      pendingDelivery: false,
+      lastEvent: "Choose team names, then start the first delivery!",
+      result: null,
+      overHistory: [[], []]
+    };
+  }
+
   if (game === "ludo") {
     // With two players, place them in opposite (diagonal) home corners.
     // Three/four-player games retain the standard clockwise color order.
@@ -250,6 +273,11 @@ function removePlayer(room, playerId) {
     room.state.dice = null;
     room.state.rolled = false;
     room.state.lastAction = "A player left. Continue with the next player.";
+  }
+
+  if (room.game === "cricket") {
+    room.game = null;
+    room.state = null;
   }
 
   if (room.game && room.state?.players) {
@@ -405,6 +433,10 @@ io.on("connection", socket => {
 
     if (room.players.size < MIN_PLAYERS) {
       return sendError(socket, "At least 2 players are required.");
+    }
+
+    if (game === "cricket" && ![2, 4].includes(room.players.size)) {
+      return sendError(socket, "Cricket supports exactly 2 players (1v1) or 4 players (2v2).");
     }
 
     if (!games.includes(game)) {
@@ -613,6 +645,83 @@ io.on("connection", socket => {
     }
   });
 
+  // CRICKET: team names and delivery / batting controls
+  socket.on("cricket:team-names", names => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.hostId !== getPlayerId(socket)) return;
+    const clean = Array.isArray(names) ? names : [];
+    room.state.teamNames = [
+      String(clean[0] || "Thunder Strikers").trim().slice(0, 22) || "Thunder Strikers",
+      String(clean[1] || "Royal Challengers").trim().slice(0, 22) || "Royal Challengers"
+    ];
+    room.state.lastEvent = "Teams are ready. Let the match begin!";
+    emitRoom(room);
+  });
+
+  socket.on("cricket:bowl", choice => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state;
+    const bowlingTeam = 1 - s.battingTeam;
+    if (!s.teams[bowlingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the bowling team can choose the delivery.");
+    if (s.pendingDelivery) return sendError(socket, "The bowler has already delivered this ball.");
+    const styles = ["fast", "off-spin", "leg-spin", "swing", "yorker"];
+    s.bowlerStyle = styles.includes(choice?.style) ? choice.style : "fast";
+    s.pace = Math.max(20, Math.min(100, Number(choice?.pace) || 70));
+    s.pendingDelivery = true;
+    s.lastEvent = `${s.bowlerStyle.toUpperCase()} selected · ${s.pace}% power. Batter, play your shot!`;
+    emitRoom(room);
+  });
+
+  socket.on("cricket:shot", shot => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state;
+    if (!s.teams[s.battingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the batting team can play this shot.");
+    if (!s.pendingDelivery) return sendError(socket, "Wait for the bowler to choose and deliver.");
+    const shots = ["defend", "left", "straight", "right", "back"];
+    const direction = shots.includes(shot?.direction) ? shot.direction : "straight";
+    const power = Math.max(1, Math.min(100, Number(shot?.power) || 65));
+    const styleFactor = s.bowlerStyle === "yorker" ? 0.16 : s.bowlerStyle.includes("spin") ? 0.08 : s.bowlerStyle === "swing" ? 0.06 : 0;
+    const timing = Math.random();
+    const wicketChance = 0.075 + styleFactor + (s.pace / 100) * 0.035;
+    let outcome;
+    if (timing < wicketChance || (s.bowlerStyle === "yorker" && power < 35 && timing < 0.24)) {
+      outcome = { runs: 0, wicket: true, text: "WICKET! Bowled out!" };
+    } else if (direction === "defend" || power < 20) {
+      outcome = { runs: timing > 0.65 ? 1 : 0, text: "Solid defensive shot." };
+    } else if (timing > (direction === "straight" ? 0.89 : 0.92) && power > 65) {
+      outcome = { runs: 6, text: `SIX! What a massive ${direction} hit!` };
+    } else if (timing > (direction === "back" ? 0.78 : 0.73) && power > 48) {
+      outcome = { runs: 4, text: `FOUR! A beautiful ${direction} boundary!` };
+    } else {
+      outcome = { runs: [0, 1, 2, 3][Math.floor(Math.random() * 4)], text: `Good ${direction} shot.` };
+    }
+    s.balls++;
+    if (outcome.wicket) s.wickets[s.battingTeam]++;
+    else s.runs[s.battingTeam] += outcome.runs;
+    s.overHistory[s.battingTeam].push(outcome.wicket ? "W" : String(outcome.runs));
+    s.pendingDelivery = false;
+    s.lastEvent = outcome.text;
+    if (outcome.runs === 4 || outcome.runs === 6) s.lastEvent += outcome.runs === 6 ? " 🎆 Crowd goes wild!" : " 🎉 Cheer squad celebrates!";
+    const inningsDone = s.balls >= s.totalBalls || s.wickets[s.battingTeam] >= 10;
+    if (s.innings === 2 && s.target !== null && s.runs[s.battingTeam] >= s.target) {
+      s.result = `${s.teamNames[s.battingTeam]} win by ${10 - s.wickets[s.battingTeam]} wickets!`;
+    } else if (inningsDone) {
+      if (s.innings === 1) {
+        s.target = s.runs[0] + 1;
+        s.innings = 2;
+        s.battingTeam = 1;
+        s.balls = 0;
+        s.lastEvent += ` Innings break! Target: ${s.target}.`;
+      } else {
+        const a = s.runs[0], b = s.runs[1];
+        s.result = a === b ? "Match tied!" : `${s.teamNames[a > b ? 0 : 1]} win the match!`;
+      }
+    }
+    emitRoom(room);
+  });
+
   // LUDO: ROLL DICE
   socket.on("ludo:roll", ack => {
     const reply = (ok, message) => {
@@ -688,13 +797,26 @@ io.on("connection", socket => {
       if (!s.safeSquares.includes(globalSquare)) {
         for (const [otherId, other] of Object.entries(s.players)) {
           if (otherId === playerId) continue;
-          other.tokens = other.tokens.map(pos => {
-            if (pos >= 0 && pos < 52 && (startOffsets[other.color] + pos) % 52 === globalSquare) {
-              captured = true;
-              return -1;
-            }
-            return pos;
-          });
+          const hitIndex = other.tokens.findIndex(pos =>
+            pos >= 0 && pos < 52 &&
+            (startOffsets[other.color] + pos) % 52 === globalSquare
+          );
+          if (hitIndex >= 0) {
+            captured = true;
+            s.captureEffect = {
+              playerId: otherId,
+              tokenIndex: hitIndex,
+              attackerName: player.name,
+              victimName: other.name
+            };
+            s.lastAction = `${player.name} caught ${other.name}'s token!`;
+            emitRoom(room);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+            if (rooms.get(room.code) !== room || room.state !== s) return;
+            other.tokens[hitIndex] = -1;
+            s.captureEffect = null;
+            emitRoom(room);
+          }
         }
       }
     }

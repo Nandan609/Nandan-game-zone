@@ -5,7 +5,8 @@
 - Tic Tac Toe: server-enforced turns, two active players, spectators, and shared winner state.
 - Co-op Space Shooter.
 - Car Racing: 3000 metre race, start/finish markers, hold-to-accelerate and brake controls, lane changes, traffic obstacles and collision penalties.
-- Ludo: 2-4 players, red/blue/green/yellow colors, four tokens per player, dice rolls, six to leave the yard, captures, safe squares, exact roll to finish, and extra turns on a six or capture.
+- Ludo: 2-4 players, red/blue/green/yellow colors, four tokens per player, dice rolls, animated square-by-square movement, captures with a hand/kick effect, safe squares, exact roll to finish, and extra turns on a six or capture.
+- Cricket Championship: exactly 2 players (1v1) or 4 players (2v2), custom team names, two 12-ball overs per innings, batting shot direction and power, fast/off-spin/leg-spin/swing/yorker bowling, adjustable pace, three camera views, score/wicket tracking, and match result.
 
 ## Run locally on Windows
 1. Extract the ZIP.
@@ -18,6 +19,7 @@
    ```
 5. Open `http://localhost:3000` in your browser.
 6. For multiplayer testing, open the URL in two or more browsers/devices and join using the room code.
+7. For Cricket, use exactly 2 or 4 players. Players are assigned to teams in room-join order (first half = Team 1, second half = Team 2). The host can rename both teams at the start.
 
 ## Deploy on Render
 - Build command: `npm install`
