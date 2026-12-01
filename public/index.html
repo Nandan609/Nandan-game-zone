@@ -941,7 +941,7 @@ function renderLudo(s) {
       <p class="muted">${s.moving?'Moving token…':isMine?(s.rolled?'Select a highlighted token on the board (or a home token when you rolled 6).':'Your turn — roll the dice.'):'Waiting for '+escapeHtml(current?.name||'player')+'.'}</p>
     </div>
     <div class="ludo-board">${cells.join('')}<div class="ludo-center" style="grid-row:7/span 3;grid-column:7/span 3"></div>${homes}</div>
-    <div class="ludo-players">${Object.entries(s.players).map(([id,p])=>`<div class="ludo-player-card"><b style="color:${({red:'#f87171',blue:'#60a5fa',green:'#4ade80',yellow:'#facc15'})[p.color]}">${p.color.toUpperCase()}</b><br>${escapeHtml(p.name)}<br>${p.tokens.filter(x=>x===57).length}/4 home</div>`).join('')}</div>
+    <div class="ludo-players">${Object.entries(s.players).map(([id,p])=>`<div class="ludo-player-card"><b style="color:${({red:'#991b1b',blue:'#60a5fa',green:'#4ade80',yellow:'#facc15'})[p.color]}">${p.color.toUpperCase()}</b><br>${escapeHtml(p.name)}<br>${p.tokens.filter(x=>x===57).length}/4 home</div>`).join('')}</div>
     ${s.winner?`<h2>🏆 ${escapeHtml(s.players[s.winner].name)} wins Ludo!</h2>`:''}`;
 }
 function ludoRoll(){
