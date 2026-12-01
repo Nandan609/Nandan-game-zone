@@ -40,7 +40,7 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
 .ludo-cell.track{background:#fff}
 .ludo-cell.red{background:#ef4444}.ludo-cell.blue{background:#3b82f6}.ludo-cell.green{background:#22c55e}.ludo-cell.yellow{background:#facc15}
 .ludo-cell.lane-red{background:#fca5a5}.ludo-cell.lane-blue{background:#93c5fd}.ludo-cell.lane-green{background:#86efac}.ludo-cell.lane-yellow{background:#fde047}
-.ludo-cell.goal-red{background:#dc2626!important;border:2px solid #991b1b}.ludo-cell.goal-blue{background:#2563eb!important;border:2px solid #1e40af}.ludo-cell.goal-green{background:#16a34a!important;border:2px solid #166534}.ludo-cell.goal-yellow{background:#eab308!important;border:2px solid #a16207}
+.ludo-cell.goal-red{background:#ef2020!important;border:3px solid #991b1b;box-shadow:inset 0 0 0 2px #fecaca}.ludo-cell.goal-blue{background:#2563eb!important;border:2px solid #1e40af}.ludo-cell.goal-green{background:#16a34a!important;border:2px solid #166534}.ludo-cell.goal-yellow{background:#eab308!important;border:2px solid #a16207}
 .ludo-cell.safe:after{content:"★";font-size:clamp(7px,1.4vw,15px);color:#64748b}
 .ludo-home{position:relative;display:flex;align-items:center;justify-content:center;padding:12%;border:1px solid #fff}
 .ludo-home.red{background:#ef4444}.ludo-home.blue{background:#3b82f6}.ludo-home.green{background:#22c55e}.ludo-home.yellow{background:#facc15}
@@ -521,10 +521,10 @@ function renderRps(s) {
 
     <p>
       ${submitted
-        ? "Your current choice is " + s.moves[myId] + ". You can change it until everyone has chosen."
+        ? "Your choice is locked in. Waiting for the other players."
         : "Choose your move:"}
     </p>
-    <p class="muted">${Object.keys(s.moves).length} / ${room.players.length} players have chosen.</p>
+    <p class="muted">${(s.submittedCount ?? Object.keys(s.moves).length)} / ${room.players.length} players have chosen. Choices stay hidden until everyone submits.</p>
 
     <div class="row" style="justify-content:center">
       ${[
@@ -533,7 +533,7 @@ function renderRps(s) {
         ["scissors", "✌️"]
       ].map(([v, e]) => `
         <button class="choice"
-          ${s.results ? "disabled" : ""}
+          ${s.results || submitted ? "disabled" : ""}
           onclick="rpsMove('${v}')">
           ${e}<br><small>${v}</small>
         </button>
@@ -545,7 +545,7 @@ function renderRps(s) {
     ${room.players.map(p => `
       <div class="player">
         ${escapeHtml(p.name)}
-        <span>${s.moves[p.id] ? "✅ " + s.moves[p.id] : "⌛ Choosing"}</span>
+        <span>${s.results ? "✅ " + s.results.moves[p.id] : (s.moves[p.id] ? "✅ Choice submitted" : "⌛ Choosing")}</span>
       </div>
     `).join("")}
 
@@ -741,7 +741,8 @@ function renderCar(s) {
     $("gameContent").innerHTML = `
       <div class="row" style="justify-content:space-between"><b>START</b><b>FINISH · 3000 m</b></div>
       <canvas id="raceCanvas" width="360" height="470"></canvas>
-      <p>Distance: <b id="myDistance">0 m</b> / 3000 m · Collisions: <b id="myCollisions">0</b></p>
+      <p>Distance: <b id="myDistance">0 m</b> / 3000 m · Collisions: <b id="myCollisions">0 / 5</b></p>
+      <p id="myCarStatus" class="muted">Avoid other cars and traffic. Five collisions eliminate you!</p>
       <p>Hold GAS to accelerate. Hold BRAKE to slow down. Change lanes to avoid traffic. Keyboard: ↑ gas, ↓ brake, ←/→ lanes.</p>
       <div class="row" style="justify-content:center">
         <button id="gasToggle" onpointerdown="setCarControl('gas',true)" onpointerup="setCarControl('gas',false)" onpointerleave="setCarControl('gas',false)" ontouchcancel="setCarControl('gas',false)">⬆ HOLD GAS</button>
@@ -755,12 +756,16 @@ function renderCar(s) {
   const mine = s.players[myId];
   if (mine) {
     $("myDistance").textContent = Math.floor(mine.distance) + " m";
-    $("myCollisions").textContent = mine.collisions || 0;
+    $("myCollisions").textContent = (mine.collisions || 0) + " / 5";
+    $("myCarStatus").textContent = mine.eliminated
+      ? "💥 You were eliminated after 5 collisions."
+      : mine.finished ? "🏁 You reached the finish line!"
+      : (mine.collisions >= 3 ? "⚠️ Be careful! " + (5 - mine.collisions) + " collision(s) left." : "Avoid other cars and traffic. Five collisions eliminate you!");
   }
   const entries = Object.entries(s.players);
   $("carStandings").innerHTML = entries.sort((a,b)=>b[1].distance-a[1].distance).map(([id,p],i)=>
-    `<div class="player">${i+1}. ${escapeHtml(room.players.find(x=>x.id===id)?.name||"Player")} <span>${Math.floor(p.distance)}m · ${Math.floor(p.speed)} km/h ${p.finished?"🏁 FINISHED":""}</span></div>`).join("");
-  $("carWinner").textContent = s.over ? "🏆 " + s.winner + " wins the race!" : (mine?.finished ? "You crossed the finish line! Waiting for other racers..." : "");
+    `<div class="player">${i+1}. ${escapeHtml(room.players.find(x=>x.id===id)?.name||"Player")} <span>${Math.floor(p.distance)}m · ${Math.floor(p.speed)} km/h ${p.eliminated?"💥 ELIMINATED":p.finished?"🏁 FINISHED":(p.collisions||0)+"/5 hits"}</span></div>`).join("");
+  $("carWinner").textContent = s.over ? (s.winner ? "🏆 " + s.winner + " wins the race!" : "Race over! All racers were eliminated.") : (mine?.eliminated ? "💥 You are eliminated. You lost this race." : mine?.finished ? "You crossed the finish line! Waiting for other racers..." : "");
   drawCar(s);
 }
 
@@ -771,9 +776,11 @@ function drawCar(s) {
   x.fillStyle="#374151"; x.fillRect(38,0,284,470);
   x.fillStyle="#9ca3af"; x.fillRect(45,0,270,470);
   x.fillStyle="#334155"; x.fillRect(50,0,260,470);
-  x.strokeStyle="#f8fafc"; x.lineWidth=3; x.setLineDash([22,18]);
+  x.strokeStyle="#f8fafc"; x.lineWidth=3;
+  const roadOffset = ((s.tick || 0) * 3) % 40;
+  x.setLineDash([22,18]); x.lineDashOffset = -roadOffset;
   for(let i=1;i<4;i++){x.beginPath();x.moveTo(50+i*65,0);x.lineTo(50+i*65,470);x.stroke();}
-  x.setLineDash([]);
+  x.setLineDash([]); x.lineDashOffset = 0;
   // Finish banner at the top; progress and start/finish are also shown above the track.
   for(let r=0;r<2;r++)for(let col=0;col<12;col++){x.fillStyle=(r+col)%2?"#fff":"#111827";x.fillRect(50+col*21.66,r*12,21.66,12);x.fillRect(50+col*21.66,438+r*12,21.66,12);}
   const mine=s.players[myId];
@@ -789,11 +796,16 @@ function drawCar(s) {
   for(const [id,p] of Object.entries(s.players)){
     const xx=82+p.lane*65;
     const rel=p.distance-base;
-    const y=id===myId?365:Math.max(28,Math.min(330,365-rel*0.55));
+    const y=id===myId
+      ? 365 - Math.min(42, (p.speed || 0) * 0.17)
+      : Math.max(28,Math.min(330,365-rel*0.55));
+    x.globalAlpha = p.eliminated ? 0.35 : 1;
     x.fillStyle=p.color;x.fillRect(xx-13,y,26,48);
     x.fillStyle="#dbeafe";x.fillRect(xx-8,y+7,16,10);
     x.fillStyle="#111827";x.fillRect(xx-17,y+7,4,10);x.fillRect(xx+13,y+7,4,10);
     if(id===myId){x.strokeStyle="#fff";x.lineWidth=2;x.strokeRect(xx-17,y-3,34,54);}
+    if(p.eliminated){x.fillStyle="#fff";x.font="bold 11px Arial";x.fillText("OUT",xx-12,y-7);}
+    x.globalAlpha = 1;
   }
   x.fillStyle="#fff";x.font="12px Arial";x.fillText("TRACK · 3000 m",130,455);
 }

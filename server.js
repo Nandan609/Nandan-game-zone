@@ -25,7 +25,16 @@ function code() {
   return out;
 }
 
-function publicRoom(room) {
+function publicRoom(room, viewerId) {
+  let state = room.state;
+  if (room.game === "rps" && state && !state.results) {
+    const ownMove = viewerId ? state.moves[viewerId] : null;
+    state = {
+      ...state,
+      moves: ownMove ? { [viewerId]: ownMove } : {},
+      submittedCount: Object.keys(room.state.moves).length
+    };
+  }
   return {
     code: room.code,
     hostId: room.hostId,
@@ -36,11 +45,19 @@ function publicRoom(room) {
       ready: p.ready,
       connected: p.connected
     })),
-    state: room.state
+    state
   };
 }
 
 function emitRoom(room) {
+  if (room.game === "rps" && room.state && !room.state.results) {
+    for (const player of room.players.values()) {
+      if (player.socketId) {
+        io.to(player.socketId).emit("room:update", publicRoom(room, player.id));
+      }
+    }
+    return;
+  }
   io.to(room.code).emit("room:update", publicRoom(room));
 }
 
@@ -125,6 +142,8 @@ function freshGame(game, room) {
           finished: false,
           place: null,
           collisions: 0,
+          eliminated: false,
+          collisionCooldownUntil: 0,
           color: ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i],
           gas: false,
           brake: false
@@ -284,7 +303,7 @@ io.on("connection", socket => {
 
     attachPlayer(socket, room, player);
 
-    socket.emit("room:joined", publicRoom(room));
+    socket.emit("room:joined", publicRoom(room, playerId));
     emitRoom(room);
   });
 
@@ -333,7 +352,7 @@ io.on("connection", socket => {
 
     attachPlayer(socket, room, player);
 
-    socket.emit("room:joined", publicRoom(room));
+    socket.emit("room:joined", publicRoom(room, playerId));
     emitRoom(room);
   });
 
@@ -359,7 +378,7 @@ io.on("connection", socket => {
     // Rebind the player to the new socket.
     attachPlayer(socket, room, player);
 
-    socket.emit("room:joined", publicRoom(room));
+    socket.emit("room:joined", publicRoom(room, playerId));
     emitRoom(room);
   });
 
@@ -437,7 +456,8 @@ io.on("connection", socket => {
 
     if (!["rock", "paper", "scissors"].includes(move)) return;
 
-    // Players may change their choice until every player has submitted.
+    // A submitted choice is locked. Other players cannot see it before reveal.
+    if (Object.prototype.hasOwnProperty.call(room.state.moves, playerId)) return;
     room.state.moves[playerId] = move;
 
     const count = room.players.size;
@@ -530,7 +550,7 @@ io.on("connection", socket => {
       [0,4,8], [2,4,6]
     ];
 
-    if (wins.some(c => c.every(i => s.board[i] === s.board[c[0]]))) {
+    if (wins.some(c => s.board[c[0]] !== "" && c.every(i => s.board[i] === s.board[c[0]]))) {
       s.winner = s.turn;
       s.winnerId = currentId;
       s.message = room.players.get(currentId).name + " wins!";
@@ -557,7 +577,7 @@ io.on("connection", socket => {
 
     const p = room.state.players[playerId];
 
-    if (!p || p.finished) return;
+    if (!p || p.finished || p.eliminated) return;
 
     input = input || {};
 
@@ -753,24 +773,45 @@ setInterval(() => {
 
     if (room.game === "car") {
       s.tick++;
-      if (s.tick % 34 === 0 && s.obstacles.length < 8) {
-        s.obstacles.push({ id: s.tick, lane: Math.floor(Math.random() * 4), distance: Math.max(0, ...Object.values(s.players).map(p => p.distance)) + 150 + Math.random() * 220 });
+      const activePlayers = Object.entries(s.players).filter(([, p]) => !p.finished && !p.eliminated);
+
+      if (s.tick % 34 === 0 && s.obstacles.length < 8 && activePlayers.length) {
+        s.obstacles.push({
+          id: s.tick,
+          lane: Math.floor(Math.random() * 4),
+          distance: Math.max(0, ...Object.values(s.players).map(p => p.distance)) + 150 + Math.random() * 220
+        });
       }
-      for (const p of Object.values(s.players)) {
-        if (p.finished) continue;
+
+      for (const [id, p] of Object.entries(s.players)) {
+        if (p.finished || p.eliminated) continue;
+
         const dt = 0.05;
         if (p.gas) p.speed = Math.min(240, p.speed + 115 * dt);
         else p.speed = Math.max(0, p.speed - 18 * dt);
         if (p.brake) p.speed = Math.max(0, p.speed - 190 * dt);
+
         const previous = p.distance;
         p.distance += (p.speed / 3.6) * dt;
-        const obstacle = s.obstacles.find(o => o.lane === p.lane && o.distance >= previous && o.distance <= p.distance + 2.5);
-        if (obstacle) {
-          p.speed = Math.max(0, p.speed * 0.35);
+
+        // Traffic obstacle collision.
+        const obstacleIndex = s.obstacles.findIndex(o =>
+          o.lane === p.lane && o.distance >= previous - 1 && o.distance <= p.distance + 3
+        );
+        if (obstacleIndex >= 0 && (p.collisionCooldownUntil || 0) <= s.tick) {
+          s.obstacles.splice(obstacleIndex, 1);
           p.collisions++;
-          s.obstacles = s.obstacles.filter(o => o.id !== obstacle.id);
+          p.speed *= 0.35;
+          p.collisionCooldownUntil = s.tick + 18;
+          if (p.collisions >= 5) {
+            p.eliminated = true;
+            p.gas = false;
+            p.brake = false;
+            p.speed = 0;
+          }
         }
-        if (p.distance >= s.finishDistance) {
+
+        if (!p.eliminated && p.distance >= s.finishDistance) {
           p.distance = s.finishDistance;
           p.finished = true;
           p.place = Object.values(s.players).filter(x => x.finished).length;
@@ -778,12 +819,47 @@ setInterval(() => {
           p.brake = false;
         }
       }
-      s.obstacles = s.obstacles.filter(o => o.distance > Math.min(...Object.values(s.players).map(p => p.distance)) - 35);
-      if (Object.values(s.players).every(p => p.finished)) {
+
+      // Player-to-player collisions: cars in the same lane collide when they
+      // come within one car length of each other.
+      const carEntries = Object.entries(s.players);
+      for (let i = 0; i < carEntries.length; i++) {
+        for (let j = i + 1; j < carEntries.length; j++) {
+          const [idA, a] = carEntries[i];
+          const [idB, b] = carEntries[j];
+          if (a.finished || b.finished || a.eliminated || b.eliminated) continue;
+          if (a.lane !== b.lane || Math.abs(a.distance - b.distance) > 11) continue;
+          if ((a.collisionCooldownUntil || 0) > s.tick || (b.collisionCooldownUntil || 0) > s.tick) continue;
+
+          a.collisions++;
+          b.collisions++;
+          a.speed *= 0.45;
+          b.speed *= 0.45;
+          a.collisionCooldownUntil = s.tick + 22;
+          b.collisionCooldownUntil = s.tick + 22;
+
+          if (a.collisions >= 5) {
+            a.eliminated = true; a.gas = false; a.brake = false; a.speed = 0;
+          }
+          if (b.collisions >= 5) {
+            b.eliminated = true; b.gas = false; b.brake = false; b.speed = 0;
+          }
+        }
+      }
+
+      const minDistance = Math.min(...Object.values(s.players).map(p => p.distance));
+      s.obstacles = s.obstacles.filter(o => o.distance > minDistance - 35);
+
+      const racers = Object.values(s.players);
+      if (racers.every(p => p.finished || p.eliminated)) {
         s.over = true;
-        const winner = Object.entries(s.players).sort((a, b) => a[1].place - b[1].place)[0];
-        s.winner = winner ? room.players.get(winner[0])?.name : "Unknown";
-        s.message = "Race finished! Winner: " + s.winner;
+        const winnerEntry = Object.entries(s.players)
+          .filter(([, p]) => p.finished)
+          .sort((a, b) => a[1].place - b[1].place)[0];
+        s.winner = winnerEntry ? room.players.get(winnerEntry[0])?.name : null;
+        s.message = s.winner
+          ? "Race finished! Winner: " + s.winner
+          : "Race over! All racers were eliminated.";
       }
     }
     else if (room.game === "space") {
