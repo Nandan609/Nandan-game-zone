@@ -44,7 +44,13 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
 .ludo-cell.safe:after{content:"★";font-size:clamp(7px,1.4vw,15px);color:#64748b}
 .ludo-home{position:relative;display:flex;align-items:center;justify-content:center;padding:12%;border:1px solid #fff}
 .ludo-home.red{background:#ef4444}.ludo-home.blue{background:#3b82f6}.ludo-home.green{background:#22c55e}.ludo-home.yellow{background:#facc15}
-.ludo-home-inner{width:100%;height:100%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:10%;padding:10%;background:#fff;border-radius:8px}
+.ludo-home-inner{width:100%;height:100%;display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:10%;padding:10%;background:#fff;border-radius:12px;box-shadow:0 5px 18px #0f172a22}
+.ludo-empty-home{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10%;border:1px solid #cbd5e1;background:linear-gradient(145deg,#e2e8f0,#cbd5e1);color:#64748b;text-align:center}
+.ludo-empty-home:before{content:"";position:absolute;inset:8%;border:2px dashed #94a3b8;border-radius:12px;pointer-events:none}
+.ludo-empty-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f8fafc;color:#94a3b8;font-size:26px;font-weight:300;box-shadow:0 3px 10px #0f172a18}
+.ludo-empty-label{font-size:clamp(8px,1.1vw,13px);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.ludo-empty-sub{font-size:clamp(7px,.9vw,10px);font-weight:600;opacity:.85}
+.ludo-home.red{background:#ef4444}.ludo-home.blue{background:#3b82f6}.ludo-home.green{background:#22c55e}.ludo-home.yellow{background:#facc15}
 .ludo-yard-token,.ludo-piece{position:relative;display:flex;align-items:center;justify-content:center;padding:0;background:transparent;border:0;box-shadow:none;cursor:pointer;overflow:visible}
 .ludo-yard-token{width:100%;height:100%;min-width:0;min-height:0}
 .ludo-piece{width:88%;height:88%;min-width:0;min-height:0}
@@ -906,10 +912,24 @@ function renderLudo(s) {
     if(pieces.length) inner=pieces.map(t=>piece(t,false)).join('');
     cells.push(`<div class="${cls}" style="grid-row:${r};grid-column:${c}">${inner}</div>`);
   }
-  const homes=Object.entries(s.players).map(([id,p])=>{
-    const [r,c]=({red:[1,1],blue:[1,10],green:[10,10],yellow:[10,1]})[p.color];
-    const homeTokens=p.tokens.map((pos,i)=>pos===-1?piece({id,i,color:p.color},true):'').join('');
-    return `<div class="ludo-home ${p.color}" style="grid-row:${r}/span 6;grid-column:${c}/span 6"><div class="ludo-home-inner">${homeTokens}</div></div>`;
+  const ludoHomeSlots = {
+    red:{row:1,col:1}, blue:{row:1,col:10},
+    green:{row:10,col:10}, yellow:{row:10,col:1}
+  };
+  const playersByColor = Object.entries(s.players).reduce((map,[id,p])=>{
+    map[p.color]={id,player:p};
+    return map;
+  },{});
+  // Always render four balanced corner panels. Empty corners are styled as
+  // quiet waiting areas instead of exposing a large field of blank grid cells.
+  const homes = Object.entries(ludoHomeSlots).map(([color,slot])=>{
+    const entry=playersByColor[color];
+    if(!entry){
+      return `<div class="ludo-empty-home" style="grid-row:${slot.row}/span 6;grid-column:${slot.col}/span 6"><span class="ludo-empty-mark">＋</span><span class="ludo-empty-label">Open home</span><span class="ludo-empty-sub">Waiting for player</span></div>`;
+    }
+    const {id,player}=entry;
+    const homeTokens=player.tokens.map((pos,i)=>pos===-1?piece({id,i,color:player.color},true):'').join('');
+    return `<div class="ludo-home ${color}" style="grid-row:${slot.row}/span 6;grid-column:${slot.col}/span 6"><div class="ludo-home-inner">${homeTokens}</div></div>`;
   }).join('');
   const canRoll=isMine&&!s.rolled&&!s.winner&&!s.moving;
   $("gameContent").innerHTML=`

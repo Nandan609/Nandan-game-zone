@@ -154,7 +154,11 @@ function freshGame(game, room) {
   }
 
   if (game === "ludo") {
-    const colors = ["red", "blue", "green", "yellow"];
+    // With two players, place them in opposite (diagonal) home corners.
+    // Three/four-player games retain the standard clockwise color order.
+    const colors = ids.length === 2
+      ? ["red", "green"]
+      : ["red", "blue", "green", "yellow"];
     const playerIds = ids.slice();
     const players = {};
     playerIds.forEach((id, i) => {

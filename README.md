@@ -1,0 +1,32 @@
+# Nandan Game Zone - Updated
+
+## Included games
+- Rock Paper Scissors: each player can change their choice until all players have submitted; results are revealed together.
+- Tic Tac Toe: server-enforced turns, two active players, spectators, and shared winner state.
+- Co-op Space Shooter.
+- Car Racing: 3000 metre race, start/finish markers, hold-to-accelerate and brake controls, lane changes, traffic obstacles and collision penalties.
+- Ludo: 2-4 players, red/blue/green/yellow colors, four tokens per player, dice rolls, six to leave the yard, captures, safe squares, exact roll to finish, and extra turns on a six or capture.
+
+## Run locally on Windows
+1. Extract the ZIP.
+2. Open the extracted `Nandan-game-zone-updated` folder in VS Code.
+3. Open Terminal in VS Code.
+4. Run:
+   ```bash
+   npm install
+   npm start
+   ```
+5. Open `http://localhost:3000` in your browser.
+6. For multiplayer testing, open the URL in two or more browsers/devices and join using the room code.
+
+## Deploy on Render
+- Build command: `npm install`
+- Start command: `npm start`
+- Make sure the Render service is connected to the GitHub repository and branch where these updated files are pushed.
+
+## Room controls
+- Only the host can start a game, restart it, or return everyone to the room lobby.
+- Any player can use LEAVE ROOM to exit. The host role moves to another player if the host leaves.
+- Players can rejoin after a refresh during the 30-second reconnect window.
+
+Note: The game state is stored in server memory. Rooms are cleared if the Render service restarts or sleeps; persistent rooms would require a database or shared session store.
