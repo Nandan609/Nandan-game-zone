@@ -120,6 +120,17 @@ canvas{display:block;background:#050b18;border:2px solid #52627b;border-radius:1
 html,body{max-width:100%;overflow-x:hidden}
 main,section,.panel,.grid,.card{min-width:0}
 canvas{max-width:100%;height:auto}
+
+/* 3D cricket simulation */
+.cricket-3d-wrap{position:relative;width:100%;height:clamp(390px,58vw,680px);min-height:390px;overflow:hidden;border:3px solid #537b8c;border-radius:22px;background:#071b2b;box-shadow:0 18px 50px #0008;margin:14px 0}
+.cricket-3d-wrap canvas{display:block;width:100%;height:100%;outline:none}
+.cricket-3d-hud{position:absolute;z-index:2;top:14px;left:16px;padding:9px 14px;border-radius:12px;background:#071827d9;color:#fff;font-weight:900;letter-spacing:.04em;box-shadow:0 4px 18px #0006}
+.cricket-3d-hint{position:absolute;z-index:2;right:14px;bottom:12px;padding:7px 11px;border-radius:10px;background:#071827c9;color:#dbeafe;font-size:12px}
+.cricket-camera button.active{outline:3px solid #ffd43b;box-shadow:0 0 0 4px #ffd43b33}
+.cricket-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cricket-control-panel{min-width:0}
+.cricket-delivery button{min-width:0;flex:1}
+@media(max-width:720px){.cricket-3d-wrap{height:62vh;min-height:340px;border-radius:14px}.cricket-controls{grid-template-columns:1fr}.cricket-camera{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.cricket-camera button:last-child{grid-column:1/-1}.cricket-teams{grid-template-columns:1fr!important}.cricket-score{gap:6px!important}.cricket-score strong{font-size:20px!important}.cricket-delivery{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cricket-delivery button{width:100%}}
 </style>
 </head>
 
@@ -267,6 +278,7 @@ canvas{max-width:100%;height:auto}
 
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 
 <script>
@@ -910,6 +922,116 @@ function cricketShot(direction){
   const power=Number($("cricketShotPower")?.value||65);
   socket.emit("cricket:shot",{direction,power});
 }
+
+let cricket3DLastState = null;
+let cricket3DFrame = null;
+function cricketMakePlayer(THREE, shirtColor, x, z, facing=1, isBatter=false){
+  const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=facing>0?0:Math.PI;
+  const mat=new THREE.MeshStandardMaterial({color:shirtColor,roughness:.78});
+  const skin=new THREE.MeshStandardMaterial({color:0xc98f63,roughness:.9});
+  const dark=new THREE.MeshStandardMaterial({color:0x17202a,roughness:.9});
+  const limb=(a,b,r,material)=>{
+    const va=new THREE.Vector3(...a), vb=new THREE.Vector3(...b), d=new THREE.Vector3().subVectors(vb,va);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r,d.length(),8),material);
+    m.position.copy(va).add(vb).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m);return m;
+  };
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.43,.92,12),mat);torso.position.y=1.42;g.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),skin);head.position.set(0,2.08,0);g.add(head);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.24,14,8,0,Math.PI*2,0,Math.PI/2),dark);cap.position.set(0,2.18,0);g.add(cap);
+  limb([-.22,1.72,0],[-.42,1.1,.02],.12,mat); limb([.22,1.72,0],[.43,1.12,.03],.12,mat);
+  limb([-.18,.98,0],[-.22,.12,.04],.15,dark); limb([.18,.98,0],[.22,.12,-.03],.15,dark);
+  const batGroup=new THREE.Group();batGroup.position.set(.42,1.05,.18);
+  const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.46,8),dark);handle.position.y=.25;batGroup.add(handle);
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.19,.95,.09),new THREE.MeshStandardMaterial({color:0xe8c58d,roughness:.65}));blade.position.set(0,.88,0);batGroup.add(blade);
+  if(isBatter){batGroup.rotation.z=-.45;g.add(batGroup);g.userData.bat=batGroup;}
+  return g;
+}
+function initCricket3D(state, cameraView, action){
+  const host=document.getElementById("cricket3D");
+  if(!host) return;
+  if(!window.THREE){host.innerHTML='<div style="display:grid;place-items:center;height:100%;color:white;padding:24px;text-align:center">3D cricket requires an internet connection to load the 3D engine. Please refresh this page.</div>';return;}
+  if(window.__cricket3DDispose){window.__cricket3DDispose();window.__cricket3DDispose=null;}
+  const THREE=window.THREE;
+  const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ed);scene.fog=new THREE.Fog(0x91c9ed,55,115);
+  const camera=new THREE.PerspectiveCamera(48,host.clientWidth/host.clientHeight,.1,220);
+  let renderer;
+  try { renderer=new THREE.WebGLRenderer({antialias:true,alpha:false}); }
+  catch(error){ host.innerHTML='<div style="display:grid;place-items:center;height:100%;color:white;padding:24px;text-align:center">Your browser could not start WebGL 3D graphics. Please enable hardware acceleration or try Chrome on a supported device.</div>'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(host.clientWidth,host.clientHeight);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  if("outputEncoding" in renderer) renderer.outputEncoding=THREE.sRGBEncoding;
+  host.appendChild(renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xeaf6ff,0x34502b,1.15));
+  const sun=new THREE.DirectionalLight(0xfff2d2,1.35);sun.position.set(-25,45,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+  const fill=new THREE.DirectionalLight(0xffffff,.55);fill.position.set(20,22,-25);scene.add(fill);
+  const mat=(c,rough=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(38,96),mat(0x168447));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+  const inner=new THREE.Mesh(new THREE.CircleGeometry(25,96),mat(0x229b52));inner.rotation.x=-Math.PI/2;inner.position.y=-.055;scene.add(inner);
+  const boundary=new THREE.Mesh(new THREE.TorusGeometry(36.4,.22,8,120),mat(0xf2d36d));boundary.rotation.x=Math.PI/2;boundary.position.y=.08;scene.add(boundary);
+  // Striped outfield
+  for(let k=0;k<10;k++){const a=(k/10)*Math.PI*2;const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.1,.015,27),mat(k%2?0x1b8e49:0x1b914c));stripe.position.set(Math.cos(a)*23,.005,Math.sin(a)*23);stripe.rotation.y=-a;scene.add(stripe);}
+  // Central cricket pitch
+  const pitch=new THREE.Mesh(new THREE.BoxGeometry(7,.18,23),mat(0xcdb68b));pitch.position.y=.04;pitch.receiveShadow=true;scene.add(pitch);
+  const pitchStrip=new THREE.Mesh(new THREE.BoxGeometry(5.2,.03,20),mat(0xd9c49a));pitchStrip.position.y=.145;scene.add(pitchStrip);
+  const creaseMat=mat(0xffffff);
+  for(const z of [-9.2,9.2]){const crease=new THREE.Mesh(new THREE.BoxGeometry(7.2,.035,.16),creaseMat);crease.position.set(0,.19,z);scene.add(crease);
+    for(let x of [-.25,0,.25]){const stump=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.05,8),mat(0xf5f1df));stump.position.set(x,.72,z+(z>0?-.25:.25));stump.castShadow=true;scene.add(stump);}
+    const bail=new THREE.Mesh(new THREE.BoxGeometry(.7,.07,.12),mat(0xf5f1df));bail.position.set(0,1.27,z+(z>0?-.25:.25));scene.add(bail);
+  }
+  // Stadium stands, tiered seating and floodlights
+  for(let tier=0;tier<4;tier++){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(40+tier*1.7,.8,5,120),mat([0x263e59,0x334f6b,0x263e59,0x40566b][tier]));ring.rotation.x=Math.PI/2;ring.position.y=2.1+tier*1.35;scene.add(ring);
+  }
+  for(let i=0;i<48;i++){const a=i/48*Math.PI*2;for(let tier=0;tier<3;tier++){
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(1.35,.48,1.0),mat((i+tier)%4===0?0xd34b4b:(i+tier)%3===0?0xf0c34e:0x3f668b));
+    seat.position.set(Math.cos(a)*(40+tier*1.5),2.1+tier*1.3,Math.sin(a)*(40+tier*1.5));seat.rotation.y=-a;scene.add(seat);
+  }}
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,15,8),mat(0x52677b));pole.position.set(Math.cos(a)*39,9,Math.sin(a)*39);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(3,.55,.7),mat(0xfaf4d7));lamp.position.set(Math.cos(a)*39,16.5,Math.sin(a)*39);scene.add(lamp);}
+  // Bowler, batter and fielders
+  const bowler=cricketMakePlayer(THREE,0xf0b32e,0,-7,-1,false);bowler.scale.setScalar(1.05);scene.add(bowler);
+  const batter=cricketMakePlayer(THREE,0x176bd1,0,7,1,true);scene.add(batter);
+  const fielders=[];
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2;const f=cricketMakePlayer(THREE,i%2?0xf0b32e:0x176bd1,Math.cos(a)*17,Math.sin(a)*17,1,false);f.scale.setScalar(.78);scene.add(f);fielders.push(f);}
+  const ump=cricketMakePlayer(THREE,0xd13b3b,2,9,1,false);ump.scale.setScalar(.78);scene.add(ump);
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.22,18,14),new THREE.MeshStandardMaterial({color:0xc92832,roughness:.42,metalness:.08}));ball.castShadow=true;ball.position.set(0,1,-7);scene.add(ball);
+  const ballTrail=new THREE.Mesh(new THREE.SphereGeometry(.1,8,8),new THREE.MeshBasicMaterial({color:0xffd8d8,transparent:true,opacity:.5}));scene.add(ballTrail);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.36,20),new THREE.MeshBasicMaterial({color:0x142414,transparent:true,opacity:.3}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.17;scene.add(shadow);
+  // Camera positions deliberately frame the full delivery.
+  const cams={stadium:[0,39,48,0,0,0],bowling:[0,5,-17,0,1,7],batting:[0,5,18,0,1,-7]};
+  const cp=cams[cameraView]||cams.stadium;camera.position.set(cp[0],cp[1],cp[2]);camera.lookAt(cp[3],cp[4],cp[5]);
+  let start=performance.now(),duration=action==="delivery"?1050:action==="shot"?1550:0;
+  let from=action==="shot"?[0,1.1,7]:[0,1.1,-7];
+  let to=action==="shot"?[Math.sin((state.lastEvent||"").length)*22,action==="shot"&&state.lastEvent?.includes("SIX")?18:7,-25]:[0,1.15,7];
+  if(action==="shot"&&state.lastEvent?.includes("FOUR"))to[1]=3.5;
+  if(!duration){ball.position.set(0,.3,7);shadow.position.set(0,.17,7);}
+  let alive=true;
+  function resize(){if(!alive)return;const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+  window.addEventListener("resize",resize);
+  const observer=window.ResizeObserver?new ResizeObserver(resize):null;if(observer)observer.observe(host);
+  function animate(now){
+    if(!alive)return;
+    const elapsed=now-start, t=duration?Math.min(1,elapsed/duration):0;
+    bowler.rotation.x=action==="delivery"&&t<.85?Math.sin(t*Math.PI*3)*.16:0;
+    if(batter.userData.bat){batter.userData.bat.rotation.z=action==="shot"?-.45-t*1.7:-.45;}
+    if(duration){
+      const x=from[0]+(to[0]-from[0])*t, z=from[2]+(to[2]-from[2])*t;
+      const arc=action==="delivery"?Math.sin(t*Math.PI)*2.4:Math.sin(t*Math.PI)*8;
+      ball.position.set(x,Math.max(.28,from[1]+(to[1]-from[1])*t+arc),z);
+      ball.rotation.x+=.16;ball.rotation.z+=.1;
+      ballTrail.position.copy(ball.position);shadow.position.set(x,.17,z);
+      if(t>=1){duration=0;ball.position.set(to[0],.28,to[2]);}
+    }
+    renderer.render(scene,camera);
+    cricket3DFrame=requestAnimationFrame(animate);
+  }
+  cricket3DFrame=requestAnimationFrame(animate);
+  window.__cricket3DDispose=()=>{
+    alive=false;cancelAnimationFrame(cricket3DFrame);window.removeEventListener("resize",resize);
+    if(observer)observer.disconnect();renderer.dispose();
+    scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
+  };
+}
+
 function renderCricket(s){
   const teamA=s.teamNames?.[0]||"Thunder Strikers";
   const teamB=s.teamNames?.[1]||"Royal Challengers";
@@ -920,11 +1042,15 @@ function renderCricket(s){
   const overs=`${Math.floor(s.balls/6)}.${s.balls%6}`;
   const teamMarkup=(team,i)=>`<div class="cricket-team"><b>${escapeHtml(s.teamNames[i])}</b><div class="cricket-roster">${team.map(id=>escapeHtml(room.players.find(p=>p.id===id)?.name||"Player")).join(" & ")}</div></div>`;
   const setup=room.hostId===myId?`<div class="cricket-control-panel"><h3>🏆 Create your teams</h3><div class="cricket-teams"><input class="cricket-team-input" id="cricketTeamA" maxlength="22" value="${escapeHtml(teamA)}" placeholder="Team 1 name"><input class="cricket-team-input" id="cricketTeamB" maxlength="22" value="${escapeHtml(teamB)}" placeholder="Team 2 name"></div><button class="green" onclick="cricketSetTeams()">SAVE TEAM NAMES</button></div>`:`<p class="muted">Waiting for the host to confirm team names.</p>`;
-  const view=cricketView==="stadium"
-    ? `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps"></div><div class="cricket-stumps bottom"></div><div class="cricket-bowler">🏃</div><div class="cricket-batter">🏏</div><div class="cricket-ball"></div><div style="position:absolute;top:8px;left:12px;font-weight:900">LIVE STADIUM VIEW</div><div style="position:absolute;bottom:8px;left:0;right:0;text-align:center">🏟️ 🏏 👏 👏 🏟️</div></div>`
-    : view==="bowling"
-    ? `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps bottom"></div><div class="cricket-bowler" style="top:8%">🏃‍♂️</div><div class="cricket-batter" style="bottom:10%">🏏</div><div class="cricket-ball"></div><div style="position:absolute;top:8px;left:12px;font-weight:900">BOWLING CAMERA · ${escapeHtml(s.bowlerStyle)}</div></div>`
-    : `<div class="cricket-stage"><div class="cricket-pitch"></div><div class="cricket-stumps"></div><div class="cricket-batter" style="bottom:12%;font-size:65px">🏏</div><div class="cricket-ball" style="top:38%"></div><div class="cricket-bowler" style="top:8%">🏃</div><div style="position:absolute;top:8px;left:12px;font-weight:900">BATTER'S CAMERA</div></div>`;
+  const previousCricketState=cricket3DLastState;
+  let cricketAction="idle";
+  if(previousCricketState && s.pendingDelivery && !previousCricketState.pendingDelivery) cricketAction="delivery";
+  else if(previousCricketState && s.balls>previousCricketState.balls) cricketAction="shot";
+  cricket3DLastState={balls:s.balls,pendingDelivery:s.pendingDelivery};
+  const view=`<div class="cricket-3d-wrap" id="cricket3D">
+    <div class="cricket-3d-hud">${cricketView==="stadium"?"3D STADIUM CAMERA":cricketView==="bowling"?"3D BOWLING CAMERA":"3D BATSMAN CAMERA"} · LIVE MATCH</div>
+    <div class="cricket-3d-hint">Drag not required · Choose camera above</div>
+  </div>`;
   $("gameContent").innerHTML=`
     ${s.balls===0&&s.innings===1?setup:""}
     <div class="cricket-score">
@@ -973,6 +1099,7 @@ function renderCricket(s){
     <p class="muted" style="text-align:center">2 overs per innings · ${s.balls} legal balls bowled this innings · ${s.wickets[batting]} wickets</p>
     ${s.lastEvent?.includes("SIX")||s.lastEvent?.includes("FOUR")||s.lastEvent?.includes("WICKET")?`<div class="cricket-event">🎉 🥁 💃 CHEER SQUAD CELEBRATION! 💃 🥁 🎉</div>`:""}
   `;
+  initCricket3D(s, cricketView, cricketAction);
 }
 
 const ludoPath = [

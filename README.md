@@ -32,3 +32,12 @@
 - Players can rejoin after a refresh during the 30-second reconnect window.
 
 Note: The game state is stored in server memory. Rooms are cleared if the Render service restarts or sleeps; persistent rooms would require a database or shared session store.
+
+
+## Cricket 3D simulation update
+- Replaced the emoji/flat cricket field with a real-time Three.js 3D scene.
+- Added a circular outfield, central pitch, creases, wickets, tiered stadium stands, floodlights, bowler, batter, umpire and fielders.
+- Bowling, batting and stadium camera buttons now select distinct 3D camera positions. This also fixes the old camera-view conditional that referenced the wrong variable.
+- A bowling action animates the ball travelling from the bowler to the batter; a batting action animates the ball flight toward the outfield.
+- The existing multiplayer server remains authoritative for innings, runs, wickets, bowling styles and batting outcomes.
+- Three.js is loaded from cdnjs, so browsers need internet access to load the 3D renderer.
