@@ -15,6 +15,7 @@ const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 2;
 const RECONNECT_GRACE = 30000;
 const games = ["rps", "tic", "space", "car", "ludo", "cricket"];
+const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
 
 function code() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -627,8 +628,15 @@ io.on("connection", socket => {
     p.gas = !!input.gas;
     p.brake = !!input.brake;
 
-    if (input.left) p.lane = Math.max(0, p.lane - 1);
-    if (input.right) p.lane = Math.min(3, p.lane + 1);
+    const tryLane = ln => {
+      if (ln < 0 || ln > 3 || ln === p.lane) return;
+      const blocked = Object.entries(room.state.players).some(([oid, o]) =>
+        oid !== playerId && !o.eliminated && !o.finished && o.lane === ln &&
+        Math.abs(o.distance - p.distance) < CAR_LEN);
+      if (!blocked) p.lane = ln;
+    };
+    if (input.left) tryLane(p.lane - 1);
+    if (input.right) tryLane(p.lane + 1);
   });
 
   // SPACE SHOOTER
@@ -653,6 +661,48 @@ io.on("connection", socket => {
   });
 
   // CRICKET: server-authoritative match state and scoring.
+  // ROOM CHAT
+  socket.on("chat:sync", cb => {
+    const room = getRoom(socket);
+    if (typeof cb === "function") cb(room ? (room.chat || []) : []);
+  });
+
+  socket.on("chat:send", text => {
+    const room = getRoom(socket);
+    const pid = getPlayerId(socket);
+    if (!room || !pid) return;
+    const player = room.players.get(pid);
+    if (!player) return;
+    const now = Date.now();
+    if (now - (socket.lastChatAt || 0) < 500) return sendError(socket, "Slow down a little.");
+    const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!clean) return;
+    socket.lastChatAt = now;
+    const msg = {
+      id: now.toString(36) + Math.random().toString(36).slice(2, 6),
+      pid, name: player.name, text: clean, t: now
+    };
+    (room.chat ||= []).push(msg);
+    if (room.chat.length > 80) room.chat.shift();
+    io.to(room.code).emit("chat:msg", msg);
+  });
+
+  // CRICKET: every team names itself (the opposite team names theirs).
+  socket.on("cricket:team-name", data => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket") return;
+    const s = room.state, pid = getPlayerId(socket);
+    const team = Number(data?.team);
+    if (![0, 1].includes(team) || !s.teams[team].includes(pid)) return sendError(socket, "You can only name your own team.");
+    if (s.balls > 0 || s.innings > 1) return sendError(socket, "Team names are locked once the match starts.");
+    const name = String(data?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 22);
+    if (!name) return sendError(socket, "Please type a team name.");
+    if (name.toLowerCase() === String(s.teamNames[1 - team]).toLowerCase()) return sendError(socket, "The other team already uses that name.");
+    s.teamNames[team] = name;
+    s.lastEvent = name + " is ready to play!";
+    emitRoom(room);
+  });
+
   socket.on("cricket:team-names", names => {
     const room = getRoom(socket);
     if (!room || room.game !== "cricket" || room.hostId !== getPlayerId(socket)) return;
@@ -1033,29 +1083,44 @@ setInterval(() => {
         }
       }
 
-      // Player-to-player collisions: cars in the same lane collide when they
-      // come within one car length of each other.
+      // Player-to-player collisions. Cars never overlap: when two cars touch in
+      // the same lane, the car behind moves into a free neighbouring lane
+      // (or is held back behind the car in front when no lane is free).
+      const laneClear = (id, lane) => Object.entries(s.players).every(([oid, o]) =>
+        oid === id || o.eliminated || o.finished || o.lane !== lane ||
+        Math.abs(o.distance - s.players[id].distance) >= CAR_LEN);
       const carEntries = Object.entries(s.players);
       for (let i = 0; i < carEntries.length; i++) {
         for (let j = i + 1; j < carEntries.length; j++) {
           const [idA, a] = carEntries[i];
           const [idB, b] = carEntries[j];
           if (a.finished || b.finished || a.eliminated || b.eliminated) continue;
-          if (a.lane !== b.lane || Math.abs(a.distance - b.distance) > 11) continue;
-          if ((a.collisionCooldownUntil || 0) > s.tick || (b.collisionCooldownUntil || 0) > s.tick) continue;
+          if (a.lane !== b.lane || Math.abs(a.distance - b.distance) >= CAR_LEN) continue;
 
-          a.collisions++;
-          b.collisions++;
-          a.speed *= 0.45;
-          b.speed *= 0.45;
-          a.collisionCooldownUntil = s.tick + 22;
-          b.collisionCooldownUntil = s.tick + 22;
-
-          if (a.collisions >= 5) {
-            a.eliminated = true; a.gas = false; a.brake = false; a.speed = 0;
+          if ((a.collisionCooldownUntil || 0) <= s.tick && (b.collisionCooldownUntil || 0) <= s.tick) {
+            a.collisions++; b.collisions++;
+            a.speed *= 0.45; b.speed *= 0.45;
+            a.collisionCooldownUntil = s.tick + 22;
+            b.collisionCooldownUntil = s.tick + 22;
+            if (a.collisions >= 5) { a.eliminated = true; a.gas = false; a.brake = false; a.speed = 0; }
+            if (b.collisions >= 5) { b.eliminated = true; b.gas = false; b.brake = false; b.speed = 0; }
           }
-          if (b.collisions >= 5) {
-            b.eliminated = true; b.gas = false; b.brake = false; b.speed = 0;
+
+          const aFront = a.distance >= b.distance;
+          const rearId = aFront ? idB : idA;
+          const rear = aFront ? b : a;
+          const front = aFront ? a : b;
+          const origin = rear.lane;
+          const options = origin === 0 ? [1] : origin === 3 ? [2] : [origin - 1, origin + 1];
+          let moved = false;
+          for (const ln of options) {
+            rear.lane = ln;
+            if (laneClear(rearId, ln)) { moved = true; break; }
+          }
+          if (!moved) {
+            rear.lane = origin;
+            rear.distance = Math.max(0, front.distance - CAR_LEN);
+            rear.speed = Math.min(rear.speed, front.speed * 0.9);
           }
         }
       }

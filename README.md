@@ -102,3 +102,13 @@ The updated `server.js` and the inline browser JavaScript were checked with Node
 - Bowler gets a delivery chip row plus a big BOWL button; pace, line, length, power and footwork are in "More controls".
 - Kits: blue vs yellow with jersey numbers, red umpire, horizontal mowing stripes, worn pitch ends, yellow landing ring on the pitch, higher TV camera behind the bowler.
 - Not run in a real browser here. Please test on a phone and a desktop before publishing.
+
+## v2.4
+
+- Home page: animated playground (driving cars, bouncing cricket ball, tumbling dice, rocket, floating X/O) plus a picture gallery with no game text. Brand logo goes to the home page without leaving your room ("Back to my room" button).
+- Light and dark mode (top-right button, remembers choice, follows system on first visit).
+- Cricket card now matches the other game cards. Each team names itself (`cricket:team-name`): you name your team, the opposite team names theirs.
+- Tic Tac Toe: X is blue, O is orange, filled boxes take the colour.
+- Ludo: one consistent red (tokens, home, lane, goal, scoreboard).
+- Car racing: cars use real track positions and touch the finish line; cars never overlap (the rear car moves to a free lane, or is held behind the car in front).
+- Room chat: 💬 button bottom-right, emoji tray, unread badge, last 80 messages kept per room (`chat:send`, `chat:sync`, `chat:msg`).
