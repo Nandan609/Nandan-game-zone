@@ -112,3 +112,23 @@ The updated `server.js` and the inline browser JavaScript were checked with Node
 - Ludo: one consistent red (tokens, home, lane, goal, scoreboard).
 - Car racing: cars use real track positions and touch the finish line; cars never overlap (the rear car moves to a free lane, or is held behind the car in front).
 - Room chat: 💬 button bottom-right, emoji tray, unread badge, last 80 messages kept per room (`chat:send`, `chat:sync`, `chat:msg`).
+
+## v2.5 · Room types, ready check, join-game invite, Candy Crush
+
+- Every room is created for **one game and one player count**. Player counts are set in `GAME_RULES` (top of `server.js`) and `GAME_INFO` (in `public/index.html`):
+
+  | Game | Players |
+  |---|---|
+  | Cricket | 2 (1v1), 3 (2v1), 4 (2v2), 5 (3v2), 6 (3v3) |
+  | Ludo | 2, 3, 4 |
+  | Car Racing | 4 |
+  | Space Shooter | 2, 3, 4 |
+  | Tic Tac Toe | 2 |
+  | Rock Paper Scissors | 2 |
+
+- Home page: **Find a match** (quick match into a public room for that game and size) or **Create a room** (private, with code). Join by code still works.
+- When the room is full everyone gets an "All players have joined" popup and can mark themselves ready.
+- The host presses **Start game**; every other player then gets a **Join game** popup. The match begins only when everyone has joined (60 s timeout, host can cancel, anyone can decline).
+- Any player can press **Lobby** during a match, and if anyone leaves, the match ends for everyone with a message (2-player games: "You win by walkover").
+- While seats are empty, players can play **Candy Crush**: 30 levels (score, collect and jelly goals), striped candies from 4-matches, colour bombs from 5-matches, stars and saved progress.
+- Ludo board: centre colours now match the lanes (left red, top blue, right green, bottom yellow), each lane has 5 coloured cells, the old red goal box is gone and finished tokens sit in their colour's triangle. Start cells are coloured.
