@@ -132,3 +132,11 @@ The updated `server.js` and the inline browser JavaScript were checked with Node
 - Any player can press **Lobby** during a match, and if anyone leaves, the match ends for everyone with a message (2-player games: "You win by walkover").
 - While seats are empty, players can play **Candy Crush**: 30 levels (score, collect and jelly goals), striped candies from 4-matches, colour bombs from 5-matches, stars and saved progress.
 - Ludo board: centre colours now match the lanes (left red, top blue, right green, bottom yellow), each lane has 5 coloured cells, the old red goal box is gone and finished tokens sit in their colour's triangle. Start cells are coloured.
+
+## v2.6
+
+- **Candy Crush** is available on the home page and in the lobby. A winding **roadmap** of 40 levels opens after every level; you pick the next level yourself (nothing auto-advances). Levels are harder: 5-6 colours, tighter moves, shaped boards with blocked corners, jelly and double jelly, cherries that must drop to the bottom, collect goals and mixed goals. Progress is saved on the device.
+- "Find a match" was removed from the home page (animations, Candy Crush card and gallery stay). Create-room and join-by-code remain.
+- **Change game**: the host can switch the room to another game/size in the lobby (`room:change-game`) without leaving. Players already in the room stay.
+- **Start early**: the host can start with fewer than the maximum (minimum 2). Room size is now the *maximum*.
+- **Join mid-match with approval** (Cricket, Ludo, Car Racing, Space Shooter): a player who arrives after the start waits and watches. The host gets an Allow / Deny popup; once allowed, the player presses **Join game** and enters the running match (Ludo gets the next free colour, Cricket joins the smaller team, Car starts from the line, Space Shooter joins the team). Tic Tac Toe and Rock Paper Scissors cannot be joined late.
