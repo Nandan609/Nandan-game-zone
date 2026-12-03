@@ -1,0 +1,39 @@
+// Game screen: title bar, status line, restart / change-game buttons; hands drawing to js/games/<id>.js
+function stopLocalLoops() { if (typeof carReset === "function") carReset(); }
+
+function hostResetButton() {
+  const host = room?.hostId === myId;
+  $("restartBtn").classList.toggle("hidden", !host);
+  $("changeGameBtn").classList.toggle("hidden", !host);
+}
+
+function renderGame() {
+  if (!room?.game) return;
+  currentGame = room.game;
+  if (homeView) return chatUI();
+
+  $("connect").classList.add("hidden");
+  $("lobby").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  $("leaveBtn").hidden = false; $("roomChipCode").textContent = room.code; $("roomChip").classList.remove("hidden");
+
+  $("gameTitle").textContent = names[currentGame]; $("game").dataset.game = currentGame; document.body.dataset.screen = "game"; chatUI();
+  hostResetButton();
+
+  // Open seats: host approves late joiners
+  const open = room.target.size - room.players.length;
+  const note = $("gameOpenSeats");
+  if (room.midJoin && open > 0) {
+    note.hidden = false;
+    note.innerHTML = `<b>${open} open seat${open > 1 ? "s" : ""}.</b> Friends can still join with code <b>${room.code}</b>${room.hostId === myId ? ". You will be asked to approve them." : ". The host approves them."}`;
+  } else note.hidden = true;
+
+  if (renderedGame !== currentGame) { $("gameContent").innerHTML = ""; renderedGame = currentGame; }
+  const s = room.state;
+  if (!s) return;
+  $("gameStatus").textContent = s.message || "Game running";
+
+  const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricket };
+  if (drawers[currentGame]) drawers[currentGame](s);
+}
+function resetGame() { socket.emit("game:reset"); }

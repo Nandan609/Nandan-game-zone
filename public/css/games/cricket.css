@@ -1,0 +1,149 @@
+/* Cricket 3D */
+.cricket-score{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#081a2c;border:1px solid #36516c;border-radius:14px;padding:14px;margin:12px 0}
+.cricket-score strong{font-size:clamp(22px,4vw,34px);color:#facc15}
+.cricket-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cricket-team{background:#1e344e;border-radius:12px;padding:12px}
+.cricket-stage{height:clamp(230px,42vw,390px);position:relative;overflow:hidden;border-radius:16px;border:3px solid #60758c;background:radial-gradient(ellipse at center,#2e9d55 0 34%,#167443 35% 62%,#0b5936 63%);margin:14px 0}
+.cricket-stage:before{content:"";position:absolute;inset:8% 20%;border:2px solid #ffffff55;border-radius:50%}
+.cricket-pitch{position:absolute;left:38%;top:15%;width:24%;height:70%;background:linear-gradient(90deg,#b89b6c,#e5d1a5,#b89b6c);border:2px solid #f5e6c8;border-radius:5px}
+.cricket-stumps{position:absolute;left:50%;transform:translateX(-50%);height:32px;width:28px;border-bottom:5px solid #fff;top:12%}
+.cricket-stumps.bottom{top:auto;bottom:12%}
+.cricket-batter{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);font-size:clamp(32px,6vw,55px);filter:drop-shadow(0 3px 3px #0008)}
+.cricket-bowler{position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:clamp(28px,5vw,46px)}
+.cricket-ball{position:absolute;left:50%;top:45%;width:15px;height:15px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 0 12px #fff;animation:cricketBall .8s ease-in-out infinite alternate}
+@keyframes cricketBall{from{transform:translate(-40px,-35px)}to{transform:translate(45px,35px)}}
+.cricket-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cricket-control-panel{background:#0c1b30;border:1px solid #344a65;border-radius:12px;padding:14px;min-width:0}
+.cricket-control-panel button{margin:4px 2px}
+.cricket-camera button.active{background:#f59e0b;color:#111827}
+.cricket-control-panel input[type=range]{width:100%;accent-color:#38bdf8}
+.cricket-event{font-size:clamp(18px,3vw,26px);font-weight:900;text-align:center;color:#facc15;padding:12px;min-height:52px}
+.cricket-delivery{display:flex;gap:8px;flex-wrap:wrap}
+.cricket-delivery button{flex:1}
+.cricket-team-input{width:100%;min-width:0}
+.cricket-roster{font-size:13px;color:#cbd5e1;margin-top:6px}
+.cricket-result{padding:16px;border-radius:14px;background:linear-gradient(120deg,#14532d,#1e3a8a);text-align:center;font-size:clamp(20px,4vw,30px);font-weight:900}
+@media(max-width:650px){.cricket-teams,.cricket-controls{grid-template-columns:1fr}.cricket-score{padding:10px}.cricket-stage{height:250px}}
+.cricket-3d-wrap{position:relative;width:100%;height:clamp(390px,58vw,680px);min-height:390px;overflow:hidden;border:3px solid #537b8c;border-radius:22px;background:#071b2b;box-shadow:0 18px 50px #0008;margin:14px 0}
+.cricket-3d-wrap canvas{display:block;width:100%;height:100%;outline:none}
+.cricket-3d-hud{position:absolute;z-index:2;top:14px;left:16px;padding:9px 14px;border-radius:12px;background:#071827d9;color:#fff;font-weight:900;letter-spacing:.04em;box-shadow:0 4px 18px #0006}
+.cricket-3d-hint{position:absolute;z-index:2;right:14px;bottom:12px;padding:7px 11px;border-radius:10px;background:#071827c9;color:#dbeafe;font-size:12px}
+.cricket-camera button.active{outline:3px solid #ffd43b;box-shadow:0 0 0 4px #ffd43b33}
+.cricket-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cricket-control-panel{min-width:0}
+.cricket-delivery button{min-width:0;flex:1}
+@media(max-width:720px){.cricket-3d-wrap{height:62vh;min-height:340px;border-radius:14px}.cricket-controls{grid-template-columns:1fr}.cricket-camera{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.cricket-camera button:last-child{grid-column:1/-1}.cricket-teams{grid-template-columns:1fr!important}.cricket-score{gap:6px!important}.cricket-score strong{font-size:20px!important}.cricket-delivery{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cricket-delivery button{width:100%}}
+.cricket-scoreboard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:13px 16px;margin:12px 0;background:linear-gradient(110deg,#081827,#102b40);border:1px solid #416079;border-radius:15px;box-shadow:0 8px 24px #0004}
+.cricket-score-team{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cricket-score-team.right{text-align:right}
+.cricket-score-team small{color:#b7c9d8;font-weight:800;letter-spacing:.08em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cricket-score-team strong{font-size:clamp(25px,4vw,38px);color:#fff;line-height:1.1;font-variant-numeric:tabular-nums}
+.cricket-score-team span,.cricket-score-center span{font-size:10px;color:#facc15;font-weight:900;letter-spacing:.12em}
+.cricket-score-center{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:0 12px;border-left:1px solid #ffffff22;border-right:1px solid #ffffff22}
+.cricket-score-center>b{font-size:10px;letter-spacing:.13em;color:#94b7ce}
+.cricket-score-center>strong{font-size:28px;color:#facc15;line-height:1.1}
+.cricket-score-center>strong small{font-size:11px;color:#fff}
+.cricket-match-strip{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#152a3e;border-radius:9px;padding:9px 12px;font-size:11px;color:#a9c2d4}
+.cricket-match-strip b{color:#fff}
+.cricket-camera{display:flex;justify-content:center;gap:8px;margin:12px 0}
+.cricket-camera button{background:#1d354b;color:#dcecf8;border:1px solid #52718a;font-size:11px;font-weight:900;letter-spacing:.05em}
+.cricket-camera button.active{background:#facc15;color:#17202a;border-color:#facc15}
+.cricket-3d-wrap{height:clamp(410px,55vw,650px);min-height:410px;position:relative;isolation:isolate}
+.cricket-3d-wrap canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.cricket-3d-hud{font-size:10px;letter-spacing:.12em}
+.cricket-3d-hint{font-size:10px}
+.cricket-overlay-controls{position:absolute;inset:0;z-index:2;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px}
+.cricket-overlay-top,.cricket-overlay-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;width:max-content;max-width:100%;padding:7px 10px;border-radius:8px;background:#071827c9;color:#eaf4fb;font-size:10px;font-weight:900;letter-spacing:.08em}
+.cricket-overlay-top span{background:#dc2626;color:#fff;border-radius:4px;padding:3px 6px}
+.cricket-overlay-bottom{align-self:flex-end;flex-wrap:wrap}
+.cricket-load{height:100%;display:grid;place-items:center;text-align:center;color:white;padding:30px;background:#071827}
+.cricket-setup{margin-bottom:12px}
+.cricket-setup small{display:block;color:#a9bfd0;margin-top:7px}
+.cricket-panel-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.cricket-panel-title span{font-size:10px;color:#7dd3fc;font-weight:900;letter-spacing:.13em}
+.cricket-panel-title b{font-size:10px;color:#facc15}
+.cricket-control-panel label{display:flex;justify-content:space-between;gap:8px;margin:9px 0 4px;color:#dbeafe;font-size:11px;font-weight:900;letter-spacing:.06em}
+.cricket-control-panel label b{color:#facc15}
+.cricket-control-panel input[type=range]{width:100%;accent-color:#38bdf8;touch-action:pan-y}
+.cricket-select-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cricket-select-row label{display:block}
+.cricket-select-row select{width:100%;padding:9px;background:#172d42;color:#fff;border:1px solid #48657e;border-radius:8px}
+.cricket-control-panel>small{display:block;color:#9fb4c6;font-size:10px;line-height:1.5;margin-top:8px}
+.cricket-delivery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cricket-delivery .delivery-btn{margin:0;min-height:37px;padding:7px 5px;font-size:10px;font-weight:900;background:#234b68;border:1px solid #3c6b8b;color:#fff}
+.cricket-delivery .delivery-btn:disabled,.cricket-shot-grid button:disabled{opacity:.35;cursor:not-allowed}
+.cricket-timing-track{height:12px;display:grid;grid-template-columns:4fr 3fr 3fr;border-radius:9px;overflow:hidden;margin:7px 0 15px;position:relative}
+.cricket-timing-poor{background:#dc5555}
+.cricket-timing-good{background:#e9b949}
+.cricket-timing-perfect{background:#35b879}
+.cricket-timing-track span{position:absolute;top:14px;font-size:8px;color:#9eb2c4}
+.cricket-timing-track span:nth-of-type(1){left:0}
+.cricket-timing-track span:nth-of-type(2){left:40%}
+.cricket-timing-track span:nth-of-type(3){right:0}
+.cricket-shot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px}
+.cricket-shot-grid button{margin:0;min-height:39px;padding:7px 4px;font-size:10px;font-weight:900;background:#176044;border:1px solid #2f9a70;color:#fff}
+.cricket-footwork{display:flex;justify-content:space-between;color:#8faec2;font-size:10px;margin:12px 0 5px}
+.cricket-footwork b{color:#facc15}
+.cricket-movement{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cricket-movement button{margin:0;min-height:40px;padding:5px;background:#25435d;border:1px solid #55748e;touch-action:none}
+.cricket-match-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;color:#8faec2;font-size:10px;font-weight:900;letter-spacing:.08em}
+@media(max-width:700px){.cricket-scoreboard{gap:5px;padding:10px 7px}.cricket-score-team strong{font-size:24px}.cricket-score-center{padding:0 5px}.cricket-score-center>strong{font-size:23px}.cricket-score-center>b{font-size:8px}.cricket-match-strip{font-size:9px;justify-content:center}.cricket-3d-wrap{height:58vh;min-height:340px;border-radius:12px}.cricket-overlay-controls{padding:8px}.cricket-3d-hud{top:8px;left:8px;padding:6px 8px}.cricket-3d-hint{display:none}.cricket-controls{grid-template-columns:1fr}.cricket-control-panel{padding:11px}.cricket-camera button{padding:9px 5px;font-size:9px}.cricket-match-footer{justify-content:center;font-size:9px}}
+#game[data-game=cricket] .panel{padding:0;background:none;border:0;box-shadow:none;margin:0}
+#game[data-game=cricket] #gameStatus{display:none}
+#game .cricket-3d-wrap{margin:0;border:0;border-radius:20px;background:#06101f;box-shadow:0 22px 50px #000b;aspect-ratio:16/9;height:auto;min-height:0;max-height:78vh;width:100%}
+@media(max-width:820px){#game .cricket-3d-wrap{aspect-ratio:auto;height:calc(100svh - 150px);min-height:440px;max-height:760px;border-radius:16px}}
+#game:fullscreen .cricket-3d-wrap{height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0}
+.stage-top{position:absolute;z-index:4;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.stage-top>*{pointer-events:auto}
+.seg{display:flex;background:#050d1bcc;border:1px solid #ffffff26;border-radius:12px;padding:3px;gap:2px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.seg button{min-height:32px;margin:0;padding:6px 11px;font-size:11px;font-weight:800;letter-spacing:.04em;background:transparent;box-shadow:none;color:#c8d4f5;border-radius:9px}
+.seg button.active{background:#fff;color:#0b1020}
+.icon-btn{min-height:38px;width:40px;padding:0;margin:0;border-radius:12px;background:#050d1bcc;border:1px solid #ffffff26;box-shadow:none;font-size:16px}
+.live-dot{display:inline-flex;align-items:center;gap:6px;background:#050d1bcc;border:1px solid #ffffff26;border-radius:10px;padding:6px 10px;font:800 11px var(--font);letter-spacing:.08em;color:#fff}
+.live-dot:before{content:"";width:8px;height:8px;border-radius:50%;background:#ff3b4e;animation:cricketPulse 1.2s infinite}
+.meter{position:absolute;z-index:4;top:58px;left:50%;transform:translateX(-50%);width:min(72%,380px);pointer-events:none;text-align:center}
+.meter-bar{position:relative;height:14px;border-radius:8px;border:2px solid #fff;background:linear-gradient(90deg,#e5484d 0 24.7%,#ffd23f 24.7% 42%,#2fd27a 42% 58%,#ffd23f 58% 75.3%,#e5484d 75.3%);box-shadow:0 4px 14px #0009}
+.meter-bar i{position:absolute;top:-13px;left:0;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:13px solid #fff;transform:translateX(-50%);filter:drop-shadow(0 2px 2px #000a)}
+.meter span{display:inline-block;margin-top:7px;font:800 11px var(--font);letter-spacing:.16em;color:#fff;background:#050d1bd0;padding:3px 11px;border-radius:6px}
+.shotpad{position:absolute;z-index:4;right:10px;bottom:70px;display:grid;grid-template-columns:repeat(3,auto);gap:6px}
+.shotpad button,.bowl-chip{min-height:42px;min-width:64px;margin:0;padding:8px 12px;font-size:11.5px;font-weight:800;letter-spacing:.04em;background:#050d1bd9;border:1.5px solid #ffffff4d;box-shadow:none;border-radius:999px;color:#fff}
+.shotpad button.pri{background:linear-gradient(135deg,#ffb627,#ff8a1f);color:#241500;border-color:#fff8}
+.bowlpad{position:absolute;z-index:4;left:10px;right:10px;bottom:70px;display:flex;align-items:center;gap:10px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.bowl-chip{flex:none;min-height:38px}
+.bowl-chip.active{background:#fff;color:#0b1020}
+.bowl-go{flex:none;width:70px;height:70px;min-height:0;margin:0;padding:0;border-radius:50%;font-size:13px;font-weight:900;letter-spacing:.06em;background:radial-gradient(circle at 30% 25%,#ffd45a,#f59e0b);color:#241500;border:3px solid #fffb;box-shadow:0 8px 24px #000a}
+.tvbar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1.15fr) auto minmax(0,1.7fr) minmax(0,1.15fr);align-items:stretch;min-height:56px;background:#0a1226f2;border-top:2px solid #ffffff33;color:#fff;font-family:var(--font)}
+.tv-score{display:flex;flex-direction:column;justify-content:center;padding:6px 12px;background:var(--c);min-width:0}
+.tv-score .tv-name{font:800 11px var(--font);letter-spacing:.05em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv-score strong{font:800 clamp(20px,5vw,28px)/1 var(--disp);font-variant-numeric:tabular-nums}
+.tv-score.r{text-align:right;color:#10224d}
+.tv-score.on{box-shadow:inset 0 -4px 0 #fff}
+.tv-over{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 14px;background:#e9edf8;color:#10224d}
+.tv-over small{font:800 9px var(--font);letter-spacing:.14em}
+.tv-over b{font:800 22px/1 var(--disp)}
+.tv-mid{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 12px;min-width:0;font-size:12px}
+.tv-mid div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.tv-mid span{font-weight:800;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;font-size:11.5px}
+.tv-mid em{font-style:normal;color:#8fa2d4;font-size:10px;font-weight:700}
+.dots{display:flex;gap:4px;align-items:center}
+.dots i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font:800 9px var(--font);font-style:normal;background:#3b4570;color:#fff}
+.dots i.w{background:#ef4444}
+.dots i.f{background:#3b82f6}
+.dots i.s{background:#a855f7}
+.dots i.r{background:#f59e0b;color:#241500}
+@media(max-width:560px){.tvbar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.tv-mid{display:none}.tv-score strong{font-size:22px}.tv-score{padding:6px 9px}}
+.cricket-adv{margin:14px 0;border:1px solid var(--line);border-radius:18px;background:var(--det);overflow:hidden}
+.cricket-adv summary{cursor:pointer;padding:15px 18px;font-weight:700;list-style:none}
+.cricket-adv summary::-webkit-details-marker{display:none}
+.cricket-adv summary:after{content:"＋";float:right;color:var(--amber)}
+.cricket-adv[open] summary:after{content:"－"}
+.cricket-adv .cricket-controls{padding:0 14px 14px}
+.cricket-event{margin:12px 0 0;font-size:clamp(15px,3.6vw,20px);background:var(--det);border:1px solid var(--line);border-radius:14px;min-height:0;padding:11px 14px}
+.cricket-result{margin-top:12px}
+html[data-theme=light] .cricket-control-panel{background:#fff;border-color:#d6dcf2;color:#101936}
+.mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;font-weight:800;color:#fff;margin-right:4px}
+.mark.x{background:#2f6bff}
+.mark.o{background:#ff9a1f;color:#3a2200}
+.dots-anim:after{content:"";animation:dots 1.4s steps(4) infinite}

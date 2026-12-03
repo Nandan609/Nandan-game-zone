@@ -1,0 +1,235 @@
+// CRICKET — server side for this game only.
+// Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
+
+
+module.exports = {
+  id: "cricket",
+  sizes: [2, 3, 4, 5, 6],
+  minStart: 2,      // smallest number of players the host may start with
+  midJoin: true,   // can new players join after the match started (host approval)?
+  continuous: false,  // true: server ticks and broadcasts every 50 ms
+
+  fresh(room) {
+  const ids = [...room.players.keys()];
+  const offset = ids.length
+    ? (room.ticOffset || 0) % ids.length
+    : 0;
+
+  const rotatedIds = ids
+    .slice(offset)
+    .concat(ids.slice(0, offset));
+  {
+    const teamSize = Math.ceil(ids.length / 2);
+    const teams = [ids.slice(0, teamSize), ids.slice(teamSize)];
+    return {
+      teamNames: ["Thunder Strikers", "Royal Challengers"],
+      teams,
+      innings: 1,
+      battingTeam: 0,
+      balls: 0,
+      totalBalls: 12,
+      runs: [0, 0],
+      wickets: [0, 0],
+      target: null,
+      strikerIndex: 0,
+      bowlerStyle: "fast",
+      pace: 70,
+      line: "middle",
+      length: "good",
+      pendingDelivery: false,
+      freeHit: false,
+      lastDelivery: null,
+      lastOutcome: null,
+      lastEvent: "Name your teams, then start the first delivery!",
+      result: null,
+      overHistory: [[], []],
+      milestones: { 50: false, 100: false },
+      lastShotAt: 0
+    };
+  }
+  },
+
+  register(socket, ctx) {
+    const { io, rooms, getRoom, getPlayerId, sendError, emitRoom } = ctx;
+  // CRICKET: every team names itself (the opposite team names theirs).
+  socket.on("cricket:team-name", data => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket") return;
+    const s = room.state, pid = getPlayerId(socket);
+    const team = Number(data?.team);
+    if (![0, 1].includes(team) || !s.teams[team].includes(pid)) return sendError(socket, "You can only name your own team.");
+    if (s.balls > 0 || s.innings > 1) return sendError(socket, "Team names are locked once the match starts.");
+    const name = String(data?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 22);
+    if (!name) return sendError(socket, "Please type a team name.");
+    if (name.toLowerCase() === String(s.teamNames[1 - team]).toLowerCase()) return sendError(socket, "The other team already uses that name.");
+    s.teamNames[team] = name;
+    s.lastEvent = name + " is ready to play!";
+    emitRoom(room);
+  });
+
+  socket.on("cricket:team-names", names => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.hostId !== getPlayerId(socket)) return;
+    const s = room.state;
+    const clean = Array.isArray(names) ? names : [];
+    s.teamNames = [
+      String(clean[0] || "Thunder Strikers").trim().slice(0, 22) || "Thunder Strikers",
+      String(clean[1] || "Royal Challengers").trim().slice(0, 22) || "Royal Challengers"
+    ];
+    s.lastEvent = "Teams are ready. Let the match begin!";
+    emitRoom(room);
+  });
+
+  socket.on("cricket:bowl", choice => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state;
+    const bowlingTeam = 1 - s.battingTeam;
+    if (!s.teams[bowlingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the bowling team can choose the delivery.");
+    if (s.pendingDelivery) return sendError(socket, "The bowler has already delivered this ball.");
+    const styles = ["fast", "off-spin", "leg-spin", "swing", "yorker", "bouncer", "good-length"];
+    const lines = ["leg", "middle", "off"];
+    const lengths = ["yorker", "full", "good", "short", "bouncer"];
+    s.bowlerStyle = styles.includes(choice?.style) ? choice.style : "fast";
+    s.pace = Math.max(35, Math.min(100, Number(choice?.pace) || 70));
+    s.line = lines.includes(choice?.line) ? choice.line : "middle";
+    s.length = lengths.includes(choice?.length) ? choice.length : (
+      s.bowlerStyle === "yorker" ? "yorker" :
+      s.bowlerStyle === "bouncer" ? "bouncer" : "good"
+    );
+    s.pendingDelivery = true;
+    s.lastDelivery = {
+      style: s.bowlerStyle, pace: s.pace, line: s.line, length: s.length,
+      releaseAt: Date.now()
+    };
+    s.lastOutcome = null;
+    s.lastEvent = `${s.bowlerStyle.toUpperCase().replace("-", " ")} · ${s.pace}% pace · ${s.line} line · ${s.length} length. Batter, play!`;
+    emitRoom(room);
+  });
+
+  socket.on("cricket:shot", shot => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state;
+    const batterId = getPlayerId(socket);
+    if (!s.teams[s.battingTeam].includes(batterId)) return sendError(socket, "Only the batting team can play this shot.");
+    if (!s.pendingDelivery) return sendError(socket, "Wait for the bowler to deliver.");
+    if (Date.now() - (s.lastShotAt || 0) < 350) return sendError(socket, "Wait for the next delivery.");
+    const directions = ["defend", "straight", "cover", "pull", "loft", "left", "right", "back"];
+    const direction = directions.includes(shot?.direction) ? shot.direction : "straight";
+    const power = Math.max(1, Math.min(100, Number(shot?.power) || 65));
+    const timing = Math.max(0, Math.min(100, Number(shot?.timing) || 55));
+    const delivery = s.lastDelivery || { style: "fast", pace: 70, line: "middle", length: "good" };
+    const pace = delivery.pace;
+    const timingGrade = timing >= 88 ? "PERFECT" : timing >= 62 ? "GOOD" : "POOR";
+    const stylePenalty = ["yorker", "bouncer"].includes(delivery.style) ? 0.12 :
+      delivery.style.includes("spin") ? 0.07 : delivery.style === "swing" ? 0.06 : 0;
+    const mistime = timing < 42;
+    const attack = !["defend"].includes(direction) && power >= 25;
+    const contact = Math.max(0.12, Math.min(1, (timing / 100) * (1 - pace / 450) + (attack ? 0.18 : 0.08)));
+    const wicketChance = 0.025 + stylePenalty + (pace / 100) * 0.045 +
+      (delivery.length === "yorker" ? 0.055 : 0) +
+      (delivery.length === "bouncer" && direction !== "pull" ? 0.055 : 0) +
+      (mistime ? 0.13 : 0) - (direction === "defend" ? 0.015 : 0);
+    const roll = Math.random();
+    let outcome;
+    const wideChance = (delivery.line === "leg" || delivery.line === "off") ? 0.035 : 0.008;
+    const noBallChance = pace >= 90 ? 0.025 : 0.008;
+    if (Math.random() < wideChance) {
+      outcome = { runs: 1, extra: "wide", text: "WIDE BALL! One extra run. Bowl again." };
+    } else if (Math.random() < noBallChance) {
+      outcome = { runs: 1, extra: "no-ball", text: "NO BALL! Free hit opportunity next delivery." };
+      s.freeHit = true;
+    } else if (s.freeHit) {
+      s.freeHit = false;
+      if (roll < wicketChance && !["caught", "bowled"].includes(direction)) {
+        outcome = { runs: 0, wicket: true, dismissal: "run-out", text: "RUN OUT! The free hit ends in a run out." };
+      }
+    }
+    if (!outcome && roll < wicketChance) {
+      const lbw = ["yorker", "full", "good"].includes(delivery.length) && delivery.line === "middle" && Math.random() < 0.32;
+      const caught = attack && timing < 75 && Math.random() < 0.58;
+      outcome = { runs: 0, wicket: true, dismissal: lbw ? "lbw" : caught ? "caught" : "bowled",
+        text: lbw ? "LBW! Trapped right in front!" : caught ? "CAUGHT! A sharp catch in the deep!" : "BOWLED! The stumps are shattered!" };
+    } else if (!outcome && (direction === "defend" || power < 20)) {
+      outcome = { runs: timing >= 62 && Math.random() < 0.3 ? 1 : 0, text: "Solid defensive stroke." };
+    } else if (!outcome) {
+      const boundaryChance = (timing / 100) * (power / 100) * (direction === "loft" ? 0.78 : 0.62);
+      const sixChance = boundaryChance * (direction === "loft" ? 0.62 : 0.35);
+      if (timing >= 84 && power >= 66 && Math.random() < sixChance) {
+        outcome = { runs: 6, text: "SIX! Launched high into the stands!" };
+      } else if (timing >= 60 && power >= 43 && Math.random() < boundaryChance) {
+        outcome = { runs: 4, text: "FOUR! Races away to the boundary!" };
+      } else {
+        const max = timing >= 70 ? 3 : 2;
+        const runs = Math.floor(Math.random() * (max + 1));
+        outcome = { runs, text: runs ? `Well played! ${runs} run${runs > 1 ? "s" : ""}.` : "Dot ball. Good fielding." };
+        if (runs >= 2 && Math.random() < 0.045) {
+          outcome = { runs: 0, wicket: true, dismissal: "run-out", text: "RUN OUT! A direct hit!" };
+        }
+      }
+    }
+    const angleByShot = { left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 };
+    outcome = outcome || { runs: 0, text: "Dot ball." };
+    outcome.animation = {
+      direction, angle: angleByShot[direction] ?? 0, power,
+      height: outcome.runs === 6 ? 19 : outcome.runs === 4 ? 4.2 : Math.max(1.2, contact * 5),
+      distance: outcome.runs === 6 ? 34 : outcome.runs === 4 ? 27 : 8 + outcome.runs * 4,
+      timing: timingGrade, dismissal: outcome.dismissal || null,
+      footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : []
+    };
+    outcome.timing = timingGrade;
+    if (!outcome.extra) s.balls++;
+    s.lastShotAt = Date.now();
+    if (outcome.wicket) s.wickets[s.battingTeam]++;
+    else s.runs[s.battingTeam] += outcome.runs;
+    s.overHistory[s.battingTeam].push(outcome.wicket ? "W" : outcome.extra === "wide" ? "Wd" : outcome.extra === "no-ball" ? "Nb" : String(outcome.runs));
+    s.pendingDelivery = false;
+    s.lastOutcome = outcome;
+    s.lastEvent = `${timingGrade} TIMING · ${outcome.text}`;
+    if (outcome.runs === 4) s.lastEvent += " Crowd and cheer squad celebrate!";
+    if (outcome.runs === 6) s.lastEvent += " MASSIVE SIX! Stadium erupts!";
+    if (outcome.wicket) s.lastEvent += " Wicket celebration!";
+    const battingScore = s.runs[s.battingTeam];
+    if (battingScore >= 50 && !s.milestones[50]) {
+      s.milestones[50] = true;
+      s.lastEvent += " TEAM MILESTONE: 50 RUNS!";
+    }
+    if (battingScore >= 100 && !s.milestones[100]) {
+      s.milestones[100] = true;
+      s.lastEvent += " TEAM MILESTONE: 100 RUNS!";
+    }
+    const inningsDone = s.balls >= s.totalBalls || s.wickets[s.battingTeam] >= 10;
+    if (s.innings === 2 && s.target !== null && s.runs[s.battingTeam] >= s.target) {
+      s.result = `${s.teamNames[s.battingTeam]} win by ${10 - s.wickets[s.battingTeam]} wickets!`;
+      s.lastEvent += " MATCH WON!";
+    } else if (inningsDone) {
+      if (s.innings === 1) {
+        s.target = s.runs[0] + 1;
+        s.innings = 2;
+        s.battingTeam = 1;
+        s.balls = 0;
+        s.pendingDelivery = false;
+        s.freeHit = false;
+        s.milestones = { 50: false, 100: false };
+        s.lastDelivery = null;
+        s.lastEvent += ` INNINGS BREAK! ${s.teamNames[1]} need ${s.target} runs.`;
+      } else {
+        const a = s.runs[0], b = s.runs[1];
+        s.result = a === b ? "Match tied!" : `${s.teamNames[a > b ? 0 : 1]} win the match!`;
+        s.lastEvent += " FULL TIME!";
+      }
+    }
+    emitRoom(room);
+  });
+  },
+
+  // Called when the host approves a late joiner. Adds that player to the running match state.
+  addPlayer(room, id) {
+    const s = room.state;
+    // Keep the teams balanced: the new player joins the smaller team (team 1 wins ties, as in the original split).
+    const team = s.teams[0].length <= s.teams[1].length ? 0 : 1;
+    s.teams[team].push(id);
+    s.lastEvent = (room.players.get(id)?.name || "A player") + " joined " + s.teamNames[team] + "!";
+  },
+};

@@ -1,0 +1,10 @@
+/* Tic Tac Toe */
+#ticBoard{display:grid;grid-template-columns:repeat(3,88px);gap:7px;justify-content:center;margin:20px auto}
+.tic{width:88px;height:88px;font-size:36px;background:#334155;margin:0}
+@media(max-width:600px){#ticBoard{grid-template-columns:repeat(3,75px)}.tic{width:75px;height:75px}}
+.tic{border:2px solid var(--line);background:var(--field);color:var(--text);font:800 40px var(--disp);box-shadow:none;border-radius:16px;transition:.15s}
+.tic:not(:disabled):hover{border-color:var(--brand);transform:scale(1.04)}
+.tic.x{background:linear-gradient(135deg,#2f6bff,#6f93ff);color:#fff;border-color:#a9bcff;animation:pop .25s}
+.tic.o{background:linear-gradient(135deg,#ff9a1f,#ffd04d);color:#3a2200;border-color:#ffe39a;animation:pop .25s}
+.tic:disabled{opacity:1;cursor:default}
+.tic:disabled:not(.x):not(.o){opacity:.55}
