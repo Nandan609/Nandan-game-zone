@@ -14,6 +14,7 @@ const GAME_INFO = {
   car:     { emoji: "🏎️", name: "Car Racing", short: "Racing", sizes: [2, 3, 4], g1: "#2f6bff", g2: "#7a3cff", desc: "Heavy traffic and lane changes." },
   space:   { emoji: "🚀", name: "Space Shooter", short: "Space", sizes: [2, 3, 4], g1: "#7a3cff", g2: "#d946ef", desc: "Team up and clear the waves together." },
   tic:     { emoji: "⭕", name: "Tic Tac Toe", short: "Tic Tac", sizes: [2], g1: "#0ea5a4", g2: "#2563eb", desc: "Classic X versus O." },
+  uno:     { emoji: "🃏", name: "UNO", short: "UNO", sizes: [2, 3, 4, 5, 6], g1: "#e53935", g2: "#fbc02d", desc: "Skip, Reverse, +2 and Wild +4 cards. Say UNO!" },
   rps:     { emoji: "✊", name: "Rock Paper Scissors", short: "RPS", sizes: [2], g1: "#f59e0b", g2: "#ef4444", desc: "Pick your move. The highest move wins." }
 };
 const names = Object.fromEntries(Object.entries(GAME_INFO).map(([k, v]) => [k, v.name]));

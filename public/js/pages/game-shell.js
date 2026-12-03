@@ -33,7 +33,7 @@ function renderGame() {
   if (!s) return;
   $("gameStatus").textContent = s.message || "Game running";
 
-  const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricket };
+  const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricket, uno: renderUno };
   if (drawers[currentGame]) drawers[currentGame](s);
 }
 function resetGame() { socket.emit("game:reset"); }

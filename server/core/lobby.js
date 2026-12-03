@@ -34,6 +34,7 @@ function cancelInvite(room, message) {
 
 function startMatch(room) {
   room.invite = null;
+  room.meta = {};                 // per-match extras (e.g. UNO scoreboard)
   room.phase = "playing";
   room.game = room.target.game;
   resetRoomGame(room);
@@ -91,6 +92,14 @@ function removePlayer(room, playerId) {
   for (const p of room.players.values()) p.ready = false;
 
   if (wasPlaying) {
+    const g = GAMES[room.game];
+    // 3+ players: the match goes on without the player who left (as long as 2 remain and the game supports it).
+    if (g && g.removePlayer && room.players.size >= 2) {
+      const res = g.removePlayer(room, playerId, name);
+      if (res && res.end) return endMatch(room, res.end);
+      io().to(room.code).emit("room:notice", { message: name + " left. The match continues with " + room.players.size + " players." });
+      return emitRoom(room);
+    }
     const message = room.players.size === 1
       ? name + " left the game. You win by walkover!"
       : name + " left the game, so the match ended.";
@@ -319,11 +328,39 @@ function register(socket) {
     cancelInvite(room, "The host cancelled the start.");
   });
 
+  // Lobby button: the host (or either player of a 2-player match) ends the match for everyone.
+  // In a 3+ player match other players use "Leave" and the match continues without them.
   socket.on("game:back-to-lobby", () => {
     const room = getRoom(socket);
     const player = room && room.players.get(getPlayerId(socket));
     if (!player || !room.game) return;
+    const g = GAMES[room.game];
+    if (room.players.size >= 3 && g && g.removePlayer && room.hostId !== player.id) {
+      return sendError(socket, "Only the host can end the match. Use Leave to quit; the others will keep playing.");
+    }
     endMatch(room, player.name + " returned to the lobby, so the match ended.");
+  });
+
+  // HOST POWER: skip the current player's turn (e.g. they left their phone) and nudge them first.
+  socket.on("game:host-skip", () => {
+    const room = getRoom(socket);
+    if (!room || !room.game || room.hostId !== getPlayerId(socket)) return;
+    const g = GAMES[room.game];
+    if (!g || !g.hostSkip) return sendError(socket, "This game has no turns to skip.");
+    const msg = g.hostSkip(room);
+    if (msg) io().to(room.code).emit("room:notice", { message: msg });
+    emitRoom(room);
+  });
+  socket.on("game:nudge", ({ id }) => {
+    const room = getRoom(socket);
+    if (!room || !room.game || room.hostId !== getPlayerId(socket)) return;
+    const target = room.players.get(String(id));
+    if (!target || !target.socketId) return;
+    if (Date.now() - (target.lastNudge || 0) < 4000) return sendError(socket, "Nudge already sent. Give them a few seconds.");
+    target.lastNudge = Date.now();
+    const host = room.players.get(room.hostId);
+    io().to(target.socketId).emit("game:nudged", { by: host ? host.name : "The host" });
+    socket.emit("room:notice", { message: "Nudge sent to " + target.name + "." });
   });
 
   socket.on("game:reset", () => {

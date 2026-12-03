@@ -7,7 +7,7 @@ function start() {
     for (const room of R.rooms.values()) {
       const g = room.game && GAMES[room.game];
       if (!g || !g.tick || !room.state || room.state.over) continue;
-      g.tick(room, {});
+      g.tick(room, { emitRoom: R.emitRoom, io: R.io() });
       if (g.continuous) R.io().to(room.code).emit("room:update", R.publicRoom(room));
     }
   }, 50);

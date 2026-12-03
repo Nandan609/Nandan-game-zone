@@ -97,6 +97,9 @@ function renderLudo(s) {
   $("gameContent").innerHTML=`
     <div class="ludo-controls">
       <h3>${current?escapeHtml(current.name):'Player'}'s turn</h3>
+      ${s.winner?'':turnTimer(s.moving?0:s.deadline,s.timerMs)}
+      ${s.winner?'':'<p class="muted" style="margin:0">'+(s.phase==='move'?'Pick a token':'Roll the dice')+(s.timerMs?' within '+Math.round(s.timerMs/1000)+'s':'')+' — or the game plays for you.</p>'}
+      ${s.winner?'':hostPower(currentId,current?current.name:'')}
       <div class="ludo-dice">${s.dice||'🎲'}</div>
       <button type="button" id="ludoRollButton" class="green" onclick="ludoRoll()" ${canRoll?'':'disabled'}>ROLL DICE</button>
       <p>${escapeHtml(s.lastAction||'Roll the dice to start.')}</p>

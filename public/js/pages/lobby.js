@@ -79,7 +79,12 @@ function syncInvite() {
 
 function backToLobby() {
   if (!room || !room.game) return;
-  openModal("back", `<div class="m-emoji">🚪</div><h3>Go back to the lobby?</h3><p>This ends the match for everyone in the room.</p><div class="m-actions"><button class="red" onclick="confirmBackToLobby()">Yes, end the match</button><button class="ghost" onclick="closeModal()">Keep playing</button></div>`);
+  const multi = room.players.length >= 3, host = room.hostId === myId;
+  if (multi && !host) {
+    openModal("back", `<div class="m-emoji">🚪</div><h3>Leave the match?</h3><p>The others will keep playing without you.</p><div class="m-actions"><button class="red" onclick="closeModal();leaveRoom()">Yes, leave</button><button class="ghost" onclick="closeModal()">Keep playing</button></div>`);
+    return;
+  }
+  openModal("back", `<div class="m-emoji">🚪</div><h3>${multi ? "End the match for everyone?" : "Go back to the lobby?"}</h3><p>${multi ? "As host you can end it for all players. Players can also leave on their own and the rest keep playing." : "This ends the match for both players."}</p><div class="m-actions"><button class="red" onclick="confirmBackToLobby()">Yes, end the match</button><button class="ghost" onclick="closeModal()">Keep playing</button></div>`);
 }
 function confirmBackToLobby() { closeModal(); socket.emit("game:back-to-lobby"); }
 

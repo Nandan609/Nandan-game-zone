@@ -30,7 +30,10 @@ function minStartFor(room) {
 
 function publicRoom(room, viewerId) {
   let state = room.state;
-  if (room.game === "rps" && state && !state.results) {
+  const gm = room.game && GAMES[room.game];
+  if (gm && gm.view && state) {
+    state = gm.view(room, viewerId);                       // e.g. UNO hides other players' cards
+  } else if (room.game === "rps" && state && !state.results) {
     const ownMove = viewerId ? state.moves[viewerId] : null;
     state = {
       ...state,
@@ -47,6 +50,7 @@ function publicRoom(room, viewerId) {
     minStart: minStartFor(room),
     midJoin: !!(rule && rule.midJoin),
     phase: room.phase,
+    serverTime: Date.now(),
     isPublic: !!room.isPublic,
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
@@ -58,7 +62,8 @@ function publicRoom(room, viewerId) {
 }
 
 function emitRoom(room) {
-  if (room.game === "rps" && room.state && !room.state.results) {
+  const gm = room.game && GAMES[room.game];
+  if ((gm && gm.view && room.state) || (room.game === "rps" && room.state && !room.state.results)) {
     for (const player of room.players.values()) {
       if (player.socketId) io.to(player.socketId).emit("room:update", publicRoom(room, player.id));
     }
@@ -90,7 +95,7 @@ function newRoom(playerId, target) {
   return {
     code: roomCode, hostId: playerId, game: null, target, isPublic: false,
     phase: "lobby", invite: null, players: new Map(), pending: new Map(),
-    state: null, ticOffset: 0, chat: []
+    state: null, ticOffset: 0, chat: [], meta: {}
   };
 }
 

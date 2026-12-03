@@ -18,3 +18,4 @@
 .spin-slow{display:inline-block;animation:spinSlow 2s linear infinite}
 @keyframes spinSlow{to{transform:rotate(360deg)}}
 .lobby-game{display:flex;align-items:center;gap:12px}
+.game-bar .secondary,.change-btn{background:var(--card);color:var(--text);border:1px solid var(--line)}

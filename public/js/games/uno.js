@@ -1,0 +1,98 @@
+// UNO — client (2 to 6 players). The server only sends you your own cards.
+let unoLastPlayN = 0, unoLastTurnId = null, unoPrevHand = new Set();
+const UNO_SYM = { skip: "⊘", reverse: "⇄", draw2: "+2", wild: "★", wild4: "+4" };
+const UNO_COLORS = { red: "Red", yellow: "Yellow", green: "Green", blue: "Blue" };
+const UNO_ORDER = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+const unoFace = c => /^\d$/.test(c.v) ? c.v : UNO_SYM[c.v];
+
+function unoCard(c, extra = "", attrs = "") {
+  const f = unoFace(c);
+  return `<button type="button" class="uno-card c-${c.c} ${extra}" ${attrs} aria-label="${c.c} ${c.v}"><span class="tl">${f}</span><span class="mid"><b>${f}</b></span><span class="br">${f}</span></button>`;
+}
+function unoCanPlay(s, c) {
+  if (s.winner) return false;
+  if (s.drawnId !== null && c.id !== s.drawnId) return false;
+  if (c.c === "wild") return c.v !== "wild4" || !s.me.some(x => x.c === s.color);
+  return c.c === s.color || c.v === s.top.v;
+}
+
+function renderUno(s) {
+  const mePl = s.order.find(p => p.id === myId);
+  const isMine = s.turnId === myId && !s.winner;
+  const turnPl = s.order.find(p => p.id === s.turnId);
+  const hand = s.me.slice().sort((a, b) => (UNO_ORDER[a.c] - UNO_ORDER[b.c]) || String(a.v).localeCompare(String(b.v), undefined, { numeric: true }));
+
+  // opponents, in the order they will play after me
+  const myIdx = s.order.findIndex(p => p.id === myId);
+  const others = [];
+  for (let k = 1; k < s.order.length; k++) others.push(s.order[(myIdx + k) % s.order.length]);
+  const opps = others.map(p => `<div class="uno-opp${p.id === s.turnId && !s.winner ? " turn" : ""}${p.away ? " away" : ""}">
+      <span class="pts">${p.score ? p.score + " pts" : ""}</span>${p.count === 1 ? '<span class="tag">UNO!</span>' : ""}
+      <b>${escapeHtml(p.name)}</b><div class="mini">${Array.from({ length: Math.min(p.count, 8) }, () => "<i></i>").join("")}</div>
+      <small>${p.count} card${p.count === 1 ? "" : "s"}${p.away ? " · away" : ""}</small></div>`).join("");
+
+  const fresh = s.lastPlay && s.lastPlay.n !== unoLastPlayN;
+  const canDraw = isMine && s.drawnId === null;
+  const showUno = mePl && mePl.count <= 2 && !mePl.called && !s.winner;
+  const urgent = s.unoPending === myId;
+  const catchTarget = s.unoPending && s.unoPending !== myId ? s.order.find(p => p.id === s.unoPending) : null;
+
+  const prev = document.querySelector(".uno-hand"), scroll = prev ? prev.scrollLeft : 0;
+  let html = `<div class="uno-table">
+    <div class="uno-opps">${opps}</div>
+    <div class="uno-center">
+      <button type="button" class="uno-card back draw${canDraw ? " glow" : ""}" onclick="unoDraw()" ${canDraw ? "" : "disabled"} aria-label="Draw a card"><span class="mid"><b>UNO</b></span><small>${s.drawCount}</small></button>
+      ${unoCard(s.top, fresh ? "fresh" : "", "disabled")}
+      <div class="uno-dir"><span class="big">${s.dir === 1 ? "↻" : "↺"}</span><span class="dot col-${s.color}"></span><span>${UNO_COLORS[s.color]}</span></div>
+    </div>
+    ${s.winner ? "" : turnTimer(s.deadline, s.timerMs)}
+    <div class="uno-status${isMine ? " mine" : ""}">${s.winner ? "" : isMine ? (s.drawnId !== null ? "You drew a playable card. Play it or keep it." : "Your turn! Play a card or draw.") : "Waiting for " + escapeHtml(turnPl ? turnPl.name : "player") + "…"}</div>
+    <div class="uno-hint">${escapeHtml(s.message || "")}</div>
+    ${s.winner ? "" : hostPower(s.turnId, turnPl ? turnPl.name : "")}
+    <div class="uno-actions">
+      ${showUno ? `<button class="uno-btn${urgent ? " urgent" : ""}" onclick="unoCall()">UNO!</button>` : ""}
+      ${catchTarget ? `<button class="red" onclick="unoCatch()">🚨 Catch ${escapeHtml(catchTarget.name)}!</button>` : ""}
+      ${isMine && s.drawnId !== null ? '<button class="secondary" onclick="unoKeep()">Keep card</button>' : ""}
+    </div>
+    <div class="uno-hand mine">${hand.map(c => unoCard(c, (isMine ? (unoCanPlay(s, c) ? "ok" : "dim") : "") + (unoPrevHand.size && !unoPrevHand.has(c.id) ? " new" : ""), `onclick="unoTap(${c.id})"`)).join("")}</div>
+    <div class="uno-hint">${hand.length} card${hand.length === 1 ? "" : "s"} in your hand</div>`;
+
+  if (s.winner) {
+    const w = s.order.find(p => p.id === s.winner);
+    const rows = s.order.slice().sort((a, b) => b.score - a.score).map(p => `<div class="${p.id === s.winner ? "win" : ""}"><span>${p.id === s.winner ? "🏆 " : ""}${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span><b>${p.score} pts${p.id === s.winner ? " (+" + s.roundPoints + ")" : ""}</b></div>`).join("");
+    html += `<div class="uno-over"><h2>${w && w.id === myId ? "🎉 You win the round!" : "🏆 " + escapeHtml(w ? w.name : "Winner") + " wins the round!"}</h2><p class="muted">+${s.roundPoints} points for the cards left in the other hands</p><div class="uno-board">${rows}</div>${room.hostId === myId ? '<button class="green" onclick="resetGame()">Deal next round</button>' : '<p class="muted">Waiting for the host to deal the next round…</p>'}</div>`;
+  }
+  html += "</div>";
+  $("gameContent").innerHTML = html;
+  const nh = document.querySelector(".uno-hand"); if (nh) nh.scrollLeft = scroll;
+
+  // feedback: vibrate when it becomes my turn
+  if (isMine && unoLastTurnId !== myId && navigator.vibrate) navigator.vibrate(80);
+  unoLastTurnId = s.winner ? null : s.turnId;
+  unoLastPlayN = s.lastPlay ? s.lastPlay.n : 0;
+  unoPrevHand = new Set(s.me.map(c => c.id));
+  $("gameStatus").textContent = s.winner ? "Round over" : (isMine ? "Your turn" : "UNO");
+}
+
+function unoTap(id) {
+  const s = room && room.state; if (!s) return;
+  const c = s.me.find(x => x.id === id); if (!c) return;
+  if (s.winner) return toast("The round is over.");
+  if (s.turnId !== myId) return toast("Wait for your turn.");
+  if (!unoCanPlay(s, c)) {
+    if (s.drawnId !== null && c.id !== s.drawnId) return toast("You can only play the card you just drew, or keep it.");
+    return toast(c.v === "wild4" ? "Wild Draw Four only when you have no card of the current colour." : "That card does not match the colour or number.");
+  }
+  if (c.c === "wild") {
+    openModal("unocolor", `<div class="m-emoji">🎨</div><h3>Choose a colour</h3><p>${c.v === "wild4" ? "The next player draws 4 cards and loses the turn." : "Pick the colour to play next."}</p>
+      <div class="uno-colorpick">${Object.entries(UNO_COLORS).map(([k, n]) => `<button style="background:${{ red: "#e53935", yellow: "#e0a400", green: "#43a047", blue: "#1e88e5" }[k]}" onclick="unoPlay(${id},'${k}')">${n}</button>`).join("")}</div>
+      <div class="m-actions"><button class="ghost" onclick="closeModal()">Cancel</button></div>`);
+    return;
+  }
+  unoPlay(id);
+}
+function unoPlay(id, color) { closeModal(); socket.emit("uno:play", { cardId: id, color }); }
+function unoDraw() { socket.emit("uno:draw"); }
+function unoKeep() { socket.emit("uno:keep"); }
+function unoCall() { socket.emit("uno:call"); }
+function unoCatch() { socket.emit("uno:catch"); }

@@ -14,6 +14,7 @@ socket.on("room:resume-failed", () => {
 });
 
 socket.on("room:joined", r => {
+  syncClock(r);
   if (modalKey === "late") closeModal();
   leaveHomeView();
   room = r; chatUI();
@@ -26,6 +27,7 @@ socket.on("room:joined", r => {
 });
 
 socket.on("room:update", r => {
+  syncClock(r);
   room = r; chatUI(); syncInvite(); renderJoinRequests();
   if (room.game) {
     if (candy.open) closeCandy();
@@ -54,6 +56,7 @@ socket.on("game:ended", d => {
 socket.on("game:invite-cancelled", d => { if (modalKey === "invite") closeModal(); toast((d && d.message) || "The start was cancelled."); });
 
 // late joiners
+socket.on("game:nudged", d => showNudge(d.by));
 socket.on("join:waiting", lateWaiting);
 socket.on("join:approved", lateApproved);
 socket.on("join:denied", d => { if (modalKey === "late") closeModal(); toast((d && d.message) || "You could not join."); });

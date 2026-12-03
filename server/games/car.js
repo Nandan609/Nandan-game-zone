@@ -184,6 +184,14 @@ module.exports = {
       }
   },
 
+  // A racer left: their car disappears and the race continues.
+  removePlayer(room, id, name) {
+    const s = room.state;
+    delete s.players[id];
+    s.message = name + " left the race.";
+    if (!Object.keys(s.players).length) return { end: "Everyone left the race." };
+  },
+
   // Called when the host approves a late joiner. Adds that player to the running match state.
   addPlayer(room, id) {
     const s = room.state;

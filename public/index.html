@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="/css/games/spacecar.css">
 <link rel="stylesheet" href="/css/games/ludo.css">
 <link rel="stylesheet" href="/css/games/cricket.css">
+<link rel="stylesheet" href="/css/games/uno.css">
 <link rel="stylesheet" href="/css/games/candy.css">
 <link rel="stylesheet" href="/css/extras.css">
 </head>
@@ -107,6 +108,7 @@
   <button id="restartBtn" class="green hidden" onclick="resetGame()">Restart game</button>
 </section>
 
+<div id="nudgeBanner" class="nudge" hidden role="alert"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 </main>
@@ -150,6 +152,7 @@
 
 <!-- Core -->
 <script src="/js/core/state.js"></script>
+<script src="/js/core/timers.js"></script>
 <script src="/js/core/theme.js"></script>
 <script src="/js/core/chat.js"></script>
 <!-- Candy Crush -->
@@ -167,6 +170,7 @@
 <script src="/js/games/car.js"></script>
 <script src="/js/games/ludo.js"></script>
 <script src="/js/games/cricket.js"></script>
+<script src="/js/games/uno.js"></script>
 <!-- Wire server events last -->
 <script src="/js/core/socket-events.js"></script>
 <script>candyPromo(); document.body.dataset.screen = "home";</script>

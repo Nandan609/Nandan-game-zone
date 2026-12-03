@@ -224,6 +224,14 @@ module.exports = {
   });
   },
 
+  // A player left: remove them from their team. The match ends only if a whole team is gone.
+  removePlayer(room, id, name) {
+    const s = room.state;
+    s.teams = s.teams.map(t => t.filter(p => p !== id));
+    if (!s.teams[0].length || !s.teams[1].length) return { end: name + " left and a team has no players, so the match ended." };
+    s.lastEvent = name + " left the match. Play continues.";
+  },
+
   // Called when the host approves a late joiner. Adds that player to the running match state.
   addPlayer(room, id) {
     const s = room.state;
