@@ -1,0 +1,9 @@
+{
+  "name": "Nandan Game Zone",
+  "short_name": "Game Zone",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b1a",
+  "theme_color": "#070b1a",
+  "description": "Play multiplayer games with friends."
+}

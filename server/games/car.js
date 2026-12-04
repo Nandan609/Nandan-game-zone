@@ -4,8 +4,8 @@ const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
 
 module.exports = {
   id: "car",
-  sizes: [2, 3, 4],
-  minStart: 2,      // smallest number of players the host may start with
+  sizes: [1, 2, 3, 4],
+  minStart: 1,      // smallest number of players the host may start with
   midJoin: true,   // can new players join after the match started (host approval)?
   continuous: true,  // true: server ticks and broadcasts every 50 ms
 

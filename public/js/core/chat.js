@@ -10,7 +10,8 @@ function chatUI(){
   }
   fab.hidden = false;
   if (chat.code !== room.code) { chat.code = room.code; chat.msgs = []; chat.seen = new Set(); chat.unread = 0; chatSync(); }
-  $("chatSub").textContent = "Room " + room.code + " · " + room.players.length + " player" + (room.players.length === 1 ? "" : "s");
+  $("chatSub").textContent = "Room " + room.code + " · " + room.players.length + " player" + (room.players.length === 1 ? "" : "s") + (room.chatMuted ? " · muted" : "");
+  const mute = $("chatMuteBtn"); if (mute) { mute.hidden = room.hostId !== myId; mute.textContent = room.chatMuted ? "🔊" : "🔇"; mute.title = room.chatMuted ? "Unmute chat" : "Mute chat"; }
 }
 function chatSync(){
   socket.emit("chat:sync", list => {
@@ -44,6 +45,8 @@ function toggleChat(){
   document.body.classList.toggle("chat-open", chat.open);
   if (chat.open) { chat.unread = 0; chatBadge(); chatRender(); $("chatList").scrollTop = $("chatList").scrollHeight; setTimeout(() => $("chatInput").focus(), 60); }
 }
+function toggleChatMute(){ if (!room || room.hostId !== myId) return; socket.emit("chat:mute", !room.chatMuted); }
+socket.on("chat:moderation", d => { if (room) room.chatMuted = !!d.muted; chatUI(); toast(d.muted ? "Host muted room chat." : "Room chat is open."); });
 function chatSend(e){
   e.preventDefault();
   const inp = $("chatInput"), text = inp.value.trim();

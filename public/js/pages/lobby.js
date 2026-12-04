@@ -20,7 +20,7 @@ function renderLobby() {
   for (let k = 0; k < t.size; k++) {
     const p = room.players[k];
     h += p
-      ? `<div class="seat"><span class="avatar" style="--av:${avc[k % 6]}">${escapeHtml((p.name || "?").trim().charAt(0).toUpperCase() || "?")}</span><span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Joined"}</span></div>`
+      ? `<div class="seat"><span class="avatar" style="--av:${p.color || avc[k % 6]}">${escapeHtml(p.avatar || (p.name || "?").trim().charAt(0).toUpperCase() || "?")}</span><span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Joined"}</span>${isHost && p.id !== myId ? `<button class="kick-btn" onclick="kickPlayer('${escapeHtml(p.id)}')" title="Remove player" aria-label="Remove ${escapeHtml(p.name)}">✕</button>` : ""}</div>`
       : `<div class="seat empty"><span class="avatar ghostav">?</span><span class="p-name">${k < room.minStart ? "Waiting for player" : "Open seat (optional)"}<span class="dots-anim"></span></span></div>`;
   }
   $("seats").innerHTML = h;
@@ -60,6 +60,10 @@ function lobbyAction() {
   if (a === "start") socket.emit("game:start");
   else if (a === "join") socket.emit("game:join");
   else if (a === "cancel") socket.emit("game:cancel-start");
+}
+function kickPlayer(id) {
+  if (!room || room.hostId !== myId) return;
+  if (confirm("Remove this player from the room?")) socket.emit("room:kick", { id });
 }
 function toggleReady() { const me = room && room.players.find(p => p.id === myId); socket.emit("room:ready", !(me && me.ready)); }
 function readyNow() { socket.emit("room:ready", true); closeModal(); }

@@ -52,10 +52,11 @@ function publicRoom(room, viewerId) {
     phase: room.phase,
     serverTime: Date.now(),
     isPublic: !!room.isPublic,
+    chatMuted: !!(room.meta && room.meta.chatMuted),
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, ready: p.ready, connected: p.connected
+      id: p.id, name: p.name, avatar: p.avatar || "🚀", color: p.color || "#5b7cff", ready: p.ready, connected: p.connected
     })),
     state
   };

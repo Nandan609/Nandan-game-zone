@@ -15,6 +15,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 R.init(io);
 
+app.get("/health", (req, res) => res.status(200).json({ ok: true, service: "nandan-game-zone" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 io.on("connection", socket => {

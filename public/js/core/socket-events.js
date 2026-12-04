@@ -1,10 +1,14 @@
 // All Socket.IO events from the server that change what the page shows.
 socket.on("connect", () => {
+  const banner = document.getElementById("connectionBanner"); if (banner) banner.hidden = true;
   const savedRoom = localStorage.getItem("gameZoneRoomCode");
   const savedPlayer = localStorage.getItem("gameZonePlayerId");
   if (savedRoom && savedPlayer) socket.emit("room:resume", { roomCode: savedRoom, playerId: savedPlayer });
 });
 
+socket.on("disconnect", () => { const banner = document.getElementById("connectionBanner"); if (banner) { banner.hidden = false; banner.textContent = "Connection lost · reconnecting…"; } });
+socket.on("connect_error", () => { const banner = document.getElementById("connectionBanner"); if (banner) { banner.hidden = false; banner.textContent = "Unable to reach the game server. Retrying…"; } });
+socket.on("room:kicked", d => { localStorage.removeItem("gameZoneRoomCode"); room = null; currentGame = null; showConnect(); toast((d && d.message) || "You were removed from the room."); });
 socket.on("room:resume-failed", () => {
   localStorage.removeItem("gameZoneRoomCode");
   localStorage.removeItem("gameZonePlayerName");

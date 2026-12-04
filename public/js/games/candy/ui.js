@@ -12,7 +12,18 @@ function candyLoad() {
     const s = JSON.parse(localStorage.getItem("gameZoneCandy") || "null");
     if (s && s.unlocked) { s.unlocked = Math.min(CANDY_COUNT, s.unlocked); s.stars = s.stars || {}; return s; }
   } catch (e) {}
-  return { unlocked: 1, stars: {} };
+  return { unlocked: 1, stars: {}, lives: 5, lifeAt: Date.now() };
+}
+function candyRefreshLives() {
+  const now = Date.now(), interval = 30 * 60 * 1000;
+  candy.save.lives = Math.min(5, Number.isFinite(candy.save.lives) ? candy.save.lives : 5);
+  candy.save.lifeAt = Number(candy.save.lifeAt) || now;
+  if (candy.save.lives < 5) {
+    const gained = Math.floor((now - candy.save.lifeAt) / interval);
+    if (gained > 0) { candy.save.lives = Math.min(5, candy.save.lives + gained); candy.save.lifeAt += gained * interval; }
+  } else candy.save.lifeAt = now;
+  candyStore();
+  return candy.save.lives;
 }
 function candyStore() { try { localStorage.setItem("gameZoneCandy", JSON.stringify(candy.save)); } catch (e) {} }
 candy.save = candyLoad();
@@ -53,7 +64,8 @@ function candyShowMap(focus) {
   }
   $("candyMap").innerHTML = `<div class="cm-head"><h2>Candy Crush levels</h2><p class="muted">⭐ ${total} stars · Level ${candy.save.unlocked} of ${CANDY_COUNT} unlocked. Tap a level to play it.</p></div>
     <div class="rm" style="height:${height}px"><svg class="rm-path" viewBox="0 0 320 ${height}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${banners}${nodes}</div>`;
-  $("candyHint").textContent = "Pick a level";
+  const lives = candyRefreshLives();
+  $("candyHint").textContent = "❤️ " + lives + "/5 lives · 1 life every 30 min";
   const target = $("rm" + (focus || candy.save.unlocked));
   if (target) setTimeout(() => target.scrollIntoView({ block: "center" }), 30);
 }
@@ -62,6 +74,14 @@ function candyShowMap(focus) {
 function candyStart(n) {
   if (n > candy.save.unlocked) return;
   candyClearHint();
+  if (candyRefreshLives() <= 0) {
+    const wait = Math.max(1, Math.ceil((30 * 60 * 1000 - (Date.now() - candy.save.lifeAt)) / 60000));
+    toast("No lives left. Your next life returns in about " + wait + " min.");
+    candyShowMap(n); return;
+  }
+  candy.save.lives--;
+  if (candy.save.lives < 5 && !candy.save.lifeAt) candy.save.lifeAt = Date.now();
+  candyStore();
   candy.cfg = CandyLevels.get(n);
   candy.game = new CandyEngine.Game(candy.cfg);
   candy.sel = null; candy.busy = false; candy.over = false;
@@ -176,6 +196,13 @@ async function candySwap(a, b) {
   candyFinish();
   candy.busy = false;
   if (!candy.over) candyScheduleHint();
+}
+
+function candyUseBooster(type) {
+  if (!candy.game || candy.busy || candy.over) return;
+  if (type === "moves") { candy.game.moves += 5; candyRender(); candyBanner("+5 MOVES! ⚡"); }
+  if (type === "shuffle") { candy.game.shuffle(); candyRender(); candyBanner("BOARD SHUFFLED! 🔀"); }
+  playUiSound(type === "moves" ? "match" : "dice");
 }
 
 // ---------- hints ----------
