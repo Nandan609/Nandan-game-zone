@@ -123,6 +123,7 @@ function cricketMakePlayer(THREE,kit,x,z,role="fielder",faceY=0,num=0){
 }
 
 function initCricket3D(state,cameraView,action){
+  const LITE=localStorage.getItem("gameZoneLite")==="1"||(localStorage.getItem("gameZoneLite")===null&&(navigator.hardwareConcurrency||4)<=2);
   const host=document.getElementById("cricket3D");if(!host)return;
   if(window.__cricket3DDispose){window.__cricket3DDispose();window.__cricket3DDispose=null;}
   if(!window.THREE){host.innerHTML='<div class="cricket-load">3D engine could not load. Check your internet connection and refresh.</div>';return;}
@@ -132,12 +133,12 @@ function initCricket3D(state,cameraView,action){
   if(!renderer){
     try{renderer=new THREE.WebGLRenderer({antialias:!small,powerPreference:"high-performance"});}
     catch(e){host.innerHTML='<div class="cricket-load">WebGL is unavailable in this browser. Enable hardware acceleration to play 3D Cricket.</div>';return;}
-    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     if("outputEncoding" in renderer)renderer.outputEncoding=THREE.sRGBEncoding;
     renderer.domElement.addEventListener("webglcontextlost",()=>{window.__cricketRenderer=null;window.__cricketTex=null;window.__cricketNums=null;});
     window.__cricketRenderer=renderer;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,small?1.5:2));renderer.setSize(host.clientWidth,host.clientHeight);
+  renderer.setPixelRatio(LITE?1:Math.min(devicePixelRatio||1,small?1.5:2));renderer.setSize(host.clientWidth,host.clientHeight);
   host.appendChild(renderer.domElement);
   const TX=cricketTextures(THREE,"outputEncoding" in renderer);
   const isBat=!!(state.teams&&state.teams[state.battingTeam]&&state.teams[state.battingTeam].includes(myId));
@@ -145,7 +146,7 @@ function initCricket3D(state,cameraView,action){
   const scene=new THREE.Scene();scene.background=TX.sky;scene.fog=new THREE.Fog(0xcfe6f5,95,200);
   const camera=new THREE.PerspectiveCamera(46,host.clientWidth/host.clientHeight,.1,320);
   scene.add(new THREE.HemisphereLight(0xeaf5ff,0x3a5530,1.15));
-  const sun=new THREE.DirectionalLight(0xfff0d2,1.45);sun.position.set(-30,50,28);sun.castShadow=true;const sm=small?1024:2048;sun.shadow.mapSize.set(sm,sm);
+  const sun=new THREE.DirectionalLight(0xfff0d2,1.45);sun.position.set(-30,50,28);sun.castShadow=!LITE;const sm=small?1024:2048;sun.shadow.mapSize.set(sm,sm);
   Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,far:140});scene.add(sun);
   const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
   const rep=(t,x,y)=>{const c=t.clone();c.needsUpdate=true;c.repeat.set(x,y);return c;};

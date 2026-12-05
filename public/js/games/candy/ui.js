@@ -12,18 +12,7 @@ function candyLoad() {
     const s = JSON.parse(localStorage.getItem("gameZoneCandy") || "null");
     if (s && s.unlocked) { s.unlocked = Math.min(CANDY_COUNT, s.unlocked); s.stars = s.stars || {}; return s; }
   } catch (e) {}
-  return { unlocked: 1, stars: {}, lives: 5, lifeAt: Date.now() };
-}
-function candyRefreshLives() {
-  const now = Date.now(), interval = 30 * 60 * 1000;
-  candy.save.lives = Math.min(5, Number.isFinite(candy.save.lives) ? candy.save.lives : 5);
-  candy.save.lifeAt = Number(candy.save.lifeAt) || now;
-  if (candy.save.lives < 5) {
-    const gained = Math.floor((now - candy.save.lifeAt) / interval);
-    if (gained > 0) { candy.save.lives = Math.min(5, candy.save.lives + gained); candy.save.lifeAt += gained * interval; }
-  } else candy.save.lifeAt = now;
-  candyStore();
-  return candy.save.lives;
+  return { unlocked: 1, stars: {} };
 }
 function candyStore() { try { localStorage.setItem("gameZoneCandy", JSON.stringify(candy.save)); } catch (e) {} }
 candy.save = candyLoad();
@@ -64,8 +53,7 @@ function candyShowMap(focus) {
   }
   $("candyMap").innerHTML = `<div class="cm-head"><h2>Candy Crush levels</h2><p class="muted">⭐ ${total} stars · Level ${candy.save.unlocked} of ${CANDY_COUNT} unlocked. Tap a level to play it.</p></div>
     <div class="rm" style="height:${height}px"><svg class="rm-path" viewBox="0 0 320 ${height}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${banners}${nodes}</div>`;
-  const lives = candyRefreshLives();
-  $("candyHint").textContent = "❤️ " + lives + "/5 lives · 1 life every 30 min";
+  $("candyHint").textContent = "Pick a level";
   const target = $("rm" + (focus || candy.save.unlocked));
   if (target) setTimeout(() => target.scrollIntoView({ block: "center" }), 30);
 }
@@ -74,14 +62,6 @@ function candyShowMap(focus) {
 function candyStart(n) {
   if (n > candy.save.unlocked) return;
   candyClearHint();
-  if (candyRefreshLives() <= 0) {
-    const wait = Math.max(1, Math.ceil((30 * 60 * 1000 - (Date.now() - candy.save.lifeAt)) / 60000));
-    toast("No lives left. Your next life returns in about " + wait + " min.");
-    candyShowMap(n); return;
-  }
-  candy.save.lives--;
-  if (candy.save.lives < 5 && !candy.save.lifeAt) candy.save.lifeAt = Date.now();
-  candyStore();
   candy.cfg = CandyLevels.get(n);
   candy.game = new CandyEngine.Game(candy.cfg);
   candy.sel = null; candy.busy = false; candy.over = false;
@@ -198,13 +178,6 @@ async function candySwap(a, b) {
   if (!candy.over) candyScheduleHint();
 }
 
-function candyUseBooster(type) {
-  if (!candy.game || candy.busy || candy.over) return;
-  if (type === "moves") { candy.game.moves += 5; candyRender(); candyBanner("+5 MOVES! ⚡"); }
-  if (type === "shuffle") { candy.game.shuffle(); candyRender(); candyBanner("BOARD SHUFFLED! 🔀"); }
-  playUiSound(type === "moves" ? "match" : "dice");
-}
-
 // ---------- hints ----------
 function candyClearHint() { clearTimeout(candy.hintTimer); candy.hintTimer = null; if (candy.hintCells) { candy.hintCells = null; document.querySelectorAll(".ct.hint").forEach(el => el.classList.remove("hint")); } }
 function candyScheduleHint() {
@@ -236,6 +209,7 @@ function candyFinish() {
 }
 // After a level the player is always sent back to the roadmap and chooses the next level themselves.
 function candyResult(win, stars) {
+  sfx.play(win ? "win" : "lose"); if (win) vfx.confetti(stars * 50);
   const n = candy.cfg.n, G = candy.game;
   $("candyResult").innerHTML = `<div class="cr-box"><div class="cr-emoji">${win ? "🎉" : "😵"}</div><h2>${win ? "Level " + n + " complete!" : "Out of moves"}</h2>${win ? `<div class="cr-stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><p class="muted">Score ${G.score}${n < CANDY_COUNT && candy.save.unlocked > n ? " · Level " + (n + 1) + " unlocked!" : ""}</p>` : '<p class="muted">So close. Try again!</p>'}<div class="cr-actions"><button class="green" onclick="candyShowMap(candy.pendingFocus)">🗺️ Back to levels</button><button class="secondary" onclick="candyStart(${n})">↻ ${win ? "Replay" : "Try again"}</button></div></div>`;
   $("candyResult").classList.remove("hidden");

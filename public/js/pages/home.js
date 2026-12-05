@@ -51,7 +51,7 @@ function joinRoom() {
   if (!socket.connected) return toast("Connecting to server. Try again.");
   if (!needName()) return;
   savePlayerName();
-  socket.emit("room:join", { name: playerName(), code: $("roomCode").value, playerId: myId, ...playerProfile() });
+  socket.emit("room:join", { name: playerName(), code: $("roomCode").value, playerId: myId, ...profilePayload() });
 }
 
 // ---- create a room ----
@@ -69,8 +69,8 @@ function pickRows(sel, prefix) {
 }
 function renderCreate() {
   const i = GAME_INFO[createSel.game];
-  const min = (createSel.game === "car" || createSel.game === "space") ? 1 : 2;
-  openModal("create", `<div class="m-emoji">🎮</div><h3>Create a room</h3><p>Pick a game and the maximum number of players. ${min === 1 ? "Racing and Space Shooter can be played solo or with friends." : "You can start when at least two players are in."} You can change the game later.</p>
+  const min = 2;
+  openModal("create", `<div class="m-emoji">🎮</div><h3>Create a room</h3><p>Pick a game and the maximum number of players. As host you can start as soon as ${min} players are in, and you can change the game later.</p>
     ${pickRows(createSel, "create")}
     <div class="m-actions"><button class="green" onclick="createRoom()">Create ${i.short} room · up to ${createSel.size}</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`);
 }
@@ -78,7 +78,7 @@ function createPickGame(g) { createSel.game = g; renderCreate(); }
 function createPickSize(n) { createSel.size = n; renderCreate(); }
 function createRoom() {
   closeModal(); savePlayerName();
-  socket.emit("room:create", { name: playerName(), playerId: myId, game: createSel.game, size: createSel.size, ...playerProfile() });
+  socket.emit("room:create", { name: playerName(), playerId: myId, game: createSel.game, size: createSel.size, ...profilePayload() });
 }
 
 function leaveRoom() {
@@ -86,22 +86,21 @@ function leaveRoom() {
   closeModal(); closeCandy(); renderJoinRequests();
   leaveHomeView(); document.body.dataset.screen = "home"; setTimeout(chatUI, 0);
   localStorage.removeItem("gameZoneRoomCode");
+  localStorage.removeItem("gameZonePlayerName");
   room = null; currentGame = null; renderedGame = null;
   stopLocalLoops();
   $("connect").classList.remove("hidden");
   $("lobby").classList.add("hidden");
   $("game").classList.add("hidden");
   $("leaveBtn").hidden = true; $("roomChip").classList.add("hidden");
-  $("playerName").value = localStorage.getItem("gameZonePlayerName") || ""; $("roomCode").value = "";
+  $("playerName").value = ""; $("roomCode").value = "";
 }
 
 function shareRoom() {
   if (!room) return;
-  const inviteUrl = new URL(location.href);
-  inviteUrl.searchParams.set("room", room.code);
   const text = "Join my Nandan Game Zone room with code " + room.code;
-  if (navigator.share) navigator.share({ title: "Nandan Game Zone", text, url: inviteUrl.href }).catch(() => {});
-  else navigator.clipboard?.writeText(inviteUrl.href).then(() => toast("Invite link copied!")).catch(() => copyRoomCode());
+  if (navigator.share) navigator.share({ title: "Nandan Game Zone", text, url: location.href }).catch(() => {});
+  else copyRoomCode();
 }
 function copyRoomCode() {
   if (!room) return;

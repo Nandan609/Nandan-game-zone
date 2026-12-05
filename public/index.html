@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="icon" type="image/png" href="/favicon.png" />
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png" />
 <meta name="google-site-verification" content="Jc9PRPJlL-Co65yR_63B3MLWT2D9GuOod5Fjy0lHiek" />
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -45,40 +44,42 @@
 <link rel="stylesheet" href="/css/games/uno.css">
 <link rel="stylesheet" href="/css/games/candy.css">
 <link rel="stylesheet" href="/css/extras.css">
+<link rel="stylesheet" href="/css/vfx.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 
 <header class="topbar">
   <a class="brand" href="/" onclick="return goHome(event)"><span class="logo">N</span><span class="brand-name">Nandan <b>Game Zone</b></span></a>
   <div class="top-actions">
     <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Switch between light and dark mode"></button>
-    <button class="sound-btn" id="soundBtn" onclick="toggleSound()" aria-label="Toggle sound">♫</button>
-    <button class="sound-btn motion-btn" onclick="toggleReducedMotion()" aria-label="Toggle reduced motion" title="Reduced motion">◌</button>
     <span class="chip hidden" id="roomChip">ROOM <b id="roomChipCode"></b></span>
-    <button class="ghost" onclick="leaveRoom()" id="leaveBtn" hidden>Leave</button>
+    <button class="ghost" onclick="leaveRoom()" id="leaveBtn" data-i18n="leave" hidden>Leave</button>
   </div>
 </header>
 
-<div id="connectionBanner" class="connection-banner" role="status" hidden>Connection lost. Reconnecting…</div>
-<main class="wrap">
+<main class="wrap" id="main">
 
 <!-- HOME: create / join, Candy Crush, animated playground -->
 <section id="connect">
   <div class="hero">
     <div>
-      <h1>Game night, <em>wherever</em> your friends are.</h1>
-      <p class="lead">Start a private room, share the code and play together. Cricket, Ludo, racing and more, right in your browser.</p>
-      <div class="pills"><span>2–6 players</span><span>No sign-up</span><span>Works on phones</span></div>
+      <h1 data-i18n="hero_title">Game night, <em>wherever</em> your friends are.</h1>
+      <p class="lead" data-i18n="hero_lead">Start a private room, share the code and play together. Cricket, Ludo, racing and more, right in your browser.</p>
+      <div class="pills"><span data-i18n="pill1">1–6 players</span><span data-i18n="pill2">No sign-up</span><span data-i18n="pill3">Works on phones</span></div>
     </div>
     <div class="panel join-card">
       <div id="resumeBar" class="hidden"><p class="muted small" style="margin:0 0 4px">You are still in a room</p><div class="code-big" id="resumeCode"></div><button class="block" style="margin-top:14px" onclick="resumeRoom()">Back to my room</button></div>
       <div id="joinForm">
-      <div class="field"><label for="playerName">Your name</label><input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname"></div>
-      <div class="profile-row"><div class="field"><label for="playerAvatar">Avatar</label><select id="playerAvatar"><option>🚀</option><option>🦊</option><option>🐼</option><option>🐯</option><option>🐸</option><option>👾</option><option>🐱</option><option>🐲</option></select></div><div class="field"><label for="playerColor">Player colour</label><select id="playerColor"><option value="#5b7cff">Electric blue</option><option value="#e0475b">Crimson</option><option value="#12a36b">Emerald</option><option value="#f59e0b">Amber</option><option value="#8a5cff">Violet</option><option value="#0ea5a4">Teal</option></select></div></div>
-      <button class="block" onclick="openCreate()">Create a room</button>
-      <div class="or">or join a friend</div>
-      <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="green" style="margin:0" onclick="joinRoom()">Join</button></div>
+      <div id="profileCard" class="profile-card"></div>
+      <div class="field"><label for="playerName" data-i18n="name_label">Your name</label><input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname"></div>
+      <button class="block" onclick="openCreate()" data-i18n="create_room">Create a room</button>
+      <div class="or" data-i18n="or_join">or join a friend</div>
+      <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="green" style="margin:0" onclick="joinRoom()" data-i18n="join">Join</button></div>
       </div>
     </div>
   </div>
@@ -103,9 +104,11 @@
     <div><span class="muted small">Room code</span><div class="code-big" id="roomCodeLabel"></div></div>
     <div class="row"><button class="secondary" onclick="copyRoomCode()">Copy</button><button onclick="shareRoom()">Invite friends</button></div>
   </div>
+  <div class="panel invite-card" id="inviteCard"></div>
   <div class="panel">
     <div class="lobby-game" id="lobbyGame"></div>
     <div class="seats" id="seats"></div>
+    <div id="botRow" class="row" style="margin-top:10px"></div>
     <div class="seat-progress"><div class="bar"><i id="seatBar"></i></div><b id="seatText"></b></div>
     <p id="hostHint" class="muted small" style="margin:8px 0 0"></p>
     <div class="ready-row" id="readyRow"></div>
@@ -123,7 +126,7 @@
 <!-- GAME -->
 <section id="game" class="hidden">
   <div class="game-bar">
-    <button class="ghost" onclick="backToLobby()">← Lobby</button>
+    <button class="ghost" onclick="backToLobby()" data-i18n="lobby_btn">← Lobby</button>
     <h2 id="gameTitle"></h2>
     <button class="secondary hidden" id="changeGameBtn" onclick="openChangeGame()">⇄ Change game</button>
   </div>
@@ -132,21 +135,20 @@
     <div class="status" id="gameStatus">Waiting...</div>
     <div id="gameContent"></div>
   </div>
-  <button id="restartBtn" class="green hidden" onclick="resetGame()">Restart game</button>
+  <button id="restartBtn" class="green hidden" onclick="resetGame()" data-i18n="restart">Restart game</button>
 </section>
 
 <div id="nudgeBanner" class="nudge" hidden role="alert"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 </main>
-<footer class="site-footer"><span>© 2026 Nandan Game Zone</span><nav><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:wenzetiindaku@outlook.com?subject=Game%20Zone%20problem">Report a problem</a></nav></footer>
 
 <!-- Host: late-join requests -->
 <div class="req-stack" id="reqStack" hidden></div>
 
 <button class="chat-fab" id="chatFab" onclick="toggleChat()" aria-label="Open room chat" hidden>💬<span class="chat-badge" id="chatBadge"></span></button>
 <div class="chat-panel" id="chatPanel" role="dialog" aria-label="Room chat" hidden>
-  <div class="chat-head"><div><b>Room chat</b><small id="chatSub">Everyone in your room can see this</small></div><button id="chatMuteBtn" class="chat-x" onclick="toggleChatMute()" title="Mute chat" hidden>🔇</button><button class="chat-x" onclick="toggleChat()" aria-label="Close chat">✕</button></div>
+  <div class="chat-head"><div><b>Room chat</b><small id="chatSub">Everyone in your room can see this</small></div><button class="chat-x" onclick="toggleChat()" aria-label="Close chat">✕</button></div>
   <div class="chat-list" id="chatList"></div>
   <div class="chat-emojis" id="chatEmojis" hidden></div>
   <form class="chat-form" onsubmit="return chatSend(event)">
@@ -156,6 +158,8 @@
   </form>
 </div>
 
+<footer class="site-footer"><a href="/privacy.html" data-i18n="privacy">Privacy</a>·<a href="/terms.html" data-i18n="terms">Terms</a>·<a onclick="openReport()" role="button" tabindex="0" data-i18n="report">Report a problem</a><div>© Nandan Game Zone</div></footer>
+<button class="fire-btn" onclick="spaceInput('shoot')" aria-label="Fire">🔫</button>
 <div id="modal" class="modal-back hidden" role="dialog" aria-modal="true"><div class="modal" id="modalBox"></div></div>
 
 <!-- Candy Crush overlay (roadmap + level) -->
@@ -175,12 +179,13 @@
   <div id="candyResult" class="candy-result hidden"></div>
 </div>
 
-
 <script src="/socket.io/socket.io.js"></script>
 
 <!-- Core -->
 <script src="/js/core/state.js"></script>
-<script src="/js/core/polish.js"></script>
+<script src="/js/core/sfx.js"></script>
+<script src="/js/core/vfx.js"></script>
+<script src="/js/core/net.js"></script>
 <script src="/js/core/timers.js"></script>
 <script src="/js/core/theme.js"></script>
 <script src="/js/core/chat.js"></script>
@@ -188,26 +193,23 @@
 <script src="/js/games/candy/engine.js"></script>
 <script src="/js/games/candy/levels.js"></script>
 <script src="/js/games/candy/ui.js"></script>
+<script src="/js/games/candy/extras.js"></script>
 <!-- Pages -->
 <script src="/js/pages/home.js"></script>
 <script src="/js/pages/lobby.js"></script>
 <script src="/js/pages/game-shell.js"></script>
+<script src="/js/core/profile.js"></script>
+<script src="/js/pages/features.js"></script>
 <!-- One file per game -->
 <script src="/js/games/rps.js"></script>
 <script src="/js/games/tic.js"></script>
 <script src="/js/games/space.js"></script>
 <script src="/js/games/car.js"></script>
 <script src="/js/games/ludo.js"></script>
-<script src="/js/games/cricket.js"></script>
 <script src="/js/games/uno.js"></script>
 <!-- Wire server events last -->
 <script src="/js/core/socket-events.js"></script>
-<script>
-  candyPromo(); document.body.dataset.screen = "home";
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(()=>{}));
-  const invitedRoom = new URLSearchParams(location.search).get("room");
-  if (invitedRoom) document.getElementById("roomCode").value = invitedRoom.toUpperCase().slice(0,6);
-</script>
+<script>candyPromo(); document.body.dataset.screen = "home";</script>
 
 </body>
 </html>

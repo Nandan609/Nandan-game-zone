@@ -1,29 +1,19 @@
 // Room lifecycle: create / join / resume / ready / start / change game / late-join approval / leave.
 const R = require("./rooms");
 const { GAMES } = require("../games");
+const mod = require("./moderation");
+const admin = require("./admin");
+const bots = require("./bots");
 const {
   rooms, validTarget, minStartFor, emitRoom, sendError, getRoom, getPlayerId,
-  cleanName, resetRoomGame, attachPlayer, newRoom, publicRoom, hostSocketId
+  cleanName, resetRoomGame, attachPlayer, newRoom, publicRoom, hostSocketId, profileOf, setProfile
 } = R;
 
 const io = () => R.io();
 const gameName = id => ({ rps: "Rock Paper Scissors", tic: "Tic Tac Toe", space: "Space Shooter", car: "Car Racing", ludo: "Ludo", cricket: "Cricket" }[id] || id);
 
-function cleanDisplayName(value) {
-  const blocked = /\b(fuck|shit|bitch|asshole|bastard|cunt|nigger|faggot)\b/ig;
-  return cleanName(value).replace(blocked, "•••");
-}
-function allowRoomAction(socket, action) {
-  const now = Date.now(), key = action === "create" ? "roomCreates" : "roomJoins";
-  const recent = (socket.data[key] || []).filter(t => now - t < 60000);
-  const limit = action === "create" ? 4 : 12;
-  if (recent.length >= limit) return false;
-  recent.push(now); socket.data[key] = recent; return true;
-}
-function joinPlayer(socket, room, playerId, name, profile = {}) {
-  const avatars = new Set(["🚀","🦊","🐼","🐯","🐸","👾","🐱","🐲"]);
-  const colors = new Set(["#5b7cff","#e0475b","#12a36b","#f59e0b","#8a5cff","#0ea5a4"]);
-  const player = { id: playerId, name, avatar: avatars.has(profile.avatar) ? profile.avatar : "🚀", color: colors.has(profile.color) ? profile.color : "#5b7cff", ready: false, connected: true, socketId: socket.id };
+function joinPlayer(socket, room, playerId, name) {
+  const player = { id: playerId, name, ready: false, connected: true, socketId: socket.id, ...profileOf(socket) };
   room.players.set(playerId, player);
   attachPlayer(socket, room, player);
   socket.emit("room:joined", publicRoom(room, playerId));
@@ -49,6 +39,8 @@ function startMatch(room) {
   room.invite = null;
   room.meta = {};                 // per-match extras (e.g. UNO scoreboard)
   room.phase = "playing";
+  room.rematch = new Set();
+  admin.count(room.target.game);
   room.game = room.target.game;
   resetRoomGame(room);
   emitRoom(room);
@@ -64,7 +56,7 @@ function flushPending(room) {
       continue;
     }
     sock.data.pendingCode = null;
-    const player = { id: p.id, name: p.name, avatar: p.avatar || "🚀", color: p.color || "#5b7cff", ready: false, connected: true, socketId: sock.id };
+    const player = { id: p.id, name: p.name, ready: false, connected: true, socketId: sock.id, ...profileOf(sock) };
     room.players.set(p.id, player);
     attachPlayer(sock, room, player);
     sock.emit("room:joined", publicRoom(room, p.id));
@@ -72,6 +64,7 @@ function flushPending(room) {
 }
 
 function endMatch(room, message) {
+  room.rematch = new Set();
   room.game = null;
   room.state = null;
   room.phase = "lobby";
@@ -92,7 +85,7 @@ function removePlayer(room, playerId) {
 
   room.players.delete(playerId);
 
-  if (!room.players.size) {
+  if (!room.players.size || ![...room.players.values()].some(p => !p.bot)) {
     for (const p of room.pending.values()) {
       const sock = io().sockets.sockets.get(p.socketId);
       if (sock) { sock.emit("join:denied", { message: "The room was closed." }); sock.data.pendingCode = null; }
@@ -101,7 +94,7 @@ function removePlayer(room, playerId) {
     return;
   }
 
-  if (room.hostId === playerId) room.hostId = room.players.keys().next().value;
+  if (room.hostId === playerId) room.hostId = [...room.players.values()].find(p => !p.bot).id;
   for (const p of room.players.values()) p.ready = false;
 
   if (wasPlaying) {
@@ -137,24 +130,26 @@ function seatsFreeForPending(room) {
 function register(socket) {
   // CREATE ROOM (private, for one game and one maximum player count)
   socket.on("room:create", ({ name, playerId, game, size, avatar, color }) => {
-    if (!allowRoomAction(socket, "create")) return sendError(socket, "Too many rooms created. Please wait a minute.");
+    setProfile(socket, { avatar, color });
+    if (!mod.ipRateOk(socket, "create", 8, 60000)) return sendError(socket, "Too many rooms created. Please wait a minute.");
     playerId = String(playerId || "").trim();
-    if (!/^[a-zA-Z0-9_-]{8,80}$/.test(playerId)) return sendError(socket, "Player identity is invalid. Refresh the page.");
+    if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
     if (socket.data.roomCode) return sendError(socket, "Leave your current room first.");
     const target = validTarget(game, size);
     if (!target) return sendError(socket, "Choose a game and a valid number of players.");
     const room = newRoom(playerId, target);
     rooms.set(room.code, room);
-    joinPlayer(socket, room, playerId, cleanDisplayName(name), { avatar, color });
+    joinPlayer(socket, room, playerId, cleanName(name));
   });
 
   // JOIN BY CODE. Before the match: normal seat. During the match: ask the host for approval.
   socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color }) => {
-    if (!allowRoomAction(socket, "join")) return sendError(socket, "Too many join attempts. Please wait a minute.");
+    setProfile(socket, { avatar, color });
+    if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many join attempts. Please wait a minute.");
     const room = rooms.get(String(rawCode || "").toUpperCase().trim());
     playerId = String(playerId || "").trim();
     if (!room) return sendError(socket, "Room not found. Check the room code.");
-    if (!/^[a-zA-Z0-9_-]{8,80}$/.test(playerId)) return sendError(socket, "Player identity is invalid. Refresh the page.");
+    if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
     if (socket.data.roomCode || socket.data.pendingCode) return sendError(socket, "You are already in a room. Leave it first.");
     if (room.players.has(playerId)) return sendError(socket, "You are already in this room. Try refreshing.");
 
@@ -165,7 +160,7 @@ function register(socket) {
       if (!g.midJoin) return sendError(socket, g.id === "tic" || g.id === "rps" ? "This is a 2-player match and it has already started." : "The game has already started in this room.");
       if (seatsFreeForPending(room) <= 0) return sendError(socket, "This room is full (" + room.target.size + "/" + room.target.size + ").");
       if (room.pending.has(playerId)) return sendError(socket, "You already asked to join. Wait for the host.");
-      const entry = { id: playerId, name: cleanDisplayName(name), avatar, color, socketId: socket.id, status: "waiting", at: Date.now() };
+      const entry = { id: playerId, name: cleanName(name), socketId: socket.id, status: "waiting", at: Date.now() };
       room.pending.set(playerId, entry);
       socket.data.pendingCode = room.code;
       socket.data.playerId = playerId;
@@ -189,7 +184,7 @@ function register(socket) {
     if (room.players.size >= room.target.size) {
       return sendError(socket, "This room is full (" + room.target.size + "/" + room.target.size + ").");
     }
-    joinPlayer(socket, room, playerId, cleanDisplayName(name), { avatar, color });
+    joinPlayer(socket, room, playerId, cleanName(name));
   });
 
   // HOST ANSWERS A LATE-JOIN REQUEST
@@ -228,7 +223,7 @@ function register(socket) {
     }
     room.pending.delete(p.id);
     socket.data.pendingCode = null;
-    const player = { id: p.id, name: p.name, avatar: p.avatar || "🚀", color: p.color || "#5b7cff", ready: true, connected: true, socketId: socket.id };
+    const player = { id: p.id, name: p.name, ready: true, connected: true, socketId: socket.id, ...profileOf(socket) };
     room.players.set(p.id, player);
     attachPlayer(socket, room, player);
     GAMES[room.game].addPlayer(room, p.id);
@@ -242,25 +237,6 @@ function register(socket) {
     const room = code && rooms.get(code);
     if (room) { room.pending.delete(socket.data.playerId); emitRoom(room); }
     socket.data.pendingCode = null;
-  });
-
-
-  socket.on("room:kick", ({ id }) => {
-    const room = getRoom(socket);
-    if (!room || room.hostId !== getPlayerId(socket)) return sendError(socket, "Only the host can remove players.");
-    const targetId = String(id || "");
-    if (!targetId || targetId === room.hostId) return sendError(socket, "You cannot remove the host.");
-    const target = room.players.get(targetId);
-    if (!target) return;
-    const targetSocket = target.socketId && io().sockets.sockets.get(target.socketId);
-    if (targetSocket) {
-      targetSocket.emit("room:kicked", { message: "The host removed you from the room." });
-      targetSocket.leave(room.code);
-      targetSocket.data.roomCode = null;
-      targetSocket.data.playerId = null;
-    }
-    removePlayer(room, targetId);
-    emitRoom(room);
   });
 
   socket.on("room:ready", value => {
@@ -280,6 +256,7 @@ function register(socket) {
     if (!player) return socket.emit("room:resume-failed");
     attachPlayer(socket, room, player);
     socket.emit("room:joined", publicRoom(room, playerId));
+    if (room.restored) { room.restored = false; socket.emit("room:notice", { message: "The server restarted, but your room was restored." }); }
     emitRoom(room);
   });
 
@@ -326,14 +303,13 @@ function register(socket) {
     if ([...room.players.values()].some(p => !p.connected)) {
       return sendError(socket, "A player is reconnecting. Try again in a moment.");
     }
-    // Solo-capable games start immediately when the room contains only the host.
-    if (room.players.size === 1 && min === 1) {
-      startMatch(room);
-      return;
-    }
     const inviteId = Date.now();
+    const botIds = [...room.players.values()].filter(p => p.bot).map(p => p.id);
+    // Playing alone (or only with computer players): no invite needed.
+    if ([...room.players.keys()].every(id => id === playerId || botIds.includes(id))) return startMatch(room);
     room.phase = "invite";
-    room.invite = { id: inviteId, by: playerId, accepted: new Set([playerId]) };
+    room.invite = { id: inviteId, by: playerId, accepted: new Set([playerId, ...botIds]) };
+    // A one-player start is not possible (min >= 2), but if everyone but the host is absent the invite just times out.
     emitRoom(room);
     io().to(room.code).emit("game:invite", { game: room.target.game, size: room.target.size, count: room.players.size });
     setTimeout(() => {
@@ -410,7 +386,66 @@ function register(socket) {
     if (room.game === "tic" && room.players.size > 1) {
       room.ticOffset = ((room.ticOffset || 0) + 1) % room.players.size;
     }
+    room.rematch = new Set();
     resetRoomGame(room);
+    emitRoom(room);
+  });
+
+  // ---- host moderation ----
+  socket.on("room:kick", ({ id } = {}) => {
+    const room = getRoom(socket);
+    if (!room || room.hostId !== getPlayerId(socket)) return sendError(socket, "Only the host can remove players.");
+    id = String(id || "");
+    const target = room.players.get(id);
+    if (!target || id === room.hostId) return;
+    const sock = target.socketId && io().sockets.sockets.get(target.socketId);
+    const name = target.name;
+    if (sock) { sock.leave(room.code); sock.data.roomCode = null; sock.data.playerId = null; sock.emit("room:kicked", { message: "The host removed you from the room." }); }
+    removePlayer(room, id);
+    if (rooms.get(room.code)) io().to(room.code).emit("room:notice", { message: name + " was removed by the host." });
+  });
+  socket.on("room:mute", ({ id, muted } = {}) => {
+    const room = getRoom(socket);
+    if (!room || room.hostId !== getPlayerId(socket)) return;
+    const t = room.players.get(String(id));
+    if (!t || t.id === room.hostId || t.bot) return;
+    t.muted = !!muted;
+    if (t.socketId) io().to(t.socketId).emit("room:notice", { message: t.muted ? "The host muted your chat." : "The host unmuted your chat." });
+    emitRoom(room);
+  });
+
+  // ---- computer players ----
+  socket.on("room:add-bot", () => {
+    const room = getRoom(socket);
+    if (!room || room.hostId !== getPlayerId(socket)) return sendError(socket, "Only the host can add computer players.");
+    if (room.game || room.phase !== "lobby") return sendError(socket, "Add computer players in the lobby.");
+    if (!bots.supports(room.target.game)) return sendError(socket, "This game has no computer player yet.");
+    if (room.players.size >= room.target.size) return sendError(socket, "All seats are taken.");
+    const n = [...room.players.values()].filter(p => p.bot).length + 1;
+    const id = "bot-" + Math.random().toString(36).slice(2, 8);
+    room.players.set(id, { id, name: "Computer " + n, ready: true, connected: true, socketId: null, bot: true, avatar: "🤖", color: "#64748b" });
+    emitRoom(room);
+    announceIfFull(room);
+  });
+  socket.on("room:remove-bot", ({ id } = {}) => {
+    const room = getRoom(socket);
+    if (!room || room.hostId !== getPlayerId(socket) || room.game) return;
+    const b = room.players.get(String(id));
+    if (b && b.bot) { room.players.delete(b.id); emitRoom(room); }
+  });
+
+  // ---- one-tap rematch with the same players ----
+  socket.on("game:rematch", () => {
+    const room = getRoom(socket), pid = getPlayerId(socket);
+    if (!room || !room.game || !room.players.has(pid)) return;
+    (room.rematch ||= new Set()).add(pid);
+    const humans = [...room.players.values()].filter(p => !p.bot && p.connected);
+    if (humans.every(p => room.rematch.has(p.id))) {
+      room.rematch = new Set();
+      if (room.game === "tic" && room.players.size > 1) room.ticOffset = ((room.ticOffset || 0) + 1) % room.players.size;
+      resetRoomGame(room);
+      io().to(room.code).emit("room:notice", { message: "Rematch! A new game has started." });
+    }
     emitRoom(room);
   });
 

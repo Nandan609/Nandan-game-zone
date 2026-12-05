@@ -248,3 +248,5 @@ module.exports = {
     s.lastAction = s.players[id].name + " joined the game as " + color + ".";
   }
 };
+
+module.exports.autoPick = autoPick;

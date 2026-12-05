@@ -1,18 +1,11 @@
 // Room chat
 const { rooms, io, getRoom, getPlayerId, sendError } = require("./rooms");
+const mod = require("./moderation");
 
 function register(socket) {
   socket.on("chat:sync", cb => {
     const room = getRoom(socket);
     if (typeof cb === "function") cb(room ? (room.chat || []) : []);
-  });
-
-  socket.on("chat:mute", value => {
-    const room = getRoom(socket);
-    if (!room || room.hostId !== getPlayerId(socket)) return sendError(socket, "Only the host can mute chat.");
-    room.meta ||= {};
-    room.meta.chatMuted = !!value;
-    io().to(room.code).emit("chat:moderation", { muted: room.meta.chatMuted });
   });
 
   socket.on("chat:send", text => {
@@ -21,17 +14,38 @@ function register(socket) {
     if (!room || !pid) return;
     const player = room.players.get(pid);
     if (!player) return;
-    if (room.meta && room.meta.chatMuted && room.hostId !== pid) return sendError(socket, "The host has muted room chat.");
+    if (player.muted) return sendError(socket, "The host muted your chat.");
     const now = Date.now();
     if (now - (socket.lastChatAt || 0) < 500) return sendError(socket, "Slow down a little.");
-    const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 300).replace(/\b(fuck|shit|bitch|asshole|bastard|cunt|nigger|faggot)\b/ig, "•••");
+    const clean = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!mod.rateOk(socket, "chat", 8, 10000)) return sendError(socket, "You are sending messages too fast.");
     if (!clean) return;
     socket.lastChatAt = now;
-    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), pid, name: player.name, text: clean, t: now };
+    const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), pid, name: player.name, text: mod.censor(clean), t: now };
     (room.chat ||= []).push(msg);
     if (room.chat.length > 80) room.chat.shift();
     io().to(room.code).emit("chat:msg", msg);
   });
 }
 
-module.exports = { register };
+const fs = require("fs"), path = require("path");
+const REPORTS = path.join(process.env.DATA_DIR || path.join(__dirname, "../../data"), "reports.jsonl");
+function registerReports(socket) {
+  socket.on("report:send", d => {
+    if (!mod.rateOk(socket, "report", 3, 60000)) return sendError(socket, "Please wait before sending another report.");
+    const rec = { at: new Date().toISOString(), text: mod.censor(String((d && d.text) || "")).slice(0, 800), room: String((d && d.room) || "").slice(0, 8), game: String((d && d.game) || "").slice(0, 12), ua: String((d && d.ua) || "").slice(0, 120) };
+    if (!rec.text.trim()) return;
+    try { fs.mkdirSync(path.dirname(REPORTS), { recursive: true }); fs.appendFileSync(REPORTS, JSON.stringify(rec) + "\n"); } catch (e) { console.log("report:", rec); }
+  });
+}
+const REACTIONS = ["👍","😂","😮","😡","🔥","👏","🎉","😭","❤️","🤯","GG","😎"];
+function registerReactions(socket) {
+  socket.on("room:react", emoji => {
+    const room = getRoom(socket), pid = getPlayerId(socket);
+    const p = room && room.players.get(pid);
+    if (!p || !REACTIONS.includes(emoji) || p.muted) return;
+    if (!mod.rateOk(socket, "react", 6, 5000)) return;
+    io().to(room.code).emit("room:react", { pid, name: p.name, emoji });
+  });
+}
+module.exports = { register(socket) { register(socket); registerReactions(socket); registerReports(socket); } };

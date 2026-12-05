@@ -10,7 +10,7 @@ function renderCar(s) {
       <canvas id="raceCanvas" width="360" height="470"></canvas>
       <p>Distance: <b id="myDistance">0 m</b> / 3000 m · Collisions: <b id="myCollisions">0 / 5</b></p>
       <p id="myCarStatus" class="muted">Avoid other cars and traffic. Five collisions eliminate you!</p>
-      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Change lanes to avoid traffic. Keyboard: ↑ gas, ↓ brake, ←/→ lanes.</p>
+      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Swipe (or tap the left/right side of the road) to change lanes. Keyboard: ↑ gas, ↓ brake, ←/→ lanes.</p>
       <div class="row" style="justify-content:center">
         <button id="gasToggle" onpointerdown="setCarControl('gas',true)" onpointerup="setCarControl('gas',false)" onpointerleave="setCarControl('gas',false)" ontouchcancel="setCarControl('gas',false)">⬆ HOLD GAS</button>
         <button class="red" id="brakeToggle" onpointerdown="setCarControl('brake',true)" onpointerup="setCarControl('brake',false)" onpointerleave="setCarControl('brake',false)" ontouchcancel="setCarControl('brake',false)">BRAKE</button>
@@ -19,6 +19,12 @@ function renderCar(s) {
       </div>
       <h3>Standings</h3><div id="carStandings"></div><h2 id="carWinner"></h2>
     `;
+  }
+  const cv = $("raceCanvas");
+  if (cv && !cv.dataset.swipe) {
+    cv.dataset.swipe = "1"; cv.style.touchAction = "none"; let sx = null;
+    cv.addEventListener("pointerdown", e => { sx = e.clientX; });
+    cv.addEventListener("pointerup", e => { if (sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 28) carLane(dx < 0 ? "left" : "right"); else { const r = cv.getBoundingClientRect(); carLane(e.clientX - r.left < r.width / 2 ? "left" : "right"); } });
   }
   const mine = s.players[myId];
   if (mine) {
@@ -75,6 +81,19 @@ function drawCar(s) {
     x.globalAlpha = 1;
   }
   x.fillStyle = "#fff"; x.font = "12px Arial"; x.fillText("TRACK · " + FIN + " m", 130, 462);
+  // mini-map: everyone's progress along the track
+  x.fillStyle = "#0008"; x.fillRect(344, 40, 10, 150); x.fillStyle = "#fff"; x.fillRect(344, 40, 10, 2);
+  for (const [id, p] of Object.entries(s.players)) {
+    const f = Math.min(1, p.distance / FIN), yy = 188 - f * 146;
+    x.fillStyle = p.color; x.beginPath(); x.arc(349, yy, id === myId ? 6 : 4, 0, 7); x.fill();
+    if (id === myId) { x.strokeStyle = "#fff"; x.lineWidth = 2; x.stroke(); }
+  }
+  // 3-2-1 countdown
+  if (s.countdown > 0) {
+    x.fillStyle = "#000a"; x.fillRect(0, 0, 360, 470);
+    x.fillStyle = "#fff"; x.font = "bold 120px Arial"; x.textAlign = "center"; x.fillText(String(s.countdown), 180, 270);
+    x.font = "bold 18px Arial"; x.fillText("GET READY", 180, 310); x.textAlign = "left";
+  }
 }
 
 function setCarControl(k, value) {

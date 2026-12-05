@@ -8,6 +8,8 @@ const R = require("./server/core/rooms");
 const lobby = require("./server/core/lobby");
 const chat = require("./server/core/chat");
 const loop = require("./server/core/loop");
+const admin = require("./server/core/admin");
+const persist = require("./server/core/persist");
 const { list: gameList } = require("./server/games");
 
 const app = express();
@@ -15,10 +17,11 @@ const server = http.createServer(app);
 const io = new Server(server);
 R.init(io);
 
-app.get("/health", (req, res) => res.status(200).json({ ok: true, service: "nandan-game-zone" }));
+admin.mount(app);
 app.use(express.static(path.join(__dirname, "public")));
 
 io.on("connection", socket => {
+  admin.connection();
   const ctx = {
     io, rooms: R.rooms, getRoom: R.getRoom, getPlayerId: R.getPlayerId,
     sendError: R.sendError, emitRoom: R.emitRoom
@@ -28,7 +31,9 @@ io.on("connection", socket => {
   for (const game of gameList) game.register(socket, ctx);  // one module per game
 });
 
+persist.start();
 loop.start();
+process.on("uncaughtException", e => { console.error(e); admin.error(); });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, "0.0.0.0", () => console.log(`Game Zone server running on port ${PORT}`));

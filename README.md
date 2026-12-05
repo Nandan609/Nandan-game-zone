@@ -76,3 +76,55 @@ Not tested here: a live `npm install` + real multi-device session, and the 3D cr
 Please do a two-device test before publishing.
 
 Note: if any player leaves during a match, the match still ends for everyone (unchanged from v2.5).
+
+
+---
+
+## v4.0 — what's new
+
+**Play alone or with computers**
+- Space Shooter and Car Racing now work with **1 player** (race alone, fly solo).
+- The host can add a **computer player** in the lobby for Tic Tac Toe, Rock Paper Scissors, Ludo and UNO. Computers use the same server rules as humans (`server/core/bots.js`). The Tic Tac Toe computer is beatable on purpose.
+
+**Results, rematch, series**
+- Every finished game shows one shared result screen: winner, scores or podium, series score, **Rematch** (one tap, same players), **Change game**, **Back to lobby**.
+- Stats (wins, games played, streak) and Candy stars show on the home page. Stored on the device, no account needed.
+
+**Host tools and safety**
+- Host can **kick** and **mute** players. Rate limits on creating and joining rooms and on chat. Profanity filter on names and chat. "Report a problem" form (saved to `data/reports.jsonl`).
+- Invite link (`/?room=CODE`) with QR code and Share button. Opening the link joins the room.
+- Emoji reactions during games.
+
+**Reliability**
+- Reconnecting bar, offline detection and a friendly "server is down" screen.
+- Rooms are saved to `data/rooms.json` every 5 s and restored after a restart (a running match comes back as a lobby). Rooms nobody is in for 15 minutes are removed.
+- `/health` endpoint. Private admin page at `/admin?key=YOUR_KEY` (set `ADMIN_KEY`): rooms online, popular games, errors, latest reports.
+
+**Look and feel**
+- Animated aurora background, floating sparkles, glass panels, button ripple and shine, card tilt, confetti, floating emoji reactions. **Calm mode** (Profile) or the OS "reduce motion" setting turns effects off.
+- Sound effects (dice, cards, win, lose, UNO, crash, countdown) with a mute switch that is remembered, plus vibration on phones.
+- Profile: avatar, colour, sound, calm mode, cricket light graphics, language (English / हिन्दी / తెలుగు for the main screens).
+- Accessibility: bigger tap targets, UNO colour symbols (▲ ● ■ ◆), skip link, focus rings, reduced motion.
+- Landscape and tablet layout tweaks.
+
+**Speed and install**
+- Cricket and the 3D engine now load **only when Cricket is opened**.
+- Installable app (PWA): manifest, service worker, offline page. Icon shrunk from 2.2 MB to 118 KB.
+- Privacy and Terms pages.
+
+**Per game**
+- Car Racing: 3-2-1 countdown, position mini-map, swipe or tap left/right to change lanes.
+- Ludo: rolling dice animation, tap the dice to roll, dice and capture sounds.
+- UNO: recent-plays log, card sounds, colour-blind symbols.
+- Candy Crush: 5 lives that refill every 10 minutes, boosters (hammer, +5 moves, shuffle; a 3-star win earns one), sweet bonus for unused moves.
+- Cricket: light graphics mode (automatic on low-core phones), how-to card.
+- Space Shooter: big fire button on phones, hit and score sounds.
+
+### Hosting checklist
+1. Use a plan that does not sleep (Render paid, Railway, or a VPS). Always serve over **HTTPS**.
+2. Run with PM2 (`pm2 start ecosystem.config.js`) or Docker (`docker build -t gamezone . && docker run -p 3000:3000 -v gz:/data gamezone`).
+3. Mount a persistent disk at `DATA_DIR` so rooms and reports survive restarts.
+4. Set `ADMIN_KEY` to enable `/admin`.
+
+### Not built yet
+Accounts and Google login (you asked to skip), Redis-based multi-server rooms, Space power-ups and boss waves, Ludo optional rules and "away" badge, UNO house rules (stacking, 7-0, jump-in, challenge), Cricket toss / overs selector / scorecard / bot substitutes, tilt controls and car skins, Rock Paper Scissors best-of series, voice chat, full translation of in-game messages, QR code works only online (uses api.qrserver.com).

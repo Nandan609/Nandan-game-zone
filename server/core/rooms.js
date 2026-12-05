@@ -1,5 +1,7 @@
 // Room state and helpers shared by every part of the server.
 const { GAMES, GAME_RULES } = require("../games");
+const mod = require("./moderation");
+const BOT_GAMES = ["tic", "rps", "ludo", "uno"];
 
 const rooms = new Map();
 let io = null;
@@ -50,13 +52,14 @@ function publicRoom(room, viewerId) {
     minStart: minStartFor(room),
     midJoin: !!(rule && rule.midJoin),
     phase: room.phase,
+    botOk: BOT_GAMES.includes(room.target.game),
+    rematch: [...(room.rematch || [])],
     serverTime: Date.now(),
     isPublic: !!room.isPublic,
-    chatMuted: !!(room.meta && room.meta.chatMuted),
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, avatar: p.avatar || "🚀", color: p.color || "#5b7cff", ready: p.ready, connected: p.connected
+      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color
     })),
     state
   };
@@ -76,7 +79,13 @@ function emitRoom(room) {
 function sendError(socket, message) { socket.emit("app:error", message); }
 function getRoom(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
 function getPlayerId(socket) { return socket.data.playerId; }
-function cleanName(name) { return String(name || "Player").trim().slice(0, 18) || "Player"; }
+const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
+function profileOf(sock) {
+  const p = (sock && sock.data && sock.data.profile) || {};
+  return { avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
+}
+function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color }; }
+function cleanName(name) { return mod.censor(String(name || "Player").trim().slice(0, 18)) || "Player"; }
 
 function resetRoomGame(room) {
   room.state = room.game && GAMES[room.game] ? GAMES[room.game].fresh(room) : null;
@@ -96,7 +105,7 @@ function newRoom(playerId, target) {
   return {
     code: roomCode, hostId: playerId, game: null, target, isPublic: false,
     phase: "lobby", invite: null, players: new Map(), pending: new Map(),
-    state: null, ticOffset: 0, chat: [], meta: {}
+    state: null, ticOffset: 0, chat: [], meta: {}, rematch: new Set()
   };
 }
 
@@ -108,5 +117,5 @@ function hostSocketId(room) {
 module.exports = {
   rooms, init, io: () => io, INVITE_TIMEOUT, PENDING_TIMEOUT, RECONNECT_GRACE,
   code, validTarget, minStartFor, publicRoom, emitRoom, sendError, getRoom, getPlayerId,
-  cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId
+  cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId, BOT_GAMES, profileOf, setProfile, AVATARS
 };

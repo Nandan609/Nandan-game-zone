@@ -25,6 +25,8 @@ module.exports = {
       finishDistance: 3000,
       obstacles: [],
       tick: 0,
+      startAt: Date.now() + 4000,   // 3-2-1 countdown before the race starts
+      countdown: 4,
       players: Object.fromEntries(
         ids.map((id, i) => [id, {
           lane: i,
@@ -78,6 +80,11 @@ module.exports = {
   tick(room, ctx) {
     const s = room.state;
     if (!s || s.over) return;
+    if (s.startAt) {
+      const left = Math.ceil((s.startAt - Date.now()) / 1000);
+      if (left > 0) { s.countdown = Math.min(3, left); return; }
+      s.startAt = 0; s.countdown = 0;
+    }
       s.tick++;
       const activePlayers = Object.entries(s.players).filter(([, p]) => !p.finished && !p.eliminated);
 
