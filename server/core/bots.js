@@ -34,7 +34,23 @@ function ticBest(board, me) {
   return picks[Math.floor(Math.random() * picks.length)];
 }
 
+const pick = a => a[Math.floor(Math.random() * a.length)];
 const BRAINS = {
+  cricket(room, bot) {
+    const s = room.state;
+    if (!s || s.result) return false;
+    const humansOn = team => s.teams[team].some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
+    const batTeam = s.battingTeam, bowlTeam = 1 - s.battingTeam;
+    if (s.teams[bowlTeam].includes(bot.id) && !s.pendingDelivery && !humansOn(bowlTeam)) {
+      act(room, bot, "cricket:bowl", { style: pick(["fast", "off-spin", "leg-spin", "swing", "yorker", "bouncer", "good-length"]), pace: 55 + Math.floor(Math.random() * 40), line: pick(["leg", "middle", "off"]), length: pick(["full", "good", "short", "yorker"]) });
+      return true;
+    }
+    if (s.teams[batTeam].includes(bot.id) && s.pendingDelivery && !humansOn(batTeam) && Date.now() - (s.lastDelivery ? s.lastDelivery.releaseAt : 0) > 2600) {
+      act(room, bot, "cricket:shot", { direction: pick(["straight", "cover", "pull", "loft", "defend", "straight", "cover"]), power: 45 + Math.floor(Math.random() * 45), timing: 50 + Math.floor(Math.random() * 48), footwork: [] });
+      return true;
+    }
+    return false;
+  },
   tic(room, bot) {
     const s = room.state;
     if (s.winner !== null || s.draw || s.active[s.turn] !== bot.id) return false;
@@ -57,8 +73,9 @@ const BRAINS = {
   uno(room, bot) {
     const s = room.state, hand = s.hands[bot.id];
     if (!s || s.winner || !hand || s.order[s.turn] !== bot.id) return false;
-    const can = c => (s.drawnId === null || c.id === s.drawnId) &&
-      (c.c === "wild" ? (c.v === "wild4" ? !hand.some(x => x.c === s.color) : true) : (c.c === s.color || c.v === s.top.v));
+    if (s.challenge) { act(room, bot, "uno:challenge", { yes: Math.random() < 0.35 }); return true; }
+    const can = c => s.pending > 0 ? (s.rules.stack && c.v === s.pendingType) : (s.drawnId === null || c.id === s.drawnId) &&
+      (c.c === "wild" ? (c.v === "wild4" ? (s.rules.challenge || !hand.some(x => x.c === s.color)) : true) : (c.c === s.color || c.v === s.top.v));
     const play = c => {
       if (hand.length === 2) act(room, bot, "uno:call");
       let color;

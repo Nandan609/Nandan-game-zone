@@ -21,13 +21,18 @@ module.exports = {
   {
     const teamSize = Math.ceil(ids.length / 2);
     const teams = [ids.slice(0, teamSize), ids.slice(teamSize)];
+    const overs = Number(((room.rules || {}).cricket || {}).overs) || 2;
+    const tossWinner = Math.floor(Math.random() * 2), choice = Math.random() < 0.5 ? "bat" : "bowl";
+    const firstBat = choice === "bat" ? tossWinner : 1 - tossWinner;
+    const names = ["Thunder Strikers", "Royal Challengers"];
     return {
+      toss: { winner: tossWinner, choice }, firstBat, overs,
       teamNames: ["Thunder Strikers", "Royal Challengers"],
       teams,
       innings: 1,
-      battingTeam: 0,
+      battingTeam: firstBat,
       balls: 0,
-      totalBalls: 12,
+      totalBalls: overs * 6,
       runs: [0, 0],
       wickets: [0, 0],
       target: null,
@@ -40,7 +45,7 @@ module.exports = {
       freeHit: false,
       lastDelivery: null,
       lastOutcome: null,
-      lastEvent: "Name your teams, then start the first delivery!",
+      lastEvent: `🪙 Toss: ${names[tossWinner]} won and chose to ${choice}. ${overs}-over match. Name your teams, then start!`,
       result: null,
       overHistory: [[], []],
       milestones: { 50: false, 100: false },
@@ -205,15 +210,15 @@ module.exports = {
       s.lastEvent += " MATCH WON!";
     } else if (inningsDone) {
       if (s.innings === 1) {
-        s.target = s.runs[0] + 1;
+        s.target = s.runs[s.firstBat] + 1;
         s.innings = 2;
-        s.battingTeam = 1;
+        s.battingTeam = 1 - s.firstBat;
         s.balls = 0;
         s.pendingDelivery = false;
         s.freeHit = false;
         s.milestones = { 50: false, 100: false };
         s.lastDelivery = null;
-        s.lastEvent += ` INNINGS BREAK! ${s.teamNames[1]} need ${s.target} runs.`;
+        s.lastEvent += ` INNINGS BREAK! ${s.teamNames[s.battingTeam]} need ${s.target} runs.`;
       } else {
         const a = s.runs[0], b = s.runs[1];
         s.result = a === b ? "Match tied!" : `${s.teamNames[a > b ? 0 : 1]} win the match!`;
@@ -224,11 +229,23 @@ module.exports = {
   });
   },
 
+  canSubstitute: true,   // a computer substitute can replace a player who leaves
+
   // A player left: remove them from their team. The match ends only if a whole team is gone.
   removePlayer(room, id, name) {
     const s = room.state;
+    const ti = s.teams.findIndex(t => t.includes(id));
     s.teams = s.teams.map(t => t.filter(p => p !== id));
-    if (!s.teams[0].length || !s.teams[1].length) return { end: name + " left and a team has no players, so the match ended." };
+    if (!s.teams[0].length || !s.teams[1].length) {
+      // A team lost its last player: a computer substitute takes over so the match can finish (if anyone human is left).
+      const humansLeft = [...room.players.values()].some(p => !p.bot && p.id !== id);
+      if (!humansLeft) return { end: name + " left and nobody is left to play, so the match ended." };
+      const bid = "bot-" + Math.random().toString(36).slice(2, 8);
+      room.players.set(bid, { id: bid, name: "Substitute", ready: true, connected: true, socketId: null, bot: true, avatar: "🤖", color: "#64748b" });
+      s.teams[ti].push(bid);
+      s.lastEvent = name + " left. A computer substitute joins " + s.teamNames[ti] + ".";
+      return;
+    }
     s.lastEvent = name + " left the match. Play continues.";
   },
 

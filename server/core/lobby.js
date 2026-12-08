@@ -100,7 +100,7 @@ function removePlayer(room, playerId) {
   if (wasPlaying) {
     const g = GAMES[room.game];
     // 3+ players: the match goes on without the player who left (as long as 2 remain and the game supports it).
-    if (g && g.removePlayer && room.players.size >= 2) {
+    if (g && g.removePlayer && (room.players.size >= 2 || (g.canSubstitute && room.players.size >= 1))) {
       const res = g.removePlayer(room, playerId, name);
       if (res && res.end) return endMatch(room, res.end);
       io().to(room.code).emit("room:notice", { message: name + " left. The match continues with " + room.players.size + " players." });
@@ -129,8 +129,8 @@ function seatsFreeForPending(room) {
 
 function register(socket) {
   // CREATE ROOM (private, for one game and one maximum player count)
-  socket.on("room:create", ({ name, playerId, game, size, avatar, color }) => {
-    setProfile(socket, { avatar, color });
+  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin }) => {
+    setProfile(socket, { avatar, color, skin });
     if (!mod.ipRateOk(socket, "create", 8, 60000)) return sendError(socket, "Too many rooms created. Please wait a minute.");
     playerId = String(playerId || "").trim();
     if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
@@ -143,8 +143,8 @@ function register(socket) {
   });
 
   // JOIN BY CODE. Before the match: normal seat. During the match: ask the host for approval.
-  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color }) => {
-    setProfile(socket, { avatar, color });
+  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin }) => {
+    setProfile(socket, { avatar, color, skin });
     if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many join attempts. Please wait a minute.");
     const room = rooms.get(String(rawCode || "").toUpperCase().trim());
     playerId = String(playerId || "").trim();
@@ -388,6 +388,46 @@ function register(socket) {
     }
     room.rematch = new Set();
     resetRoomGame(room);
+    emitRoom(room);
+  });
+
+  // ---- spectators: watch a room without taking a seat ----
+  socket.on("room:spectate", ({ code } = {}) => {
+    if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many attempts. Please wait a minute.");
+    if (socket.data.roomCode || socket.data.spectateCode) return sendError(socket, "Leave your current room first.");
+    const room = rooms.get(String(code || "").toUpperCase().trim());
+    if (!room) return sendError(socket, "Room not found. Check the room code.");
+    if ((room.spectators || new Set()).size >= 20) return sendError(socket, "This room already has 20 spectators.");
+    (room.spectators ||= new Set()).add(socket.id);
+    socket.data.spectateCode = room.code;
+    socket.join(room.code);
+    socket.emit("room:spectating", publicRoom(room));
+  });
+  socket.on("room:unspectate", () => {
+    const room = rooms.get(socket.data.spectateCode);
+    if (room && room.spectators) room.spectators.delete(socket.id);
+    socket.leave(socket.data.spectateCode || "");
+    socket.data.spectateCode = null;
+  });
+  socket.on("disconnect", () => {
+    const room = rooms.get(socket.data.spectateCode);
+    if (room && room.spectators) room.spectators.delete(socket.id);
+  });
+
+  // ---- house rules (host, lobby only) ----
+  socket.on("room:rules", rules => {
+    const room = getRoom(socket);
+    if (!room || room.hostId !== getPlayerId(socket) || room.game) return;
+    const def = R.DEFAULT_RULES[room.target.game];
+    if (!def || !rules || typeof rules !== "object") return;
+    const next = Object.assign({}, def, (room.rules || {})[room.target.game]);
+    for (const k of Object.keys(def)) {
+      if (!(k in rules)) continue;
+      if (typeof def[k] === "boolean") next[k] = !!rules[k];
+      else if (k === "overs" && [2, 5, 10, 20].includes(Number(rules[k]))) next[k] = Number(rules[k]);
+    }
+    if (room.target.game === "ludo" && next.team && room.target.size !== 4) next.team = false;
+    (room.rules ||= {})[room.target.game] = next;
     emitRoom(room);
   });
 

@@ -80,6 +80,7 @@
       <button class="block" onclick="openCreate()" data-i18n="create_room">Create a room</button>
       <div class="or" data-i18n="or_join">or join a friend</div>
       <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="green" style="margin:0" onclick="joinRoom()" data-i18n="join">Join</button></div>
+      <button class="ghost block" style="margin-top:8px" onclick="spectateRoom()">👀 Watch a room (spectate)</button>
       </div>
     </div>
   </div>
@@ -109,6 +110,7 @@
     <div class="lobby-game" id="lobbyGame"></div>
     <div class="seats" id="seats"></div>
     <div id="botRow" class="row" style="margin-top:10px"></div>
+    <div id="rulesRow"></div>
     <div class="seat-progress"><div class="bar"><i id="seatBar"></i></div><b id="seatText"></b></div>
     <p id="hostHint" class="muted small" style="margin:8px 0 0"></p>
     <div class="ready-row" id="readyRow"></div>

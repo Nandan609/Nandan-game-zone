@@ -17,13 +17,16 @@ function arm(room, phase) {
   s.timerMs = ms;
   s.deadline = Date.now() + ms;
 }
+// How far a token moves: the dice value, or 12 on the "double six" bonus roll when that still fits.
+function stepOf(s, pos) { return (s.bonus && pos >= 0 && pos + 12 <= 57) ? 12 : s.dice; }
 function validTokens(s, id) {
-  return s.players[id].tokens.map((pos, i) => (pos === -1 ? s.dice === 6 : pos + s.dice <= 57) ? i : -1).filter(i => i >= 0);
+  return s.players[id].tokens.map((pos, i) => (pos === -1 ? (s.rules.needSix ? s.dice === 6 : true) : pos + stepOf(s, pos) <= 57) ? i : -1).filter(i => i >= 0);
 }
+const teamOf = (s, id) => (s.teams || []).find(t => t.includes(id)) || [id];
 function nextTurn(room) {
   const s = room.state;
   s.turn = (s.turn + 1) % s.turnOrder.length;
-  s.rolled = false; s.dice = null;
+  s.rolled = false; s.dice = null; s.sixes = 0; s.bonus = false;
   arm(room, "roll");
 }
 
@@ -39,6 +42,8 @@ function doRoll(room, playerId, auto) {
 
   s.dice = Math.floor(Math.random() * 6) + 1;
   s.rolled = true;
+  s.sixes = s.dice === 6 ? (s.sixes || 0) + 1 : 0;
+  s.bonus = !!(s.rules.doubleSix && s.sixes === 2);
   const canMove = validTokens(s, playerId).length > 0;
   s.lastAction = `${s.players[playerId].name} rolled ${s.dice}${auto ? " (auto)" : ""}${canMove ? ". Choose a token." : ". No valid move."}`;
   if (!canMove) {
@@ -54,7 +59,7 @@ function autoPick(s, id) {
   const me = s.players[id];
   let best = options[0], bestScore = -1;
   for (const i of options) {
-    const pos = me.tokens[i], np = pos === -1 ? 0 : pos + s.dice;
+    const pos = me.tokens[i], np = pos === -1 ? 0 : pos + stepOf(s, pos);
     let score = np;
     if (np === 57) score += 200;
     if (pos === -1) score += 120;
@@ -82,10 +87,10 @@ async function doMove(room, playerId, tokenIndex, auto) {
   const oldPos = player.tokens[tokenIndex];
   let newPos;
   if (oldPos === -1) {
-    if (s.dice !== 6) return "You need a 6 to move a token out of the yard.";
+    if (s.rules.needSix && s.dice !== 6) return "You need a 6 to move a token out of the yard.";
     newPos = 0;
   } else {
-    newPos = oldPos + s.dice;
+    newPos = oldPos + stepOf(s, oldPos);
     if (newPos > 57) return "You need an exact roll to reach home.";
   }
   if (!auto) s.missed[playerId] = 0;
@@ -106,7 +111,7 @@ async function doMove(room, playerId, tokenIndex, auto) {
     const globalSquare = (START[player.color] + newPos) % 52;
     if (!s.safeSquares.includes(globalSquare)) {
       for (const [otherId, other] of Object.entries(s.players)) {
-        if (otherId === playerId) continue;
+        if (otherId === playerId || teamOf(s, playerId).includes(otherId)) continue;     // no friendly fire in team mode
         const hitIndex = other.tokens.findIndex(pos => pos >= 0 && pos < 52 && (START[other.color] + pos) % 52 === globalSquare);
         if (hitIndex >= 0) {
           captured = true;
@@ -125,17 +130,18 @@ async function doMove(room, playerId, tokenIndex, auto) {
 
   s.moving = false;
   if (!s.players[playerId]) { emitRoom(room); return; }
-  const finished = player.tokens.every(pos => pos === 57);
+  const finished = teamOf(s, playerId).every(id => s.players[id] && s.players[id].tokens.every(pos => pos === 57));
   if (finished) {
-    s.winner = playerId;
+    s.winner = playerId; s.winnerTeam = s.teams ? teamOf(s, playerId) : null;
     s.lastAction = `${player.name} wins Ludo!`;
     s.deadline = 0;
     s.dice = null; s.rolled = false;
   } else {
     const extraTurn = diceValue === 6 || captured;
     s.lastAction = `${player.name} moved token ${tokenIndex + 1}${captured ? " and captured an opponent" : ""}${auto ? " (auto)" : ""}.${extraTurn ? " Roll again!" : ""}`;
-    s.dice = null; s.rolled = false;
-    if (!extraTurn) s.turn = (s.turn + 1) % s.turnOrder.length;
+    if (s.bonus && oldPos >= 0 && newPos - oldPos === 12) s.lastAction = `${player.name} used the double-six bonus: 12 steps!`;
+    s.dice = null; s.rolled = false; s.bonus = false;
+    if (!extraTurn) { s.turn = (s.turn + 1) % s.turnOrder.length; s.sixes = 0; }
     arm(room, "roll");
   }
   emitRoom(room);
@@ -161,8 +167,11 @@ module.exports = {
       players, turnOrder: ids.slice(), turn: 0, dice: null, rolled: false, winner: null,
       lastAction: "Roll the dice. You need a 6 to bring a token out of the yard.",
       safeSquares: [0, 8, 13, 21, 26, 34, 39, 47],
-      phase: "roll", deadline: 0, timerMs: TIME.roll, missed: {}
+      phase: "roll", deadline: 0, timerMs: TIME.roll, missed: {}, sixes: 0, bonus: false,
+      rules: Object.assign({ needSix: true, doubleSix: false, team: false }, (room.rules || {}).ludo)
     };
+    if (s.rules.team && ids.length === 4) s.teams = [[ids[0], ids[2]], [ids[1], ids[3]]];   // opposite corners are partners
+    else s.rules.team = false;
     room.state = s;           // arm() reads room.state
     arm(room, "roll");
     return s;

@@ -1,7 +1,13 @@
 // Room state and helpers shared by every part of the server.
 const { GAMES, GAME_RULES } = require("../games");
 const mod = require("./moderation");
-const BOT_GAMES = ["tic", "rps", "ludo", "uno"];
+const BOT_GAMES = ["tic", "rps", "ludo", "uno", "cricket"];
+// House rules the host can switch on in the lobby (see room:rules in lobby.js)
+const DEFAULT_RULES = {
+  ludo: { needSix: true, doubleSix: false, team: false },
+  uno: { stack: false, sevenZero: false, jumpIn: false, challenge: false },
+  cricket: { overs: 2 }
+};
 
 const rooms = new Map();
 let io = null;
@@ -53,13 +59,14 @@ function publicRoom(room, viewerId) {
     midJoin: !!(rule && rule.midJoin),
     phase: room.phase,
     botOk: BOT_GAMES.includes(room.target.game),
+    rules: Object.assign({}, DEFAULT_RULES[room.target.game], (room.rules || {})[room.target.game]),
     rematch: [...(room.rematch || [])],
     serverTime: Date.now(),
     isPublic: !!room.isPublic,
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color
+      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color, skin: p.skin
     })),
     state
   };
@@ -71,6 +78,7 @@ function emitRoom(room) {
     for (const player of room.players.values()) {
       if (player.socketId) io.to(player.socketId).emit("room:update", publicRoom(room, player.id));
     }
+    for (const sid of (room.spectators || [])) io.to(sid).emit("room:update", publicRoom(room));   // spectators see the public view
     return;
   }
   io.to(room.code).emit("room:update", publicRoom(room));
@@ -82,9 +90,9 @@ function getPlayerId(socket) { return socket.data.playerId; }
 const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
 function profileOf(sock) {
   const p = (sock && sock.data && sock.data.profile) || {};
-  return { avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
+  return { skin: ["classic", "sport", "truck"].includes(p.skin) ? p.skin : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
 }
-function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color }; }
+function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin }; }
 function cleanName(name) { return mod.censor(String(name || "Player").trim().slice(0, 18)) || "Player"; }
 
 function resetRoomGame(room) {
@@ -105,7 +113,7 @@ function newRoom(playerId, target) {
   return {
     code: roomCode, hostId: playerId, game: null, target, isPublic: false,
     phase: "lobby", invite: null, players: new Map(), pending: new Map(),
-    state: null, ticOffset: 0, chat: [], meta: {}, rematch: new Set()
+    state: null, ticOffset: 0, chat: [], meta: {}, rules: {}, rematch: new Set(), spectators: new Set()
   };
 }
 
@@ -117,5 +125,5 @@ function hostSocketId(room) {
 module.exports = {
   rooms, init, io: () => io, INVITE_TIMEOUT, PENDING_TIMEOUT, RECONNECT_GRACE,
   code, validTarget, minStartFor, publicRoom, emitRoom, sendError, getRoom, getPlayerId,
-  cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId, BOT_GAMES, profileOf, setProfile, AVATARS
+  cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId, BOT_GAMES, DEFAULT_RULES, profileOf, setProfile, AVATARS
 };

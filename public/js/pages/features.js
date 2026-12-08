@@ -23,9 +23,14 @@ function computeResult() {
   if (!room || !room.game || !room.state) return null;
   const s = room.state, g = room.game;
   if (g === "tic" && (s.winnerId || s.draw)) return { key: "tic" + s.board.join("|"), title: s.winnerId ? pname(s.winnerId) + " wins!" : "It's a draw!", winners: s.winnerId ? [s.winnerId] : [], draw: !s.winnerId, rows: [] };
+  if (g === "rps" && s.matchWinner) {
+    const rows = room.players.map(p => ({ id: p.id, name: p.name, text: ((s.wins || {})[p.id] || 0) + " round wins" })).sort((a, b) => parseInt(b.text) - parseInt(a.text));
+    return { key: "rps" + s.matchWinner + JSON.stringify(s.wins), title: pname(s.matchWinner) + " wins the match!", winners: [s.matchWinner], rows };
+  }
   if (g === "ludo" && s.winner) {
     const rows = s.turnOrder.map(id => ({ id, name: pname(id), text: (s.players[id].tokens.filter(t => t === 57).length) + "/4 home" })).sort((a, b) => parseInt(b.text) - parseInt(a.text));
-    return { key: "ludo" + s.winner + s.turnOrder.length, title: pname(s.winner) + " wins Ludo!", winners: [s.winner], rows };
+    const team = s.winnerTeam && s.winnerTeam.length > 1 ? s.winnerTeam : [s.winner];
+    return { key: "ludo" + s.winner + s.turnOrder.length, title: team.length > 1 ? "Team " + team.map(pname).join(" & ") + " wins!" : pname(s.winner) + " wins Ludo!", winners: team, rows };
   }
   if (g === "car" && s.over) {
     const rows = Object.entries(s.players).map(([id, p]) => ({ id, name: pname(id), sc: p.finished ? 1e6 - (p.place || 9) : p.distance, text: p.finished ? "finished #" + (p.place || "") : Math.round(p.distance) + " m" })).sort((a, b) => b.sc - a.sc);
@@ -35,7 +40,9 @@ function computeResult() {
   if (g === "space" && s.over) {
     const rows = Object.entries(s.players).map(([id, p]) => ({ id, name: pname(id), text: p.score + " pts" + (p.alive ? "" : " · down") })).sort((a, b) => parseInt(b.text) - parseInt(a.text));
     const total = Object.values(s.players).reduce((a, p) => a + p.score, 0);
-    return { key: "space" + total + rows.length, title: "Mission over · team score " + total, winners: [], coop: true, rows };
+    const best = Math.max(total, Number(localStorage.getItem("gameZoneSpaceBest") || 0)); const isBest = total >= best && total > 0 && total > Number(localStorage.getItem("gameZoneSpaceBest") || 0);
+    if (isBest) localStorage.setItem("gameZoneSpaceBest", String(total));
+    return { key: "space" + total + rows.length, title: "Mission over · team score " + total + (isBest ? " 🏅 new best!" : " · best " + best), winners: [], coop: true, rows };
   }
   if (g === "cricket" && s.result) {
     const rows = [0, 1].map(i => ({ id: "t" + i, name: s.teamNames[i], text: s.runs[i] + "/" + s.wickets[i] }));
@@ -112,13 +119,36 @@ function afterDraw() {
   try {
     const g = room.game, s = room.state;
     if (g === "ludo") {
+      const ids = Object.keys(s.players);
+      document.querySelectorAll(".ludo-player-card").forEach((c, i) => {
+        const id = ids[i], pl = room.players.find(p => p.id === id);
+        if ((s.missed && s.missed[id] >= 2) || (pl && pl.connected === false)) c.insertAdjacentHTML("beforeend", ' <span class="badge warn">😴 away</span>');
+        if (s.teams) { const t = s.teams.findIndex(x => x.includes(id)); c.insertAdjacentHTML("beforeend", ' <span class="badge">' + (t === 0 ? "Team A" : "Team B") + "</span>"); }
+      });
+      const rl = s.rules ? [!s.rules.needSix && "any roll leaves the yard", s.rules.doubleSix && "double-six bonus", s.rules.team && "team mode"].filter(Boolean).join(" · ") : "";
+      if (rl && $("gameContent") && !$("ludoRules")) $("gameContent").insertAdjacentHTML("afterbegin", '<p id="ludoRules" class="muted small" style="margin:0 0 6px">House rules: ' + rl + "</p>");
       const d = document.querySelector(".ludo-dice");
       if (d) { if (Date.now() - (window.__diceRoll || 0) < 900) d.classList.add("rolling"); if (!s.winner && !s.rolled && s.turnOrder[s.turn] === myId) { d.onclick = () => ludoRoll(); d.setAttribute("title", "Tap to roll"); } }
+    } else if (g === "car") {
+      const st = $("myCarStatus");
+      if (st && !$("tiltBtn")) st.insertAdjacentHTML("afterend", `<button id="tiltBtn" class="secondary" style="margin:6px 0" onclick="toggleTilt()">📱 ${tiltOn ? "Tilt steering: on" : "Tilt steering"}</button>`);
+    } else if (g === "cricket") {
+      const bar = document.querySelector(".stage-top > div:last-child");
+      if (bar && !bar.querySelector(".score-btn")) bar.insertAdjacentHTML("afterbegin", '<button class="icon-btn score-btn" onclick="showScorecard()" aria-label="Scorecard">📋</button>');
     } else if (g === "uno") {
       if (s.message && unoLog[0] !== s.message) { unoLog.unshift(s.message); unoLog.length = Math.min(unoLog.length, 5); }
       const box = $("gameContent"); if (box && unoLog.length) box.insertAdjacentHTML("beforeend", '<div class="uno-log"><b>Recent plays</b>' + unoLog.map(m => "<div>" + escapeHtml(m) + "</div>").join("") + "</div>");
     }
   } catch (e) {}
+}
+
+// ---------- cricket scorecard ----------
+function showScorecard() {
+  const s = room && room.state; if (!s || room.game !== "cricket") return;
+  const over = arr => { const o = []; for (let i = 0; i < arr.length; i += 6) o.push(arr.slice(i, i + 6)); return o; };
+  const inn = (t, label) => { const hist = s.overHistory[t] || []; if (!hist.length && s.battingTeam !== t) return ""; return `<div class="m-label" style="margin-top:10px">${label}: ${escapeHtml(s.teamNames[t])} ${s.runs[t]}/${s.wickets[t]}</div>` + (over(hist).map((o, i) => `<div class="result-series" style="text-align:left">Over ${i + 1}: ${o.map(b => `<b>${b}</b>`).join(" · ")}</div>`).join("") || '<p class="muted small">No balls yet.</p>'); };
+  const first = s.firstBat === undefined ? 0 : s.firstBat;
+  openModal("scorecard", `<div class="m-emoji">📋</div><h3>Scorecard</h3><p>${s.toss ? "🪙 " + escapeHtml(s.teamNames[s.toss.winner]) + " won the toss and chose to " + s.toss.choice + " · " : ""}${s.overs || 2} overs${s.target ? " · target " + s.target : ""}</p><div style="text-align:left;max-height:50vh;overflow:auto">${inn(first, "1st innings")}${inn(1 - first, "2nd innings")}</div><div class="m-actions" style="margin-top:12px"><button class="green" onclick="closeModal()">Close</button></div>`);
 }
 
 // ---------- emoji reactions ----------
@@ -183,6 +213,15 @@ function renderLobbyExtras() {
   const isHost = room.hostId === myId, n = room.players.length, t = room.target;
   const bot = $("botRow");
   if (bot) bot.innerHTML = isHost && room.botOk && n < t.size && room.phase === "lobby" ? `<button class="secondary" onclick="socket.emit('room:add-bot')">🤖 Add computer player</button>` : "";
+  const rr = $("rulesRow");
+  if (rr) {
+    const rules = room.rules || {}, keys = Object.keys(rules), LAB = { needSix: "Need a 6 to start", doubleSix: "Double-six bonus (12 steps)", team: "Team mode (4 players)", stack: "Stack +2 / +4", sevenZero: "7-0 swap", jumpIn: "Jump-in", challenge: "Challenge Wild +4", overs: "Overs" };
+    rr.innerHTML = keys.length && room.phase === "lobby" ? `<div class="m-label" style="margin-top:12px">${isHost ? "House rules" : "House rules (set by host)"}</div><div class="row">${keys.map(k => {
+      if (k === "overs") return `<span class="chip">${LAB[k]}: ${isHost ? [2, 5, 10, 20].map(o => `<button class="${o === rules[k] ? "green" : "secondary"}" style="min-height:32px;padding:2px 10px;margin:0 2px" onclick="socket.emit('room:rules',{overs:${o}})">${o}</button>`).join("") : "<b>" + rules[k] + "</b>"}</span>`;
+      const on = !!rules[k]; if (k === "team" && room.target.size !== 4) return "";
+      return isHost ? `<button class="${on ? "green" : "secondary"}" style="min-height:38px;padding:4px 12px;font-size:13px" onclick="socket.emit('room:rules',{${k}:${!on}})">${on ? "✓ " : ""}${LAB[k]}</button>` : `<span class="chip">${on ? "✓" : "✗"} ${LAB[k]}</span>`;
+    }).join("")}</div>` : "";
+  }
   const inv = $("inviteCard");
   if (inv) {
     const link = inviteLink();
@@ -190,6 +229,87 @@ function renderLobbyExtras() {
   }
 }
 socket.on("room:kicked", d => { leaveRoom(); toast((d && d.message) || "You were removed from the room."); });
+
+// ---------- spectator mode ----------
+let spectating = false;
+function spectateRoom() {
+  const c = ($("roomCode").value || "").trim();
+  if (!c) { toast("Type the room code you want to watch."); $("roomCode").focus(); return; }
+  socket.emit("room:spectate", { code: c });
+}
+socket.on("room:spectating", r => {
+  spectating = true; room = r;
+  $("connect").classList.add("hidden"); $("leaveBtn").hidden = false;
+  if (room.game) renderGame(); else showLobby();
+  spectatorBanner();
+});
+function spectatorBanner() {
+  let b = $("specBanner");
+  if (!spectating) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement("div"); b.id = "specBanner"; b.className = "mid-banner"; document.body.appendChild(b); }
+  b.hidden = false; b.textContent = "👀 You are watching this room. Leave and join with the code to play.";
+}
+const _leaveRoom = leaveRoom;
+leaveRoom = function () { if (spectating) { socket.emit("room:unspectate"); spectating = false; spectatorBanner(); } _leaveRoom(); };
+const _renderJoinRequests = renderJoinRequests;
+renderJoinRequests = function () { _renderJoinRequests(); spectatorBanner(); };
+
+// ---------- tilt steering (car) ----------
+let tiltOn = false, tiltLast = 0;
+function onTilt(e) {
+  const g = e.gamma; if (g == null || Date.now() - tiltLast < 420) return;
+  if (g < -14) { carLane("left"); tiltLast = Date.now(); } else if (g > 14) { carLane("right"); tiltLast = Date.now(); }
+}
+async function toggleTilt() {
+  if (tiltOn) { removeEventListener("deviceorientation", onTilt); tiltOn = false; toast("Tilt steering off"); return; }
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== "granted") return toast("Motion access was not allowed."); } } catch (e) {}
+  if (!("DeviceOrientationEvent" in window)) return toast("Tilt is not supported on this device.");
+  addEventListener("deviceorientation", onTilt); tiltOn = true; toast("Tilt your phone left or right to steer!");
+}
+
+// ---------- voice chat (WebRTC, peer to peer; the server only relays handshakes) ----------
+const voice = { on: false, stream: null, peers: {}, muted: false };
+const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+function voiceUI() { const b = $("voiceBtn"); if (b) b.textContent = voice.on ? (voice.muted ? "🔇 Mic muted" : "🎙️ Voice on") : "🎙️ Voice"; }
+async function toggleVoice() {
+  if (voice.on) { voiceStop(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Voice chat needs a modern browser with HTTPS.");
+  try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { return toast("Microphone access was not allowed."); }
+  voice.on = true; voice.muted = false; socket.emit("voice:join"); voiceUI(); toast("Voice chat on. Tap again to leave. Long-press the button to mute.");
+}
+function voiceStop() {
+  voice.on = false; socket.emit("voice:leave");
+  Object.keys(voice.peers).forEach(voiceDrop);
+  if (voice.stream) voice.stream.getTracks().forEach(t => t.stop()); voice.stream = null; voiceUI();
+}
+function voiceMute() { if (!voice.on) return; voice.muted = !voice.muted; voice.stream.getAudioTracks().forEach(t => t.enabled = !voice.muted); voiceUI(); }
+function voiceDrop(id) { const p = voice.peers[id]; if (!p) return; try { p.pc.close(); } catch (e) {} if (p.el) p.el.remove(); delete voice.peers[id]; }
+function voicePeer(id) {
+  if (voice.peers[id]) return voice.peers[id];
+  const pc = new RTCPeerConnection(ICE), el = document.createElement("audio"); el.autoplay = true; document.body.appendChild(el);
+  voice.stream.getTracks().forEach(t => pc.addTrack(t, voice.stream));
+  pc.ontrack = e => { el.srcObject = e.streams[0]; };
+  pc.onicecandidate = e => { if (e.candidate) socket.emit("voice:signal", { to: id, data: { ice: e.candidate } }); };
+  pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(pc.connectionState)) voiceDrop(id); };
+  return voice.peers[id] = { pc, el };
+}
+socket.on("voice:peer", async d => {                      // someone joined voice: we (already in voice) call them
+  if (!voice.on) return;
+  const p = voicePeer(d.id), offer = await p.pc.createOffer(); await p.pc.setLocalDescription(offer);
+  socket.emit("voice:signal", { to: d.id, data: { sdp: p.pc.localDescription } });
+});
+socket.on("voice:signal", async ({ from, data }) => {
+  if (!voice.on || !data) return;
+  const p = voicePeer(from);
+  try {
+    if (data.sdp) {
+      await p.pc.setRemoteDescription(data.sdp);
+      if (data.sdp.type === "offer") { const ans = await p.pc.createAnswer(); await p.pc.setLocalDescription(ans); socket.emit("voice:signal", { to: from, data: { sdp: p.pc.localDescription } }); }
+    } else if (data.ice) await p.pc.addIceCandidate(data.ice);
+  } catch (e) {}
+});
+socket.on("voice:gone", d => voiceDrop(d.id));
 
 // ---------- report a problem ----------
 function openReport() {
@@ -204,6 +324,7 @@ function sendReport() { const t = ($("reportText").value || "").trim(); if (!t) 
   const top = document.querySelector(".top-actions"); if (top) top.prepend(sb);
   const pb = document.createElement("button"); pb.className = "theme-btn"; pb.setAttribute("aria-label", "Your profile"); pb.textContent = profile.avatar; pb.id = "profileBtn"; pb.onclick = openProfile; if (top) top.prepend(pb);
   const gb = document.querySelector("#game .game-bar");
+  if (gb) { const vb = document.createElement("button"); vb.className = "ghost"; vb.id = "voiceBtn"; vb.textContent = "🎙️ Voice"; vb.onclick = toggleVoice; vb.oncontextmenu = e => { e.preventDefault(); voiceMute(); }; let lp; vb.onpointerdown = () => { lp = setTimeout(voiceMute, 650); }; vb.onpointerup = vb.onpointerleave = () => clearTimeout(lp); gb.appendChild(vb); }
   if (gb) { const hb = document.createElement("button"); hb.className = "ghost"; hb.textContent = "❓"; hb.setAttribute("aria-label", "How to play"); hb.onclick = () => showHowTo(currentGame); gb.appendChild(hb); }
   // invite link:  /?room=ABC123
   const code = new URLSearchParams(location.search).get("room");

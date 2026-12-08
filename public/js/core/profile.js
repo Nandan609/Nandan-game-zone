@@ -2,9 +2,9 @@
 const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
 const AV_COLORS = ["#5b7cff", "#e0475b", "#12a36b", "#f59e0b", "#8a5cff", "#0ea5a4", "#ec4899", "#64748b"];
 const readJson = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || "{}")); } catch (e) { return d; } };
-let profile = readJson("gameZoneProfile", { avatar: "😀", color: "#5b7cff" });
+let profile = readJson("gameZoneProfile", { avatar: "😀", color: "#5b7cff", skin: "classic" });
 let stats = readJson("gameZoneStats", { played: {}, wins: {}, streak: 0, best: 0 });
-const profilePayload = () => ({ avatar: profile.avatar, color: profile.color });
+const profilePayload = () => ({ avatar: profile.avatar, color: profile.color, skin: profile.skin });
 const saveProfile = () => localStorage.setItem("gameZoneProfile", JSON.stringify(profile));
 function recordResult(game, won) {
   stats.played[game] = (stats.played[game] || 0) + 1;
@@ -22,6 +22,7 @@ function openProfile() {
   openModal("profile", `<div class="m-emoji">${profile.avatar}</div><h3>Your profile</h3>
     <div class="m-label">Avatar</div><div class="av-grid">${AVATARS.map(a => `<button class="${a === profile.avatar ? "on" : ""}" onclick="pickAvatar('${a}')" aria-label="Avatar ${a}">${a}</button>`).join("")}</div>
     <div class="m-label">Colour</div><div class="col-grid">${AV_COLORS.map(c => `<button class="${c === profile.color ? "on" : ""}" style="background:${c}" onclick="pickColor('${c}')" aria-label="Colour ${c}"></button>`).join("")}</div>
+    <div class="m-label">Race car style</div><div class="col-grid">${[["classic", "🚗 Classic"], ["sport", "🏎️ Sport"], ["truck", "🚚 Truck"]].map(([k, l]) => `<button class="secondary${profile.skin === k ? " on" : ""}" style="width:auto;border-radius:12px;padding:0 14px;height:40px;border:3px solid ${profile.skin === k ? "var(--amber)" : "transparent"}" onclick="profile.skin='${k}';saveProfile();openProfile()">${l}</button>`).join("")}</div>
     <div class="prof-row"><span>🔊 Sound effects</span><button class="secondary sound-btn${sfx.muted ? " off" : ""}" onclick="sfx.toggle()" aria-label="Toggle sound"></button></div>
     <div class="prof-row"><span>🌙 Calm mode (fewer animations)</span><button class="secondary" onclick="toggleCalm()">${document.body.classList.contains("calm") ? "On" : "Off"}</button></div>
     <div class="prof-row"><span>🏏 Cricket light graphics</span><button class="secondary" onclick="toggleLite()">${lite ? "On" : "Off"}</button></div>

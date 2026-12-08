@@ -38,6 +38,28 @@ function registerReports(socket) {
     try { fs.mkdirSync(path.dirname(REPORTS), { recursive: true }); fs.appendFileSync(REPORTS, JSON.stringify(rec) + "\n"); } catch (e) { console.log("report:", rec); }
   });
 }
+// Voice chat signalling: the server only relays WebRTC handshakes between players of the same room.
+function registerVoice(socket) {
+  socket.on("voice:join", () => {
+    const room = getRoom(socket), pid = getPlayerId(socket);
+    if (!room || !room.players.has(pid)) return;
+    (room.voice ||= new Set()).add(pid);
+    for (const id of room.voice) { if (id === pid) continue; const p = room.players.get(id); if (p && p.socketId) io().to(p.socketId).emit("voice:peer", { id: pid }); }
+    socket.emit("voice:roster", { ids: [...room.voice].filter(i => i !== pid) });
+  });
+  socket.on("voice:leave", () => {
+    const room = getRoom(socket), pid = getPlayerId(socket);
+    if (!room || !room.voice) return;
+    room.voice.delete(pid);
+    io().to(room.code).emit("voice:gone", { id: pid });
+  });
+  socket.on("voice:signal", ({ to, data } = {}) => {
+    const room = getRoom(socket), pid = getPlayerId(socket);
+    if (!room || !room.voice || !room.voice.has(pid) || !mod.rateOk(socket, "voice", 200, 10000)) return;
+    const t = room.players.get(String(to));
+    if (t && t.socketId && room.voice.has(t.id)) io().to(t.socketId).emit("voice:signal", { from: pid, data });
+  });
+}
 const REACTIONS = ["👍","😂","😮","😡","🔥","👏","🎉","😭","❤️","🤯","GG","😎"];
 function registerReactions(socket) {
   socket.on("room:react", emoji => {
@@ -48,4 +70,4 @@ function registerReactions(socket) {
     io().to(room.code).emit("room:react", { pid, name: p.name, emoji });
   });
 }
-module.exports = { register(socket) { register(socket); registerReactions(socket); registerReports(socket); } };
+module.exports = { register(socket) { register(socket); registerReactions(socket); registerReports(socket); registerVoice(socket); } };

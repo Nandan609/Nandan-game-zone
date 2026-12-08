@@ -53,10 +53,11 @@ function stepIndex(s, steps) {
   return (((s.turn + s.dir * steps) % n) + n) % n;
 }
 function canPlay(s, id, card) {
-  if (s.winner) return false;
+  if (s.winner || s.challenge) return false;
+  if (s.pending > 0) return !!s.rules.stack && card.v === s.pendingType;     // house rule: stack +2 on +2, +4 on +4
   if (s.drawnId !== null && card.id !== s.drawnId) return false;
   if (card.c === "wild") {
-    if (card.v === "wild4") return !s.hands[id].some(x => x.c === s.color);   // only when no card of the colour
+    if (card.v === "wild4") return s.rules.challenge || !s.hands[id].some(x => x.c === s.color);   // only when no card of the colour (or challengeable)
     return true;
   }
   return card.c === s.color || card.v === s.top.v;
@@ -82,6 +83,7 @@ function playCard(room, id, cardId, color) {
 
   if (s.unoPending && s.unoPending.id !== id) s.unoPending = null;   // nobody caught them in time
   s.missed[id] = 0;
+  const hadColor = hand.some(x => x.c === s.color);                  // needed to judge a Wild Draw Four challenge
   hand.splice(hand.indexOf(card), 1);
   s.discard.push(card);
   s.top = card;
@@ -100,10 +102,24 @@ function playCard(room, id, cardId, color) {
     s.dir *= -1;
     if (s.order.length === 2) steps = 2;
     msg += " — direction reversed";
-  } else if (card.v === "draw2") { giveCards(s, victim, 2); steps = 2; msg += " — " + nameOf(room, victim) + " draws 2"; }
-  else if (card.v === "wild4") { giveCards(s, victim, 4); steps = 2; msg += " — " + nameOf(room, victim) + " draws 4"; }
+  } else if (card.v === "draw2") {
+    if (s.rules.stack) { s.pending += 2; s.pendingType = "draw2"; msg += " — " + nameOf(room, victim) + " must stack a Draw Two or draw " + s.pending; }
+    else { giveCards(s, victim, 2); steps = 2; msg += " — " + nameOf(room, victim) + " draws 2"; }
+  } else if (card.v === "wild4") {
+    if (s.rules.challenge) { s.challenge = { by: id, legal: !hadColor }; msg += " — " + nameOf(room, victim) + " may challenge!"; }
+    else if (s.rules.stack) { s.pending += 4; s.pendingType = "wild4"; msg += " — " + nameOf(room, victim) + " must stack a Wild Draw Four or draw " + s.pending; }
+    else { giveCards(s, victim, 4); steps = 2; msg += " — " + nameOf(room, victim) + " draws 4"; }
+  }
 
   if (hand.length === 0) return finishRound(room, id, msg);
+  if (s.rules.sevenZero && card.v === "7") {                          // house rule 7: swap hands (opponent with fewest cards)
+    const others = s.order.filter(o => o !== id).sort((a, b) => s.hands[a].length - s.hands[b].length);
+    if (others.length) { const t = others[0]; [s.hands[id], s.hands[t]] = [s.hands[t], s.hands[id]]; s.called[id] = s.called[t] = false; msg += " — swaps hands with " + nameOf(room, t); }
+  } else if (s.rules.sevenZero && card.v === "0" && s.order.length > 1) {   // house rule 0: everybody passes their hand along
+    const old = s.order.map(o => s.hands[o]);
+    s.order.forEach((o, i) => { s.hands[s.order[(((i + s.dir) % s.order.length) + s.order.length) % s.order.length]] = old[i]; s.called[o] = false; });
+    msg += " — all hands rotate";
+  }
   s.message = msg + ".";
   startTurn(room, stepIndex(s, steps));
   return null;
@@ -129,8 +145,26 @@ function finishRound(room, id, msg) {
   return null;
 }
 
+function resolveChallenge(room, yes) {
+  const s = room.state, c = s.challenge, victim = s.order[s.turn];
+  s.challenge = null;
+  if (yes) {
+    if (!c.legal) { giveCards(s, c.by, 4); s.message = "✅ Challenge won! " + nameOf(room, c.by) + " held a card of the colour and draws 4."; startTurn(room, s.turn); }
+    else { giveCards(s, victim, 6); s.message = "❌ Challenge failed. " + nameOf(room, victim) + " draws 6."; startTurn(room, stepIndex(s, 1)); }
+  } else { giveCards(s, victim, 4); s.message = nameOf(room, victim) + " accepts and draws 4."; startTurn(room, stepIndex(s, 1)); }
+  return null;
+}
+
 function drawAction(room, id) {
   const s = room.state;
+  if (s.challenge) return resolveChallenge(room, false);
+  if (s.pending > 0) {
+    giveCards(s, id, s.pending);
+    s.message = nameOf(room, id) + " draws " + s.pending + " cards.";
+    s.pending = 0; s.pendingType = null; s.missed[id] = 0;
+    startTurn(room, stepIndex(s, 1));
+    return null;
+  }
   if (s.drawnId !== null) return "You already drew. Play that card or press Keep.";
   if (s.unoPending && s.unoPending.id !== id) s.unoPending = null;
   s.missed[id] = 0;
@@ -172,6 +206,8 @@ module.exports = {
     const s = {
       order: ids, turn: 0, dir: 1, hands, called, missed, draw, discard: [top], top, color: top.c,
       drawnId: null, unoPending: null, winner: null, roundPoints: 0, lastPlay: null,
+      rules: Object.assign({ stack: false, sevenZero: false, jumpIn: false, challenge: false }, (room.rules || {}).uno),
+      pending: 0, pendingType: null, challenge: null,
       message: "Match starts! " + nameOf(room, ids[0]) + " goes first.", deadline: 0, timerMs: TIME.turn
     };
     room.state = s;
@@ -192,6 +228,7 @@ module.exports = {
       me: viewerId && s.hands[viewerId] ? s.hands[viewerId] : [],
       turn: s.turn, turnId: s.order[s.turn], dir: s.dir, color: s.color, top: s.top,
       drawCount: s.draw.length, drawnId: s.drawnId,
+      rules: s.rules, pending: s.pending, pendingType: s.pendingType, challenge: s.challenge ? { by: s.challenge.by } : null,
       unoPending: s.unoPending ? s.unoPending.id : null,
       winner: s.winner, roundPoints: s.roundPoints, lastPlay: s.lastPlay,
       message: s.message, deadline: s.deadline, timerMs: s.timerMs
@@ -211,8 +248,28 @@ module.exports = {
       if (g.s.order[g.s.turn] !== g.id) { sendError(socket, "Wait for your turn."); return false; }
       return true;
     };
+    socket.on("uno:challenge", ({ yes } = {}) => {
+      const g = guard(); if (!g || !myTurn(g)) return;
+      if (!g.s.challenge) return sendError(socket, "There is nothing to challenge.");
+      resolveChallenge(g.room, !!yes);
+      emitRoom(g.room);
+    });
+    // house rule "jump-in": play an identical card (same colour and value) out of turn
+    socket.on("uno:jump", ({ cardId } = {}) => {
+      const g = guard(); if (!g || g.s.winner) return;
+      const s = g.s, card = s.hands[g.id].find(c => c.id === Number(cardId));
+      if (!s.rules.jumpIn) return sendError(socket, "Jump-in is not enabled in this room.");
+      if (!card || card.c === "wild" || card.c !== s.top.c || card.v !== s.top.v) return sendError(socket, "Jump in only with an identical card.");
+      if (s.challenge || s.pending > 0 || s.drawnId !== null || s.order[s.turn] === g.id) return sendError(socket, "You cannot jump in right now.");
+      const old = s.turn; s.turn = s.order.indexOf(g.id);
+      const err = playCard(g.room, g.id, card.id, undefined);
+      if (err) { s.turn = old; return sendError(socket, err); }
+      s.message = "⚡ JUMP-IN! " + s.message;
+      emitRoom(g.room);
+    });
     socket.on("uno:play", ({ cardId, color } = {}) => {
       const g = guard(); if (!g || !myTurn(g)) return;
+      if (g.s.challenge) return sendError(socket, "Challenge the Wild Draw Four or press Draw to accept it.");
       const err = playCard(g.room, g.id, Number(cardId), color);
       if (err) return sendError(socket, err);
       emitRoom(g.room);
@@ -258,6 +315,9 @@ module.exports = {
     if (s.drawnId !== null) {
       s.message = "⏱ " + nameOf(room, id) + " ran out of time and kept the card.";
       startTurn(room, stepIndex(s, 1));
+    } else if (s.challenge || s.pending > 0) {
+      drawAction(room, id);
+      s.message = "⏱ " + nameOf(room, id) + " ran out of time. " + s.message;
     } else {
       if (s.unoPending && s.unoPending.id !== id) s.unoPending = null;
       const card = drawOne(s);

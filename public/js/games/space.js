@@ -14,7 +14,7 @@ function renderSpace(s) {
 
       <p>
         Team score: <b id="spaceTeamScore">0</b>
-        · Use A/D or arrow keys and Space to shoot.
+        · Use A/D or arrow keys and Space to shoot. Catch ⚡ rapid fire, 🛡️ shields and ❤️ lives. Bosses arrive at waves.
       </p>
 
       <div class="row" style="justify-content:center">
@@ -33,7 +33,7 @@ function renderSpace(s) {
 
       return `
         <span class="player">
-          ${escapeHtml(n)}: ❤️ ${p.health} · ⭐ ${p.score}
+          ${escapeHtml(n)}: ❤️ ${p.health}${p.shield ? " 🛡️" : ""}${p.rapid > s.frame ? " ⚡" : ""} · ⭐ ${p.score}
         </span>
       `;
     }).join("");
@@ -71,6 +71,19 @@ function drawSpace(s) {
     x.fillText("👾", e.x - 10, e.y + 5);
   }
 
+  // power-ups
+  for (const d of (s.drops || [])) {
+    x.font = "20px Arial"; x.fillText({ rapid: "⚡", shield: "🛡️", heart: "❤️" }[d.type] || "⭐", d.x - 10, d.y + 6);
+  }
+  // boss and its shots
+  if (s.boss) {
+    const b = s.boss;
+    x.font = "44px Arial"; x.fillText("👹", b.x - 24, b.y + 14);
+    x.fillStyle = "#0008"; x.fillRect(60, 8, 240, 10); x.fillStyle = b.hp / b.max > .4 ? "#f43f5e" : "#f59e0b"; x.fillRect(60, 8, 240 * Math.max(0, b.hp) / b.max, 10);
+    x.fillStyle = "#fff"; x.font = "bold 10px Arial"; x.fillText("BOSS", 28, 17);
+  }
+  x.fillStyle = "#fb923c";
+  for (const e of (s.ebullets || [])) { x.beginPath(); x.arc(e.x, e.y, 5, 0, 7); x.fill(); }
   for (const [id, p] of Object.entries(s.players)) {
     if (!p.alive) continue;
 
@@ -82,6 +95,8 @@ function drawSpace(s) {
     x.lineTo(p.x + 14, 458);
     x.fill();
 
+    if (p.shield) { x.strokeStyle = "#38bdf8"; x.lineWidth = 3; x.beginPath(); x.arc(p.x, 448, 22, 0, 7); x.stroke(); }
+    if (p.rapid > s.frame) { x.fillStyle = "#fde04755"; x.beginPath(); x.arc(p.x, 448, 26, 0, 7); x.fill(); }
     x.fillStyle = "#fde047";
 
     p.bullets.forEach(b => {

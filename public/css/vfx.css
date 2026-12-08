@@ -83,3 +83,4 @@ body.calm *,body.calm *::before,body.calm *::after{animation:none!important;tran
 @keyframes diceRoll{0%{transform:rotate(0) scale(.6)}25%{transform:rotate(200deg) scale(1.2)}55%{transform:rotate(420deg) scale(.9)}100%{transform:rotate(720deg) scale(1)}}
 #boostBar button.on{outline:3px solid var(--amber)}
 .uno-log{margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:13px;color:var(--muted)}.uno-log div{padding:2px 0}.uno-log div:first-child{color:var(--text);font-weight:700}
+.mid-banner{position:fixed;top:max(66px,calc(env(safe-area-inset-top) + 58px));left:50%;transform:translateX(-50%);z-index:45;max-width:min(94vw,520px);padding:10px 16px;border-radius:14px;background:var(--card);border:1px solid var(--amber);box-shadow:0 12px 30px var(--sh);font-weight:700;font-size:14px;text-align:center}.mid-banner[hidden]{display:none}

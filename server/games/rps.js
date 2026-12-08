@@ -23,6 +23,9 @@ module.exports = {
       round: 1,
       moves: {},
       results: null,
+      wins: {},
+      target: 2,            // first to this many round wins takes the match (best of 3)
+      matchWinner: null,
       message: "Everyone choose Rock, Paper or Scissors."
     };
   }
@@ -78,11 +81,24 @@ module.exports = {
           .filter(Boolean)
       };
 
+      const st = room.state;
+      for (const id of winners) st.wins[id] = (st.wins[id] || 0) + 1;
+      const champ = winners.find(id => st.wins[id] >= st.target);
+      if (champ) st.matchWinner = champ;
       room.state.message = room.state.results.winners.length
         ? "Round complete! Winner: " + room.state.results.winners.join(", ")
         : "Round complete! It's a draw.";
     }
 
+    emitRoom(room);
+  });
+
+  // host picks how many round wins take the match: 1 (single round), 2 (best of 3) or 3 (best of 5)
+  socket.on("rps:series", n => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "rps" || room.hostId !== getPlayerId(socket)) return;
+    if (![1, 2, 3].includes(Number(n))) return;
+    room.state.target = Number(n); room.state.wins = {}; room.state.matchWinner = null;
     emitRoom(room);
   });
 
@@ -96,6 +112,7 @@ module.exports = {
       return sendError(socket, "Only the host can start the next round.");
     }
 
+    if (room.state.matchWinner) { room.state.wins = {}; room.state.matchWinner = null; room.state.round = 0; }
     room.state.round++;
     room.state.moves = {};
     room.state.results = null;

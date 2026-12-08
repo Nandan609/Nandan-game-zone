@@ -73,7 +73,10 @@ function drawCar(s) {
     const xx = 82 + carVis[id] * 65, y = Y(p.distance);
     if (y < -60 || y > 500) continue;
     x.globalAlpha = p.eliminated ? 0.35 : 1;
-    x.fillStyle = p.color; x.fillRect(xx - 13, y, 26, 48);
+    const sk = p.skin || "classic";
+    if (sk === "truck") { x.fillStyle = "#475569"; x.fillRect(xx - 14, y + 20, 28, 30); x.fillStyle = p.color; x.fillRect(xx - 14, y, 28, 22); }
+    else if (sk === "sport") { x.fillStyle = p.color; x.fillRect(xx - 10, y, 20, 48); x.fillRect(xx - 15, y + 40, 30, 5); x.fillStyle = "#fff6"; x.fillRect(xx - 1, y + 2, 2, 44); }
+    else { x.fillStyle = p.color; x.fillRect(xx - 13, y, 26, 48); }
     x.fillStyle = "#dbeafe"; x.fillRect(xx - 8, y + 7, 16, 10);
     x.fillStyle = "#111827"; x.fillRect(xx - 17, y + 7, 4, 10); x.fillRect(xx + 13, y + 7, 4, 10);
     if (id === myId) { x.strokeStyle = "#fff"; x.lineWidth = 2; x.strokeRect(xx - 17, y - 3, 34, 54); }

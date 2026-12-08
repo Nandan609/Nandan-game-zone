@@ -37,7 +37,7 @@ module.exports = {
           collisions: 0,
           eliminated: false,
           collisionCooldownUntil: 0,
-          color: ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i],
+          color: (room.players.get(id) || {}).color || ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i], skin: (room.players.get(id) || {}).skin || "classic",
           gas: false,
           brake: false
         }])
@@ -209,7 +209,7 @@ module.exports = {
     const start = Math.max(0, Math.min(...Object.values(s.players).map(p => p.distance)) - 40);
     s.players[id] = {
       lane, speed: 0, distance: Math.max(0, start), finished: false, place: null, collisions: 0,
-      eliminated: false, collisionCooldownUntil: 0, color: colors[lane] || colors[0], gas: false, brake: false
+      eliminated: false, collisionCooldownUntil: 0, color: (room.players.get(id) || {}).color || colors[lane] || colors[0], skin: (room.players.get(id) || {}).skin || "classic", gas: false, brake: false
     };
     s.message = "A new racer joined the race!";
   },

@@ -9,10 +9,14 @@ function unoCard(c, extra = "", attrs = "") {
   const f = unoFace(c);
   return `<button type="button" class="uno-card c-${c.c} ${extra}" ${attrs} aria-label="${c.c} ${c.v}"><span class="tl">${f}</span><span class="mid"><b>${f}</b></span><span class="br">${f}</span></button>`;
 }
+function unoJumpable(s, c) {            // house rule: identical card out of turn
+  return !!(s.rules && s.rules.jumpIn && !s.winner && s.turnId !== myId && !s.challenge && !(s.pending > 0) && s.drawnId === null && c.c !== "wild" && c.c === s.top.c && c.v === s.top.v);
+}
 function unoCanPlay(s, c) {
-  if (s.winner) return false;
+  if (s.winner || s.challenge) return false;
+  if (s.pending > 0) return !!(s.rules && s.rules.stack) && c.v === s.pendingType;
   if (s.drawnId !== null && c.id !== s.drawnId) return false;
-  if (c.c === "wild") return c.v !== "wild4" || !s.me.some(x => x.c === s.color);
+  if (c.c === "wild") return c.v !== "wild4" || (s.rules && s.rules.challenge) || !s.me.some(x => x.c === s.color);
   return c.c === s.color || c.v === s.top.v;
 }
 
@@ -32,7 +36,8 @@ function renderUno(s) {
       <small>${p.count} card${p.count === 1 ? "" : "s"}${p.away ? " · away" : ""}</small></div>`).join("");
 
   const fresh = s.lastPlay && s.lastPlay.n !== unoLastPlayN;
-  const canDraw = isMine && s.drawnId === null;
+  const canDraw = isMine && s.drawnId === null && !s.challenge;
+  const rulesTxt = s.rules ? [s.rules.stack && "stack +2/+4", s.rules.sevenZero && "7-0 swap", s.rules.jumpIn && "jump-in", s.rules.challenge && "challenge +4"].filter(Boolean).join(" · ") : "";
   const showUno = mePl && mePl.count <= 2 && !mePl.called && !s.winner;
   const urgent = s.unoPending === myId;
   const catchTarget = s.unoPending && s.unoPending !== myId ? s.order.find(p => p.id === s.unoPending) : null;
@@ -41,20 +46,23 @@ function renderUno(s) {
   let html = `<div class="uno-table">
     <div class="uno-opps">${opps}</div>
     <div class="uno-center">
-      <button type="button" class="uno-card back draw${canDraw ? " glow" : ""}" onclick="unoDraw()" ${canDraw ? "" : "disabled"} aria-label="Draw a card"><span class="mid"><b>UNO</b></span><small>${s.drawCount}</small></button>
+      <button type="button" class="uno-card back draw${canDraw ? " glow" : ""}" onclick="unoDraw()" ${canDraw ? "" : "disabled"} aria-label="Draw a card"><span class="mid"><b>UNO</b></span><small>${s.pending > 0 ? "+" + s.pending : s.drawCount}</small></button>
       ${unoCard(s.top, fresh ? "fresh" : "", "disabled")}
       <div class="uno-dir"><span class="big">${s.dir === 1 ? "↻" : "↺"}</span><span class="dot col-${s.color}"></span><span>${UNO_COLORS[s.color]}</span></div>
     </div>
     ${s.winner ? "" : turnTimer(s.deadline, s.timerMs)}
-    <div class="uno-status${isMine ? " mine" : ""}">${s.winner ? "" : isMine ? (s.drawnId !== null ? "You drew a playable card. Play it or keep it." : "Your turn! Play a card or draw.") : "Waiting for " + escapeHtml(turnPl ? turnPl.name : "player") + "…"}</div>
+    <div class="uno-status${isMine ? " mine" : ""}">${s.winner ? "" : isMine && s.challenge ? "Challenge the Wild Draw Four or accept the cards." : isMine && s.pending > 0 ? "Stack a " + (s.pendingType === "wild4" ? "Wild Draw Four" : "Draw Two") + " or draw " + s.pending + " cards." : isMine ? (s.drawnId !== null ? "You drew a playable card. Play it or keep it." : "Your turn! Play a card or draw.") : "Waiting for " + escapeHtml(turnPl ? turnPl.name : "player") + "…"}</div>
     <div class="uno-hint">${escapeHtml(s.message || "")}</div>
+    ${rulesTxt ? `<div class="uno-hint">House rules: ${rulesTxt}</div>` : ""}
     ${s.winner ? "" : hostPower(s.turnId, turnPl ? turnPl.name : "")}
     <div class="uno-actions">
       ${showUno ? `<button class="uno-btn${urgent ? " urgent" : ""}" onclick="unoCall()">UNO!</button>` : ""}
       ${catchTarget ? `<button class="red" onclick="unoCatch()">🚨 Catch ${escapeHtml(catchTarget.name)}!</button>` : ""}
       ${isMine && s.drawnId !== null ? '<button class="secondary" onclick="unoKeep()">Keep card</button>' : ""}
+      ${isMine && s.challenge ? '<button class="red" onclick="socket.emit(\'uno:challenge\',{yes:true})">⚖️ Challenge</button><button class="secondary" onclick="unoDraw()">Accept +4</button>' : ""}
+      ${isMine && s.pending > 0 && !s.challenge ? `<button class="secondary" onclick="unoDraw()">Draw ${s.pending}</button>` : ""}
     </div>
-    <div class="uno-hand mine">${hand.map(c => unoCard(c, (isMine ? (unoCanPlay(s, c) ? "ok" : "dim") : "") + (unoPrevHand.size && !unoPrevHand.has(c.id) ? " new" : ""), `onclick="unoTap(${c.id})"`)).join("")}</div>
+    <div class="uno-hand mine">${hand.map(c => unoCard(c, (isMine ? (unoCanPlay(s, c) ? "ok" : "dim") : (unoJumpable(s, c) ? "ok" : "")) + (unoPrevHand.size && !unoPrevHand.has(c.id) ? " new" : ""), `onclick="unoTap(${c.id})"`)).join("")}</div>
     <div class="uno-hint">${hand.length} card${hand.length === 1 ? "" : "s"} in your hand</div>`;
 
   if (s.winner) {
@@ -78,7 +86,8 @@ function unoTap(id) {
   const s = room && room.state; if (!s) return;
   const c = s.me.find(x => x.id === id); if (!c) return;
   if (s.winner) return toast("The round is over.");
-  if (s.turnId !== myId) return toast("Wait for your turn.");
+  if (s.turnId !== myId) { if (unoJumpable(s, c)) return socket.emit("uno:jump", { cardId: id }); return toast("Wait for your turn."); }
+  if (s.challenge) return toast("Challenge the Wild Draw Four, or press Accept.");
   if (!unoCanPlay(s, c)) {
     if (s.drawnId !== null && c.id !== s.drawnId) return toast("You can only play the card you just drew, or keep it.");
     return toast(c.v === "wild4" ? "Wild Draw Four only when you have no card of the current colour." : "That card does not match the colour or number.");

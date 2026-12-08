@@ -126,5 +126,27 @@ Note: if any player leaves during a match, the match still ends for everyone (un
 3. Mount a persistent disk at `DATA_DIR` so rooms and reports survive restarts.
 4. Set `ADMIN_KEY` to enable `/admin`.
 
-### Not built yet
-Accounts and Google login (you asked to skip), Redis-based multi-server rooms, Space power-ups and boss waves, Ludo optional rules and "away" badge, UNO house rules (stacking, 7-0, jump-in, challenge), Cricket toss / overs selector / scorecard / bot substitutes, tilt controls and car skins, Rock Paper Scissors best-of series, voice chat, full translation of in-game messages, QR code works only online (uses api.qrserver.com).
+## v4.1 — the rest of the list
+
+**House rules (host picks them in the lobby)**
+- **Ludo:** need-a-6-to-start on/off, double-six bonus (second six in a row moves 12 steps), team mode for 4 players (opposite corners are partners, no capturing partners, team wins together). "😴 away" badge for players who time out or disconnect.
+- **UNO:** stack +2 on +2 and +4 on +4, 7-0 swap (7 swaps with the player holding the fewest cards, 0 passes every hand along), jump-in with an identical card out of turn, challenge Wild Draw Four (wrong challenge: you draw 6; correct challenge: the player draws 4).
+- **Cricket:** overs selector (2, 5, 10, 20), automatic toss, scorecard with ball-by-ball history (📋 button). If a player leaves and a team runs out, a **computer substitute** takes over. Cricket can also be played against the computer.
+
+**Games**
+- **Space Shooter:** power-ups (⚡ rapid triple shot, 🛡️ shield, ❤️ extra life), three boss waves with their own bullets, shared team score and a "best team score" kept on the device.
+- **Rock Paper Scissors:** match series (single round, best of 3, best of 5) with a running score and a match-winner screen.
+- **Car Racing:** car styles (Classic, Sport, Truck) and your profile colour on the track, plus 📱 **tilt steering** (iPhones ask for motion permission).
+
+**Rooms**
+- **Spectator mode:** type a room code and press "Watch a room". Spectators see the public view (no hidden hands) and can leave any time. Up to 20 per room.
+- **Voice chat:** 🎙️ button in every game (peer to peer WebRTC, the server only relays handshakes). Long-press the button to mute. Needs HTTPS and works best with up to 4 to 5 people.
+
+### Test notes
+Server logic was tested with simulated sockets (solo games, computers, rematch, moderation, rate limits, persistence, all house rules, cricket substitute, space bosses, spectators, voice relay). Screens were tested in a simulated browser. **Not tested on real devices:** voice chat audio, tilt steering, sound, vibration, the installable app, and the 3D cricket on low-end phones.
+
+### Still not built
+- Accounts and Google login (you asked to skip).
+- Rooms shared across several servers (needs Redis). A single server is fine for friends and small crowds.
+- Full translation of in-game messages (the main screens are translated into Hindi and Telugu).
+- A computer player for Car Racing, Space Shooter and Candy Crush (they are solo-friendly instead).
