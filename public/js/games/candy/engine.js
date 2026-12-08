@@ -172,6 +172,19 @@
         spawn.set(k, { t: this.g[r][c].t, s: "w", l: 0, f: 0 });
         rs.forEach(run => run.cells.forEach(([a, b]) => taken.add(key(a, b))));
       }
+      // A solid 2x2 square creates a wrapped candy (the square-match power).
+      // Prefer the candy the player moved into the square; otherwise use its lower-right cell.
+      for (let r = 0; r < H - 1; r++) for (let c = 0; c < W - 1; c++) {
+        const square = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
+        const cells = square.map(([a, b]) => this.cell(a, b));
+        if (!cells.every(x => x && x.t >= 0 && x.t === cells[0].t)) continue;
+        if (square.some(([a, b]) => taken.has(key(a, b)))) continue;
+        const [sr, sc] = pick(square);
+        spawn.set(key(sr, sc), { t: cells[0].t, s: "w", l: 0, f: 0 });
+        square.forEach(([a, b]) => { const k = key(a, b); clear.add(k); taken.add(k); });
+      }
+      // Four in a straight line creates a stripe: horizontal match -> vertical blast,
+      // vertical match -> horizontal blast (as in Candy Crush).
       for (const run of runs) if (run.cells.length === 4 && !run.cells.some(([a, b]) => taken.has(key(a, b)))) {
         const [r, c] = pick(run.cells);
         spawn.set(key(r, c), { t: run.t, s: run.dir === "h" ? "v" : "h", l: 0, f: 0 });
