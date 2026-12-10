@@ -237,7 +237,7 @@ module.exports = {
         }
         }
       }
-    }
+    
     const angleByShot = { left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 };
     outcome = outcome || { runs: 0, text: "Dot ball." };
     outcome.animation = {
