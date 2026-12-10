@@ -147,3 +147,34 @@ html[data-theme=light] .cricket-control-panel{background:#fff;border-color:#d6dc
 .mark.x{background:#2f6bff}
 .mark.o{background:#ff9a1f;color:#3a2200}
 .dots-anim:after{content:"";animation:dots 1.4s steps(4) infinite}
+
+/* ---- Fielding tags, umpire signal badge, risky run, DRS (third umpire) ---- */
+.cricket-tag{position:absolute;left:50%;top:46%;transform:translateX(-50%);z-index:5;max-width:90%;text-align:center;background:#050d1be6;color:#fff;border:1.5px solid #ffd23f;border-radius:999px;padding:7px 14px;font:800 clamp(11px,2.8vw,14px) system-ui,sans-serif;letter-spacing:.03em;pointer-events:none;animation:cricketTag 2.6s ease-out forwards}
+@keyframes cricketTag{0%{opacity:0;transform:translate(-50%,10px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+.ump-badge{position:absolute;left:10px;top:58px;z-index:5;display:flex;flex-direction:column;gap:2px;background:#050d1bee;border-left:4px solid #ef4444;border-radius:8px;padding:6px 12px;color:#fff;pointer-events:none;animation:cricketTag 3.4s ease-out forwards}
+.ump-badge span{font:800 9px system-ui,sans-serif;letter-spacing:.18em;color:#9fb4ff}
+.ump-badge b{font:900 clamp(16px,4vw,22px) system-ui,sans-serif}
+.risk-btn{position:absolute;z-index:4;right:10px;bottom:126px;min-height:34px;margin:0;padding:6px 12px;font-size:11px;font-weight:800;letter-spacing:.04em;border-radius:999px;background:#050d1bd9;color:#fff;border:1.5px solid #ffffff4d;box-shadow:none}
+.risk-btn.on{background:linear-gradient(135deg,#ef4444,#f97316);border-color:#fff}
+.cricket-adv .risk-btn{position:static;display:block;width:100%;margin:10px 0 0;border-radius:10px}
+.drs-bar{position:absolute;z-index:6;top:58px;left:50%;transform:translateX(-50%);width:min(92%,420px);display:flex;flex-direction:column;align-items:center;gap:6px;background:#050d1bf2;border:2px solid #ef4444;border-radius:14px;padding:10px 14px 14px;overflow:hidden;color:#fff;text-align:center;animation:cricketPulse 1s infinite}
+.drs-t{font:900 13px system-ui,sans-serif;letter-spacing:.08em;color:#fca5a5}
+.drs-bar small{font:700 12px system-ui,sans-serif;color:#cbd5e1}
+.drs-btn{margin:0;min-height:42px;padding:8px 16px;font-weight:900;font-size:13px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;border:2px solid #fff8;border-radius:10px}
+.drs-bar i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:#ef4444;transform-origin:left;animation:drsCount linear forwards}
+@keyframes drsCount{to{transform:scaleX(0)}}
+.drs-panel{position:absolute;z-index:7;top:56px;right:10px;width:min(250px,62%);background:#050d1bf5;border:2px solid #7dd3fc;border-radius:14px;padding:8px 10px 10px;color:#fff;pointer-events:none;box-shadow:0 10px 30px #000a;animation:drsOut .4s forwards}
+@keyframes drsOut{to{opacity:0;transform:translateY(-8px)}}
+.drs-h{font:900 10px system-ui,sans-serif;letter-spacing:.14em;color:#7dd3fc;margin-bottom:4px}
+.drs-svg{width:100%;height:auto;max-height:170px;display:block}
+.drs-a{stroke-dasharray:400;stroke-dashoffset:400;animation:drsDraw .8s forwards}
+.drs-a[stroke-dasharray="4 3"]{stroke-dasharray:4 3;stroke-dashoffset:0;opacity:0;animation:drsShow .01s forwards}
+.drs-p{opacity:0;animation:drsShow .01s forwards}
+@keyframes drsDraw{to{stroke-dashoffset:0}}
+@keyframes drsShow{to{opacity:1}}
+.drs-panel ul{list-style:none;margin:6px 0 0;padding:0;font:800 11px system-ui,sans-serif;letter-spacing:.04em}
+.drs-panel li{opacity:0;animation:drsShow .3s forwards;padding:2px 0;border-bottom:1px solid #ffffff1f}
+.drs-v{opacity:0;animation:drsShow .3s forwards;text-align:center;margin-top:8px}
+.drs-v .v{display:block;font:900 22px system-ui,sans-serif;padding:6px;border-radius:8px}
+.drs-v .ok{background:#16a34a}.drs-v .bad{background:#dc2626}.drs-v .call{background:#d97706}
+@media(max-width:560px){.drs-panel{top:auto;bottom:66px;right:8px;width:56%}.risk-btn{bottom:176px}.ump-badge{top:52px}}

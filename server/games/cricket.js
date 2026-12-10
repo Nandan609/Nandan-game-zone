@@ -49,13 +49,51 @@ module.exports = {
       result: null,
       overHistory: [[], []],
       milestones: { 50: false, 100: false },
-      lastShotAt: 0
+      lastShotAt: 0,
+      reviewsLeft: [2, 2],     // DRS reviews each team has
+      review: null,            // { open, until, kind, team } while a wicket can still be reviewed
+      _drs: null               // private: pre-decided third-umpire verdict (hidden from clients by view())
     };
   }
   },
 
+  // Clients never see the hidden third-umpire verdict.
+  view(room) {
+    const { _drs, ...rest } = room.state || {};
+    return rest;
+  },
+
   register(socket, ctx) {
     const { io, rooms, getRoom, getPlayerId, sendError, emitRoom } = ctx;
+  // Innings-end / match-end checks. Called right after a ball, or after the DRS window closes.
+  function settle(room) {
+    const s = room.state;
+    if (!s || s.result) return;
+    s.review = null; s._drs = null;
+    const inningsDone = s.balls >= s.totalBalls || s.wickets[s.battingTeam] >= 10;
+    if (s.innings === 2 && s.target !== null && s.runs[s.battingTeam] >= s.target) {
+      s.result = `${s.teamNames[s.battingTeam]} win by ${10 - s.wickets[s.battingTeam]} wickets!`;
+      s.lastEvent += " MATCH WON!";
+    } else if (inningsDone) {
+      if (s.innings === 1) {
+        s.target = s.runs[s.firstBat] + 1;
+        s.innings = 2;
+        s.battingTeam = 1 - s.firstBat;
+        s.balls = 0;
+        s.pendingDelivery = false;
+        s.freeHit = false;
+        s.milestones = { 50: false, 100: false };
+        s.lastDelivery = null;
+        s.lastEvent += ` INNINGS BREAK! ${s.teamNames[s.battingTeam]} need ${s.target} runs.`;
+      } else {
+        const a = s.runs[0], b = s.runs[1];
+        s.result = a === b ? "Match tied!" : `${s.teamNames[a > b ? 0 : 1]} win the match!`;
+        s.lastEvent += " FULL TIME!";
+      }
+    }
+    emitRoom(room);
+  }
+
   // CRICKET: every team names itself (the opposite team names theirs).
   socket.on("cricket:team-name", data => {
     const room = getRoom(socket);
@@ -91,6 +129,7 @@ module.exports = {
     const s = room.state;
     const bowlingTeam = 1 - s.battingTeam;
     if (!s.teams[bowlingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the bowling team can choose the delivery.");
+    if (s.review && s.review.open) return sendError(socket, "Umpire is checking the last decision. Wait for it.");
     if (s.pendingDelivery) return sendError(socket, "The bowler has already delivered this ball.");
     const styles = ["fast", "off-spin", "leg-spin", "swing", "yorker", "bouncer", "good-length"];
     const lines = ["leg", "middle", "off"];
@@ -123,6 +162,7 @@ module.exports = {
     const directions = ["defend", "straight", "cover", "pull", "loft", "left", "right", "back"];
     const direction = directions.includes(shot?.direction) ? shot.direction : "straight";
     const power = Math.max(1, Math.min(100, Number(shot?.power) || 65));
+    const risky = !!shot?.risky;   // go for the extra run: more runs, more run-out danger
     const timing = Math.max(0, Math.min(100, Number(shot?.timing) || 55));
     const delivery = s.lastDelivery || { style: "fast", pace: 70, line: "middle", length: "good" };
     const pace = delivery.pace;
@@ -154,8 +194,9 @@ module.exports = {
     if (!outcome && roll < wicketChance) {
       const lbw = ["yorker", "full", "good"].includes(delivery.length) && delivery.line === "middle" && Math.random() < 0.32;
       const caught = attack && timing < 75 && Math.random() < 0.58;
-      outcome = { runs: 0, wicket: true, dismissal: lbw ? "lbw" : caught ? "caught" : "bowled",
-        text: lbw ? "LBW! Trapped right in front!" : caught ? "CAUGHT! A sharp catch in the deep!" : "BOWLED! The stumps are shattered!" };
+      const cb = caught && ["straight", "defend", "back"].includes(direction) && Math.random() < 0.4;   // returns to the bowler
+      outcome = { runs: 0, wicket: true, dismissal: lbw ? "lbw" : cb ? "caught-bowled" : caught ? "caught" : "bowled",
+        text: lbw ? "LBW! Trapped right in front!" : cb ? "CAUGHT AND BOWLED! The bowler takes a sharp return catch!" : caught ? "CAUGHT! A sharp catch in the deep!" : "BOWLED! The stumps are shattered!" };
     } else if (!outcome && (direction === "defend" || power < 20)) {
       outcome = { runs: timing >= 62 && Math.random() < 0.3 ? 1 : 0, text: "Solid defensive stroke." };
     } else if (!outcome) {
@@ -166,14 +207,34 @@ module.exports = {
       } else if (timing >= 60 && power >= 43 && Math.random() < boundaryChance) {
         outcome = { runs: 4, text: "FOUR! Races away to the boundary!" };
       } else {
-        const max = timing >= 70 ? 3 : 2;
+        const max = (timing >= 70 ? 3 : 2) + (risky ? 1 : 0);
         const runs = Math.floor(Math.random() * (max + 1));
         outcome = { runs, text: runs ? `Well played! ${runs} run${runs > 1 ? "s" : ""}.` : "Dot ball. Good fielding." };
         outcome.running = runs;
-        // every run is a risk: longer runs and weaker timing are more dangerous
-        if (runs && Math.random() < [0, 0.05, 0.11, 0.2][runs] * (timing >= 80 ? 0.6 : 1)) {
-          outcome = { runs: runs - 1, running: runs, wicket: true, dismissal: "run-out",
-            text: `RUN OUT! Beaten by the throw going for run ${runs}.` };
+        outcome.risky = risky && runs > 0;
+
+        // Every run is a risk: longer runs, weak timing and going for the extra run are more dangerous.
+        const dangerTable = [0, 0.05, 0.11, 0.2, 0.3];
+
+        if (
+          runs &&
+          Math.random() <
+            dangerTable[Math.min(4, runs)] *
+            (timing >= 80 ? 0.6 : 1) *
+            (risky ? 1.8 : 1)
+        ) {
+          outcome = {
+            runs: runs - 1,
+            running: runs,
+            wicket: true,
+            dismissal: "run-out",
+            risky: outcome.risky,
+            text: `RUN OUT! Beaten by the throw going for run ${runs}.`
+          };
+        } else if (runs && risky) {
+          outcome.text += " Diving in safely!";
+          outcome.dive = true;
+        }
         }
       }
     }
@@ -188,6 +249,9 @@ module.exports = {
       footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : []
     };
     outcome.timing = timingGrade;
+    outcome.seq = (s.shotSeq = (s.shotSeq || 0) + 1);   // lets clients tell a new ball from a re-send of the same state
+    outcome.umpire = outcome.wicket ? "out" : outcome.runs === 6 ? "six" : outcome.runs === 4 ? "four" :
+      outcome.extra === "wide" ? "wide" : outcome.extra === "no-ball" ? "no-ball" : null;
     if (!outcome.extra) s.balls++;
     s.lastShotAt = Date.now();
     if (outcome.wicket) s.wickets[s.battingTeam]++;
@@ -208,28 +272,57 @@ module.exports = {
       s.milestones[100] = true;
       s.lastEvent += " TEAM MILESTONE: 100 RUNS!";
     }
-    const inningsDone = s.balls >= s.totalBalls || s.wickets[s.battingTeam] >= 10;
-    if (s.innings === 2 && s.target !== null && s.runs[s.battingTeam] >= s.target) {
-      s.result = `${s.teamNames[s.battingTeam]} win by ${10 - s.wickets[s.battingTeam]} wickets!`;
-      s.lastEvent += " MATCH WON!";
-    } else if (inningsDone) {
-      if (s.innings === 1) {
-        s.target = s.runs[s.firstBat] + 1;
-        s.innings = 2;
-        s.battingTeam = 1 - s.firstBat;
-        s.balls = 0;
-        s.pendingDelivery = false;
-        s.freeHit = false;
-        s.milestones = { 50: false, 100: false };
-        s.lastDelivery = null;
-        s.lastEvent += ` INNINGS BREAK! ${s.teamNames[s.battingTeam]} need ${s.target} runs.`;
-      } else {
-        const a = s.runs[0], b = s.runs[1];
-        s.result = a === b ? "Match tied!" : `${s.teamNames[a > b ? 0 : 1]} win the match!`;
-        s.lastEvent += " FULL TIME!";
-      }
+    // DRS: the batting team may challenge a dismissal for a few seconds. The innings only settles after that window.
+    const reviewable = outcome.wicket && ["lbw", "caught", "caught-bowled", "run-out"].includes(outcome.dismissal) && s.reviewsLeft[s.battingTeam] > 0;
+    if (reviewable) {
+      const overturnChance = { lbw: 0.38, caught: 0.28, "caught-bowled": 0.22, "run-out": 0.3 }[outcome.dismissal];
+      const overturn = Math.random() < overturnChance;
+      const umpiresCall = outcome.dismissal === "lbw" && !overturn && Math.random() < 0.35;
+      s._drs = { overturn, umpiresCall, dismissal: outcome.dismissal };
+      s.review = { open: true, until: Date.now() + 9000, kind: outcome.dismissal, team: s.battingTeam };
+      s.lastEvent += " OUT given! The batting team may REVIEW.";
+      emitRoom(room);
+      const myDrs = s._drs;
+      setTimeout(() => {
+        if (room.state === s && s._drs === myDrs && s.review && s.review.open && !s.result) {
+          s.lastEvent += " No review taken. Decision stands.";
+          settle(room);
+        }
+      }, 9300);
+      return;
+    }
+    settle(room);
+  });
+
+  // DRS review request from the batting team.
+  socket.on("cricket:review", () => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state, pid = getPlayerId(socket);
+    if (!s.review || !s.review.open || !s._drs) return sendError(socket, "There is no decision to review.");
+    if (!s.teams[s.battingTeam].includes(pid)) return sendError(socket, "Only the batting team can review.");
+    if (Date.now() > s.review.until + 300) return sendError(socket, "The review window has closed.");
+    const d = s._drs, bt = s.battingTeam, o = s.lastOutcome;
+    s.review.open = false;
+    const lines = {
+      lbw: d.overturn ? ["PITCHING: IN LINE", "IMPACT: OUTSIDE OFF", "WICKETS: MISSING"] : d.umpiresCall ? ["PITCHING: IN LINE", "IMPACT: IN LINE", "WICKETS: UMPIRE'S CALL"] : ["PITCHING: IN LINE", "IMPACT: IN LINE", "WICKETS: HITTING"],
+      caught: d.overturn ? ["SNICKO: NO EDGE", "BALL: MISSED THE BAT", "CATCH: NOT OUT"] : ["SNICKO: EDGE", "BALL: CARRIED", "CATCH: CLEAN"],
+      "caught-bowled": d.overturn ? ["SNICKO: NO EDGE", "BALL: HIT THE GROUND FIRST", "CATCH: NOT OUT"] : ["SNICKO: EDGE", "BALL: CARRIED", "CATCH: CLEAN"],
+      "run-out": d.overturn ? ["BAT: GROUNDED", "BAILS: OFF LATE", "THIRD UMPIRE: NOT OUT"] : ["BAT: SHORT OF CREASE", "BAILS: OFF", "THIRD UMPIRE: OUT"]
+    }[d.dismissal] || [];
+    o.drs = { kind: d.dismissal, team: bt, overturned: d.overturn, umpiresCall: !!d.umpiresCall, lines };
+    if (d.overturn) {
+      s.wickets[bt] = Math.max(0, s.wickets[bt] - 1);     // the batter stays, the review is kept
+      const h = s.overHistory[bt];
+      for (let i = h.length - 1; i >= 0; i--) if (h[i] === "W") { h[i] = "0"; break; }
+      o.wicket = false; o.overturnedFrom = d.dismissal; o.text = "NOT OUT! Decision overturned on review.";
+      s.lastEvent = "🎬 DRS: NOT OUT! Decision overturned. " + s.teamNames[bt] + " keep their review.";
+    } else {
+      s.reviewsLeft[bt]--;
+      s.lastEvent = d.umpiresCall ? "🎬 DRS: UMPIRE'S CALL. Original decision stands: OUT. Review lost." : "🎬 DRS: OUT! Decision stands. Review lost.";
     }
     emitRoom(room);
+    setTimeout(() => { if (room.state === s && !s.result) settle(room); }, 5500);   // let the replay play first
   });
   },
 

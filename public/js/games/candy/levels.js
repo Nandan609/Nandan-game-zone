@@ -33,18 +33,18 @@
 
   // ---- TUNING: lower moves / higher targets = harder ----
   const TUNING = {
-    movesBase: 31,       // starting number of moves
+    movesBase: 27,       // starting number of moves
     movesDrop: 0.04,     // moves lost per level
     minMoves: 18,
-    scorePerMove: 560,   // score target per move at level 1
-    scoreGrowth: 9,    // extra score per move per level
+    scorePerMove: 300,   // score target per move at level 1
+    scoreGrowth: 4,    // extra score per move per level
     hardEvery: 10        // every 10th level is a "super hard" level with fewer moves
   };
 
   const HAND_MADE = {
-    1: { shape: "full", colors: 4, moves: 28, goals: [{ type: "score", target: 2500 }] },
-    2: { shape: "full", colors: 4, moves: 26, goals: [{ type: "score", target: 4500 }] },
-    3: { shape: "clipped", colors: 4, moves: 25, goals: [{ type: "color", color: 1, n: 24 }] }
+    1: { shape: "full", colors: 4, moves: 28, goals: [{ type: "score", target: 3600 }] },
+    2: { shape: "full", colors: 4, moves: 26, goals: [{ type: "score", target: 5400 }] },
+    3: { shape: "clipped", colors: 4, moves: 24, goals: [{ type: "color", color: 1, n: 28 }] }
   };
 
   function cellsOf(mask) {
@@ -98,35 +98,35 @@
 
     switch (kind) {
       case "jelly":
-        cfg.jelly = jellyRows(1, 2 + (n % 3)); cfg.goals = [{ type: "jelly" }]; cfg.moves += 5; break;
+        cfg.jelly = jellyRows(1, 2 + (n % 3)); cfg.goals = [{ type: "jelly" }]; cfg.moves += 2; break;
       case "color":
         cfg.goals = [{ type: "color", color: n % colors, n: 26 + Math.round(24 * growth) }, { type: "score", target: scoreTarget(cfg.moves) * 0.7 | 0 }]; break;
       case "drop":
-        cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }]; cfg.moves += 11; break;
+        cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }]; cfg.moves += 8; break;
       case "choc":
-        addChoc(5 + Math.round(6 * growth)); cfg.goals = [{ type: "choc" }, { type: "score", target: scoreTarget(cfg.moves) * 0.6 | 0 }]; cfg.moves += 4; break;
+        addChoc(5 + Math.round(6 * growth)); cfg.goals = [{ type: "choc" }, { type: "score", target: scoreTarget(cfg.moves) * 0.6 | 0 }]; cfg.moves += 2; break;
       case "jelly2+lock":
         cfg.jelly = jellyLayer(n > 25 ? 2 : 1, 0.4); addLocks(5 + Math.round(5 * growth), 1);
-        cfg.goals = [{ type: "jelly" }, { type: "lock" }]; cfg.moves += 16; break;
+        cfg.goals = [{ type: "jelly" }, { type: "lock" }]; cfg.moves += 12; break;
       case "twocolor": {
         const a = n % colors, b = (n + 2) % colors;
-        cfg.goals = [{ type: "color", color: a, n: 22 + Math.round(18 * growth) }, { type: "color", color: b, n: 22 + Math.round(18 * growth) }]; cfg.moves += 3; break;
+        cfg.goals = [{ type: "color", color: a, n: 22 + Math.round(18 * growth) }, { type: "color", color: b, n: 22 + Math.round(18 * growth) }]; cfg.moves += 1; break;
       }
       case "score":
         cfg.goals = [{ type: "score", target: scoreTarget(cfg.moves) }]; break;
       case "drop+jelly":
-        cfg.jelly = jellyRows(1, 4); cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }, { type: "jelly" }]; cfg.moves += 8; break;
+        cfg.jelly = jellyRows(1, 4); cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }, { type: "jelly" }]; cfg.moves += 6; break;
       case "lock+color":
         addLocks(5 + Math.round(5 * growth), n > 55 ? 2 : 1);
-        cfg.goals = [{ type: "lock" }, { type: "color", color: (n + 1) % colors, n: 22 + Math.round(12 * growth) }]; cfg.moves += 11; break;
+        cfg.goals = [{ type: "lock" }, { type: "color", color: (n + 1) % colors, n: 22 + Math.round(12 * growth) }]; cfg.moves += 8; break;
       case "choc+jelly":
         addChoc(6 + Math.round(5 * growth)); cfg.jelly = jellyLayer(1, 0.4);
-        cfg.goals = [{ type: "choc" }, { type: "jelly" }]; cfg.moves += 10; break;
+        cfg.goals = [{ type: "choc" }, { type: "jelly" }]; cfg.moves += 7; break;
       case "mega":
         addChoc(5 + Math.round(4 * growth)); cfg.jelly = jellyLayer(n > 40 ? 2 : 1, 0.35);
-        cfg.goals = [{ type: "jelly" }, { type: "choc" }, { type: "score", target: scoreTarget(cfg.moves) * 0.5 | 0 }]; cfg.moves += 14; break;
+        cfg.goals = [{ type: "jelly" }, { type: "choc" }, { type: "score", target: scoreTarget(cfg.moves) * 0.5 | 0 }]; cfg.moves += 11; break;
       case "drop+choc":
-        addChoc(5 + Math.round(4 * growth)); cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }, { type: "choc" }]; cfg.moves += 9; break;
+        addChoc(5 + Math.round(4 * growth)); cfg.goals = [{ type: "drop", n: 3 + Math.round(3 * growth) }, { type: "choc" }]; cfg.moves += 7; break;
     }
     // chocolate or locks must not sit on jelly-less holes: jelly only exists on playable cells (already guaranteed)
     if (hard) cfg.moves = Math.max(TUNING.minMoves, cfg.moves - 2);

@@ -68,7 +68,7 @@
             g[r][c] = { t: -3, s: null, l: 0, f: 0 }; this.spawnedIng++;
           }
         }
-        if (this.runs().length === 0 && this.hasMoves()) return g;
+        if (!this.hasMatch() && this.hasMoves()) return g;
       }
       return this.g;
     }
@@ -119,6 +119,18 @@
       return runs;
     }
 
+    // Solid 2x2 blocks of one colour. They count as a match and make a wrapped candy.
+    squares() {
+      const out = [];
+      for (let r = 0; r < H - 1; r++) for (let c = 0; c < W - 1; c++) {
+        const sq = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
+        const cs = sq.map(([a, b]) => this.mask[a][b] ? this.g[a][b] : null);
+        if (cs.every(x => x && x.t >= 0 && x.t === cs[0].t)) out.push({ t: cs[0].t, cells: sq });
+      }
+      return out;
+    }
+    hasMatch() { return this.runs().length > 0 || this.squares().length > 0; }
+
     // Everything that gets hit by special candies already in `clear` is added (chain reactions).
     expand(clear) {
       const queue = [...clear], seen = new Set(clear);
@@ -150,7 +162,7 @@
 
     matchStep(swapped) {
       const runs = this.runs();
-      if (!runs.length) return null;
+      if (!runs.length && !this.squares().length) return null;
       const clear = new Set(), spawn = new Map(), cellRuns = new Map(), taken = new Set();
       for (const run of runs) for (const [r, c] of run.cells) {
         const k = key(r, c); clear.add(k);
@@ -172,16 +184,14 @@
         spawn.set(k, { t: this.g[r][c].t, s: "w", l: 0, f: 0 });
         rs.forEach(run => run.cells.forEach(([a, b]) => taken.add(key(a, b))));
       }
-      // A solid 2x2 square creates a wrapped candy (the square-match power).
-      // Prefer the candy the player moved into the square; otherwise use its lower-right cell.
-      for (let r = 0; r < H - 1; r++) for (let c = 0; c < W - 1; c++) {
-        const square = [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]];
-        const cells = square.map(([a, b]) => this.cell(a, b));
-        if (!cells.every(x => x && x.t >= 0 && x.t === cells[0].t)) continue;
-        if (square.some(([a, b]) => taken.has(key(a, b)))) continue;
-        const [sr, sc] = pick(square);
-        spawn.set(key(sr, sc), { t: cells[0].t, s: "w", l: 0, f: 0 });
-        square.forEach(([a, b]) => { const k = key(a, b); clear.add(k); taken.add(k); });
+      // A solid 2x2 square is a match of its own and creates a wrapped candy.
+      // Prefer the candy the player moved into the square; otherwise use the middle-ish cell.
+      for (const sq of this.squares()) {
+        const cells = sq.cells;
+        if (cells.some(([a, b]) => taken.has(key(a, b)))) continue;
+        const [sr, sc] = pick(cells);
+        spawn.set(key(sr, sc), { t: sq.t, s: "w", l: 0, f: 0 });
+        cells.forEach(([a, b]) => { const k = key(a, b); clear.add(k); taken.add(k); });
       }
       // Four in a straight line creates a stripe: horizontal match -> vertical blast,
       // vertical match -> horizontal blast (as in Candy Crush).
@@ -247,22 +257,24 @@
     commit(res, combo) {
       const g = this.g, removed = new Set();
       let gain = 0;
+      // Cascades help a little (+15% per chain step, max x1.6) instead of snowballing.
+      const mult = Math.min(1.6, 1 + 0.15 * (combo - 1));
       for (const k of res.clear) {
         const [r, c] = parse(k), x = g[r][c];
         if (!x) continue;
-        if (x.l > 0) { x.l--; this.locksBroken++; gain += 120; continue; }
+        if (x.l > 0) { x.l--; this.locksBroken++; gain += 40; continue; }
         removed.add(k);
-        if (x.t >= 0) { this.cleared[x.t]++; gain += 60 * combo; if (x.s) gain += 120; }
-        else if (x.t === -2) { this.chocCleared++; this.moveChoc++; gain += 150; }
-        else if (x.t === -1) gain += 300;
-        if (this.jelly && this.jelly[r][c] > 0) { this.jelly[r][c]--; gain += 150; }
+        if (x.t >= 0) { this.cleared[x.t]++; gain += 20 * mult; if (x.s) gain += 40; }
+        else if (x.t === -2) { this.chocCleared++; this.moveChoc++; gain += 50; }
+        else if (x.t === -1) gain += 100;
+        if (this.jelly && this.jelly[r][c] > 0) { this.jelly[r][c]--; gain += 50; }
       }
-      if (res.combo) gain += 400;
-      this.score += gain;
+      if (res.combo) gain += 150;
+      this.score += Math.round(gain);
       for (const k of removed) { const [r, c] = parse(k); g[r][c] = null; }
       for (const [k, cell] of res.spawn) {
         const [r, c] = parse(k);
-        if (removed.has(k)) { g[r][c] = cell; this.score += 100; }
+        if (removed.has(k)) { g[r][c] = cell; this.score += 40; }
       }
       this.gravity();
       this.collectIngredients();
@@ -277,7 +289,7 @@
           let low = -1;                                   // lowest playable row of this column is its exit
           for (let r = H - 1; r >= 0; r--) if (this.mask[r][c]) { low = r; break; }
           const x = low >= 0 && this.g[low][c];
-          if (x && x.t === -3) { this.g[low][c] = null; this.dropped++; this.score += 250; again = true; }
+          if (x && x.t === -3) { this.g[low][c] = null; this.dropped++; this.score += 100; again = true; }
         }
         if (again) this.gravity();
       }
@@ -356,7 +368,7 @@
           else if (a.s && b.s) ok = true;
           else {
             this.swap([r, c], [r2, c2]);
-            ok = this.runs().length > 0;
+            ok = this.hasMatch();
             this.swap([r, c], [r2, c2]);
           }
           if (ok) { if (!all) return [[r, c], [r2, c2]]; out.push([[r, c], [r2, c2]]); }
@@ -376,11 +388,11 @@
         const items = cells.map(([r, c]) => this.g[r][c]);
         for (let i = items.length - 1; i > 0; i--) { const j = this.rand(i + 1); [items[i], items[j]] = [items[j], items[i]]; }
         cells.forEach(([r, c], i) => { this.g[r][c] = items[i]; this.g[r][c].f = 0; });
-        if (this.runs().length === 0 && this.hasMoves()) return true;
+        if (!this.hasMatch() && this.hasMoves()) return true;
       }
       // fall back: re-colour
       for (const [r, c] of cells) this.g[r][c].t = this.rand(this.cfg.colors);
-      for (let guard = 0; guard < 100 && (this.runs().length || !this.hasMoves()); guard++) {
+      for (let guard = 0; guard < 100 && (this.hasMatch() || !this.hasMoves()); guard++) {
         for (const [r, c] of cells) this.g[r][c].t = this.rand(this.cfg.colors);
       }
       return true;

@@ -150,3 +150,17 @@ Server logic was tested with simulated sockets (solo games, computers, rematch, 
 - Rooms shared across several servers (needs Redis). A single server is fine for friends and small crowds.
 - Full translation of in-game messages (the main screens are translated into Hindi and Telugu).
 - A computer player for Car Racing, Space Shooter and Candy Crush (they are solo-friendly instead).
+
+
+## Update: Cricket fielding + DRS, Candy Crush power candies
+
+**Cricket**
+- Fielders no longer stand still: before the ball they shadow the batter (shift with his footwork, creep in as the bowler runs up). After the shot the nearest fielder chases (yellow ring), the others back up, and he dives to stop the ball. On a four the ball beats him to the rope; on a six he can only watch it.
+- The bowler takes return catches (caught and bowled) and stops straight shots; the keeper or bowler takes the throw at the stumps.
+- Run outs are shown clearly: fielder throws, bails fly, "BATTER DIVES FOR THE CREASE", "BAT IS GROUNDED - SAFE". Batters can switch on RISKY RUN (button or key `R`) to dive for an extra run, with a higher run-out chance.
+- The umpire signals four, six, out, wide and no-ball (arm signals plus a "UMPIRE" badge).
+- DRS: when a batter is given out (LBW, caught, caught and bowled, run out) the batting team gets a 9 second REVIEW button (key `V`), 2 reviews per team. The third-umpire panel shows ball tracking / snicko / run-out view with the verdict; overturned decisions bring the batter back and keep the review, upheld ones cost a review. The hidden verdict is decided on the server and never sent to clients.
+
+**Candy Crush**
+- A solid 2x2 square of one colour is now a real match (swapping into it is a valid move) and creates a wrapped candy. 4 in a line = striped, L / T = wrapped, 5 in a line = colour bomb (banners announce each).
+- Scoring is much slower: 20 points per candy, cascade bonus only +15% per step (max x1.6), smaller special/booster bonuses. Level score targets and move counts were retuned so a level takes real effort (tune `TUNING` in `levels.js`).

@@ -75,7 +75,7 @@ function candyShowPlay(intro) {
   candyScheduleHint();
   const box = $("candyIntro");
   if (intro) {
-    box.innerHTML = `<div class="ci-box"><small>LEVEL ${candy.cfg.n}${candy.cfg.hard ? " · 🔥 SUPER HARD" : ""}</small><h3>${CandyLevels.describe(candy.cfg)}</h3><p>${candy.cfg.moves} moves · ${candy.cfg.colors} flavours</p><button onclick="candyHideIntro()">Let's go</button></div>`;
+    box.innerHTML = `<div class="ci-box"><small>LEVEL ${candy.cfg.n}${candy.cfg.hard ? " · 🔥 SUPER HARD" : ""}</small><h3>${CandyLevels.describe(candy.cfg)}</h3><p>${candy.cfg.moves} moves · ${candy.cfg.colors} flavours</p><p style="font-size:12px;margin-top:-6px">4 in a line = ⚡ striped · 2×2 square, L or T = 🎁 wrapped · 5 in a line = 🌈 colour bomb</p><button onclick="candyHideIntro()">Let's go</button></div>`;
     box.classList.remove("hidden");
   } else box.classList.add("hidden");
 }
@@ -159,7 +159,11 @@ async function candySwap(a, b) {
   let combo = 0;
   while (res && combo < 60) {
     combo++;
-    if (res.combo) candyBanner("COMBO! 💥");
+    const made = [...res.spawn.values()].map(x => x.s);
+    if (made.includes("b")) candyBanner("Colour Bomb! 🌈");
+    else if (made.includes("w")) candyBanner("Wrapped Candy! 🎁");
+    else if (made.includes("h") || made.includes("v")) candyBanner("Striped Candy! ⚡");
+    else if (res.combo) candyBanner("COMBO! 💥");
     else if (combo === 2) candyBanner("Sweet!");
     else if (combo === 3) candyBanner("Tasty!");
     else if (combo === 4) candyBanner("Delicious!");

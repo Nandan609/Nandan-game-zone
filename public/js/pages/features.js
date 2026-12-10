@@ -170,7 +170,7 @@ const HOWTO = {
   rps: ["✊|Everyone picks Rock, Paper or Scissors in secret.", "👀|Moves are revealed together. Rock beats Scissors, Scissors beats Paper, Paper beats Rock.", "➡️|The host starts the next round."],
   car: ["⬅️➡️|Swipe or tap left/right to change lanes.", "⛽|Hold gas to speed up, brake to slow down.", "🚧|Avoid traffic and other cars. Five crashes and you are out.", "🏁|First to the finish line wins. You can race alone too."],
   space: ["👈👉|Move left and right.", "🔫|Fire with the big red button (or space bar).", "❤️|You have 3 lives. Don't let enemies reach you.", "🤝|Play together for a team score, or fly solo."],
-  cricket: ["🏏|Batters time the shot with the meter: green is perfect.", "🎯|Bowlers choose pace, line and length, then press Bowl.", "📱|On phones swipe on the field to play a shot.", "🏆|Score more runs than the other team in your overs."]
+  cricket: ["🏏|Batters time the shot with the meter: green is perfect.", "🎯|Bowlers choose pace, line and length, then press Bowl.", "📱|On phones swipe on the field to play a shot.", "🏃|Turn on RISKY RUN (or press R) to dive for extra runs, but a run out is more likely.","🧤|Fielders chase and dive. Bowlers can take return catches.","🎬|Given out? The batting team can press REVIEW (or V) for DRS. Umpire signals every four, six and wicket.","🏆|Score more runs than the other team in your overs."]
 };
 function showHowTo(game) {
   const h = HOWTO[game]; if (!h) return;

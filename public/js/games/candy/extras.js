@@ -52,7 +52,7 @@
   };
   const _finish = candyFinish; candyFinish = function () {
     const G = candy.game;
-    if (G && G.isWin() && !candy.over && G.moves > 0) { const bonus = G.moves * 150; G.score += bonus; candyBanner("Sweet bonus +" + bonus + "! 🍭"); vfx.confetti(60); }
+    if (G && G.isWin() && !candy.over && G.moves > 0) { const bonus = G.moves * 50; G.score += bonus; candyBanner("Sweet bonus +" + bonus + "! 🍭"); vfx.confetti(60); }
     _finish();
   };
   const _map = candyShowMap; candyShowMap = function () { _map.apply(this, arguments); paint(); };

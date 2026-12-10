@@ -39,6 +39,7 @@ const BRAINS = {
   cricket(room, bot) {
     const s = room.state;
     if (!s || s.result) return false;
+    if (s.review && s.review.open) return false;   // umpire is checking a decision
     const humansOn = team => s.teams[team].some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
     const batTeam = s.battingTeam, bowlTeam = 1 - s.battingTeam;
     if (s.teams[bowlTeam].includes(bot.id) && !s.pendingDelivery && !humansOn(bowlTeam)) {
