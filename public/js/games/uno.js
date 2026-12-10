@@ -72,6 +72,7 @@ function renderUno(s) {
   }
   html += "</div>";
   $("gameContent").innerHTML = html;
+  unoAnimateDraws(s, others);
   const nh = document.querySelector(".uno-hand"); if (nh) nh.scrollLeft = scroll;
 
   // feedback: vibrate when it becomes my turn
@@ -80,6 +81,31 @@ function renderUno(s) {
   unoLastPlayN = s.lastPlay ? s.lastPlay.n : 0;
   unoPrevHand = new Set(s.me.map(c => c.id));
   $("gameStatus").textContent = s.winner ? "Round over" : (isMine ? "Your turn" : "UNO");
+}
+
+let unoSeen = null;
+function unoAnimateDraws(s, others) {
+  const now = { code: room.code, over: !!s.winner, n: Object.fromEntries(s.order.map(p => [p.id, p.count])) };
+  const old = unoSeen; unoSeen = now;
+  if (!old || old.over || old.code !== now.code) return;
+  const diff = id => now.n[id] - (old.n[id] ?? now.n[id]);
+  if (s.order.reduce((a, p) => a + diff(p.id), 0) < 1) return;   // 7-0 swaps are not draws
+  const pile = document.querySelector(".uno-card.draw");
+  s.order.forEach(p => {
+    const n = diff(p.id);
+    const to = p.id === myId ? document.querySelector(".uno-hand.mine") : document.querySelectorAll(".uno-opp")[others.findIndex(o => o.id === p.id)];
+    if (n < 2 || !pile || !to) return;
+    const a = pile.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const x = b.left + b.width / 2 - 24, y = b.top + b.height / 2 - 35;
+    const add = (css, text) => { const e = document.createElement("div"); e.textContent = text; e.style.cssText = "position:fixed;z-index:9999;pointer-events:none;" + css; document.body.appendChild(e); return e; };
+    add(`left:${x}px;top:${y}px;font:900 42px system-ui;color:#fff;text-shadow:0 3px 12px #000`, "+" + n)
+      .animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.4)", opacity: 1, offset: .25 }, { transform: "translateY(-40px)", opacity: 0 }], { duration: 900 + n * 300 }).onfinish = e => e.target.effect.target.remove();
+    for (let i = 0; i < n; i++) {
+      const c = add(`left:${a.left}px;top:${a.top}px;width:48px;height:70px;border-radius:8px;border:3px solid #fff;background:#c62828;opacity:0`, "");
+      c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${x - a.left}px,${y - a.top}px) rotate(360deg)`, opacity: 1 }], { duration: 550, delay: i * 300, easing: "ease-in-out" }).onfinish = () => c.remove();
+    }
+    if (p.id === myId) to.querySelectorAll(".new").forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 500 + i * 300, fill: "backwards" }));
+  });
 }
 
 function unoTap(id) {

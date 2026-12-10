@@ -14,7 +14,7 @@ let io = null;
 
 const INVITE_TIMEOUT = 60000;   // host pressed Start: how long others have to press "Join game"
 const PENDING_TIMEOUT = 90000;  // late joiner waiting for the host's approval
-const RECONNECT_GRACE = 30000;
+const RECONNECT_GRACE = 6 * 3600 * 1000;  // seat is held until the player presses Leave
 
 function init(socketServer) { io = socketServer; }
 

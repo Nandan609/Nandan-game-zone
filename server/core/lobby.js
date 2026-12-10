@@ -512,6 +512,12 @@ function register(socket) {
     if (!player || player.socketId !== socket.id) return;
     player.connected = false;
     emitRoom(room);
+    setTimeout(() => {   // host offline for a minute: hand host controls to someone online
+      const r = rooms.get(room.code);
+      if (!r || r.hostId !== playerId || r.players.get(playerId)?.connected !== false) return;
+      const next = [...r.players.values()].find(p => !p.bot && p.connected);
+      if (next) { r.hostId = next.id; emitRoom(r); }
+    }, 60000);
     setTimeout(() => {
       const current = rooms.get(room.code);
       if (!current) return;

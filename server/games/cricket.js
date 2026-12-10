@@ -169,8 +169,11 @@ module.exports = {
         const max = timing >= 70 ? 3 : 2;
         const runs = Math.floor(Math.random() * (max + 1));
         outcome = { runs, text: runs ? `Well played! ${runs} run${runs > 1 ? "s" : ""}.` : "Dot ball. Good fielding." };
-        if (runs >= 2 && Math.random() < 0.045) {
-          outcome = { runs: 0, wicket: true, dismissal: "run-out", text: "RUN OUT! A direct hit!" };
+        outcome.running = runs;
+        // every run is a risk: longer runs and weaker timing are more dangerous
+        if (runs && Math.random() < [0, 0.05, 0.11, 0.2][runs] * (timing >= 80 ? 0.6 : 1)) {
+          outcome = { runs: runs - 1, running: runs, wicket: true, dismissal: "run-out",
+            text: `RUN OUT! Beaten by the throw going for run ${runs}.` };
         }
       }
     }
@@ -179,7 +182,8 @@ module.exports = {
     outcome.animation = {
       direction, angle: angleByShot[direction] ?? 0, power,
       height: outcome.runs === 6 ? 19 : outcome.runs === 4 ? 4.2 : Math.max(1.2, contact * 5),
-      distance: outcome.runs === 6 ? 34 : outcome.runs === 4 ? 27 : 8 + outcome.runs * 4,
+      running: outcome.running || 0,
+      distance: outcome.runs === 6 ? 34 : outcome.runs === 4 ? 27 : 8 + (outcome.running || outcome.runs) * 5,
       timing: timingGrade, dismissal: outcome.dismissal || null,
       footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : []
     };
@@ -187,7 +191,7 @@ module.exports = {
     if (!outcome.extra) s.balls++;
     s.lastShotAt = Date.now();
     if (outcome.wicket) s.wickets[s.battingTeam]++;
-    else s.runs[s.battingTeam] += outcome.runs;
+    s.runs[s.battingTeam] += outcome.runs;
     s.overHistory[s.battingTeam].push(outcome.wicket ? "W" : outcome.extra === "wide" ? "Wd" : outcome.extra === "no-ball" ? "Nb" : String(outcome.runs));
     s.pendingDelivery = false;
     s.lastOutcome = outcome;

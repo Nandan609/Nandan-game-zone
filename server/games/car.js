@@ -1,6 +1,8 @@
 // CAR — server side for this game only.
 // Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
 const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
+// [finish distance in metres, ticks between traffic, max traffic]
+const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13]];
 
 module.exports = {
   id: "car",
@@ -22,7 +24,8 @@ module.exports = {
     return {
       over: false,
       winner: null,
-      finishDistance: 3000,
+      level: room.carLevel || 0,
+      finishDistance: LEVELS[room.carLevel || 0][0],
       obstacles: [],
       tick: 0,
       startAt: Date.now() + 4000,   // 3-2-1 countdown before the race starts
@@ -42,13 +45,22 @@ module.exports = {
           brake: false
         }])
       ),
-      message: "Race to 3000 metres! Hold GAS, use BRAKE and change lanes to avoid traffic."
+      message: "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic."
     };
   }
   },
 
   register(socket, ctx) {
     const { io, rooms, getRoom, getPlayerId, sendError, emitRoom } = ctx;
+  // HOST PICKS A LEVEL: only during the countdown or after a race
+  socket.on("car:level", data => {
+    const room = getRoom(socket), level = Number(data && data.level);
+    if (!room || room.game !== "car" || room.hostId !== getPlayerId(socket) || !LEVELS[level]) return;
+    if (!room.state.over && !room.state.startAt) return;
+    room.carLevel = level;
+    room.state = module.exports.fresh(room);
+    emitRoom(room);
+  });
   // CAR RACING
   socket.on("car:input", input => {
     const room = getRoom(socket);
@@ -88,7 +100,7 @@ module.exports = {
       s.tick++;
       const activePlayers = Object.entries(s.players).filter(([, p]) => !p.finished && !p.eliminated);
 
-      if (s.tick % 34 === 0 && s.obstacles.length < 8 && activePlayers.length) {
+      if (s.tick % LEVELS[s.level || 0][1] === 0 && s.obstacles.length < LEVELS[s.level || 0][2] && activePlayers.length) {
         s.obstacles.push({
           id: s.tick,
           lane: Math.floor(Math.random() * 4),

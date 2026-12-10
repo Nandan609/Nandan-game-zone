@@ -36,7 +36,7 @@ function cricketShot(direction){
   const power=Number($("cricketShotPower")?.value||65);
   let timing=Number($("cricketTiming")?.value||72);
   const mt=window.__cricketMeter;
-  if(mt){const p=(performance.now()-mt.start)/(2*mt.dur);timing=Math.round(Math.max(0,Math.min(100,100-Math.abs(p-.5)*150)));}
+  if(mt){const x=((performance.now()-mt.start)/(2*mt.dur))%2,p=x>1?2-x:x;timing=Math.round(Math.max(0,Math.min(100,100-Math.abs(p-.5)*150)));}
   socket.emit("cricket:shot",{direction,power,timing,footwork:Object.keys(cricketHeld).filter(k=>cricketHeld[k])});window.__cricketMeter=null;
 }
 function cricketMove(key,down){
@@ -177,6 +177,7 @@ function initCricket3D(state,cameraView,action){
   const batter=cricketMakePlayer(THREE,KB,0,7.9,"batter",Math.PI*1.5,16);batter.userData.head.rotation.y=-Math.PI/2;
   const keeper=cricketMakePlayer(THREE,KW,.3,12.8,"keeper",Math.PI,1);keeper.scale.setScalar(.9);
   const ump=cricketMakePlayer(THREE,{shirt:0xd93a2f,pants:0x1b1f2a},1.8,-11,"umpire",0,0);ump.scale.setScalar(.9);
+  const runner=cricketMakePlayer(THREE,KB,1.3,-7.9,"batter",0,18);scene.add(runner);
   [bowler,batter,keeper,ump].forEach(p=>scene.add(p));
   const fpos=[[-4,15],[-6.2,13.8],[-17,6],[-21,-6],[-8,-17],[8,-18],[20,-4],[19,8],[7,22]],fielders=[];
   fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,KW,x,z,"fielder",Math.atan2(-x,-z),[7,18,45,10,33,8,77,3,24][fpos.findIndex(q=>q[0]===x&&q[1]===z)]);f.scale.setScalar(.88);f.userData.goal=null;scene.add(f);fielders.push(f);});
@@ -207,15 +208,19 @@ function initCricket3D(state,cameraView,action){
   if(runs>=4&&!dis){let n=0;while(Math.hypot(...tp())<need&&n++<40)dist+=2;}
   let [tx,tz]=tp();
   const gnd=hgt<3.5,endY=isCatch?1.6:gnd?.17:.35;
-  let chaser=null;
+  const nRun=action==="shot"&&!isCatch&&!hitStumps&&!pad&&runs<4?(Number(anim.running)||(dis==="run-out"?1:0)):0;
+  const outEnd=nRun%2?-1:1;   // end the striker is running to
+  let chaser=null,second=null;
   if(action==="shot"&&!hitStumps){
-    const tgt=isCatch?[tx,tz]:[from[0]+(tx-from[0])*.8,from[2]+(tz-from[2])*.8];
+    const fr=isCatch||nRun?1:Math.min(.92,34/Math.max(1,Math.hypot(tx,tz))),tgt=isCatch?[tx,tz]:[from[0]+(tx-from[0])*fr,from[2]+(tz-from[2])*fr];
     let bd=1e9;fielders.forEach(f=>{const d=Math.hypot(f.position.x-tgt[0],f.position.z-tgt[1]);if(d<bd){bd=d;chaser=f;}});
-    fielders.forEach(f=>{f.userData.goal=f===chaser?tgt:[f.position.x+(tgt[0]-f.position.x)*.12,f.position.z+(tgt[1]-f.position.z)*.12];f.userData.speed=f===chaser?9:2.4;});
+    fielders.forEach(f=>{f.userData.goal=f===chaser?tgt:[f.position.x+(tgt[0]-f.position.x)*.12,f.position.z+(tgt[1]-f.position.z)*.12];f.userData.speed=f===chaser?Math.max(9,bd/1.2):2.4;});
+    if(runs>=4||nRun>1){let sd=1e9;fielders.forEach(f=>{const d=Math.hypot(f.position.x-tgt[0],f.position.z-tgt[1]);if(f!==chaser&&d<sd){sd=d;second=f;}});
+      if(second){second.userData.goal=[tgt[0]+1.5,tgt[1]+1];second.userData.speed=8;}}
     if(isCatch){tx=chaser.userData.goal[0];tz=chaser.userData.goal[1];}
   }
-  const dur=action==="delivery"?2400-pace*9:action==="shot"?(hitStumps?1900:3000):0,start=performance.now();
-  if(action==="delivery")window.__cricketMeter={start,dur};else if(action==="shot"||!state.pendingDelivery)window.__cricketMeter=null;
+  const dur=action==="delivery"?3200-pace*9:action==="shot"?(hitStumps?1900:nRun?2900+nRun*700:3000):0,start=performance.now();
+  if(action==="delivery")window.__cricketMeter={start,dur};else if(state.pendingDelivery&&!window.__cricketMeter)window.__cricketMeter={start,dur:2000};else if(action==="shot"||!state.pendingDelivery)window.__cricketMeter=null;
   // Cameras
   const VIEWS={bowling:{p:[0,7.2,-22],l:[0,.8,5],f:38},batting:{p:[0,4.3,17.5],l:[0,1,-6],f:46},stadium:{p:[0,30,50],l:[0,0,2],f:50}};
   const V=VIEWS[cameraView]||VIEWS.bowling;
@@ -242,19 +247,19 @@ function initCricket3D(state,cameraView,action){
   function animate(now){
     if(!alive)return;
     const dt=Math.min(.05,(now-last)/1000);last=now;
-    {const mt=window.__cricketMeter,nd=document.getElementById("cricketMeterNeedle");if(nd){if(mt){nd.style.left=(clamp((now-mt.start)/(2*mt.dur),0,1.02)*100)+"%";nd.style.display="";}else nd.style.display="none";}}
+    {const mt=window.__cricketMeter,nd=document.getElementById("cricketMeterNeedle");if(nd){if(mt){nd.style.left=((1-Math.abs(1-(Math.max(0,now-mt.start)/(2*mt.dur))%2))*100)+"%";nd.style.display="";}else nd.style.display="none";}}
     const t=dur?Math.min(1,(now-start)/dur):0,bu=bowler.userData,btu=batter.userData;
     const idle=Math.sin(now*.002);
     // Bowler
     if(action==="delivery"){
       const run=clamp(t/.42,0,1),e=ease(run),cyc=Math.sin(now*.02);
-      bowler.position.set(-1.6+1.0*e+(t>.52?Math.min(.6,(t-.52)*2):0),Math.sin(clamp((t-.36)/.22,0,1)*Math.PI)*.3,t<.42?-14+5.6*e:Math.min(-7.4,-8.4+Math.max(0,t-.52)*3.4));
+      bowler.position.set(-1.6+1.0*e+(t>.52?Math.min(.6,(t-.52)*2):0),Math.sin(clamp((t-.36)/.22,0,1)*Math.PI)*.3,t<.42?-22+13.6*e:Math.min(-7.4,-8.4+Math.max(0,t-.52)*3.4));
       const au=clamp((t-.42)/.2,0,1);
       bu.leftLeg.rotation.x=t<.42?cyc*.9:.3;bu.rightLeg.rotation.x=t<.42?-cyc*.9:-.3;
       bu.rightArm.rotation.x=t<.42?-cyc*.7:-au*Math.PI*2;bu.leftArm.rotation.x=t<.42?cyc*.7:-1.2+au;
     }else{
       const after=action==="shot"||state.pendingDelivery;
-      bowler.position.set(after?-.6:-1.6,0,after?-7.9:-14);
+      bowler.position.set(after?-.6:-1.6,0,after?-7.9:-22);
       bu.leftArm.rotation.x=idle*.05;bu.rightArm.rotation.x=-idle*.05;bu.leftLeg.rotation.x=bu.rightLeg.rotation.x=0;
     }
     // Batter
@@ -269,7 +274,7 @@ function initCricket3D(state,cameraView,action){
     btu.leftLeg.rotation.x=idle*.03;btu.rightLeg.rotation.x=-idle*.03;
     keeper.userData.leftArm.rotation.x=keeper.userData.rightArm.rotation.x=-.9+idle*.05;
     // Ball
-    let bx=-1.3,by=1.25,bz=-13.8,moving=false;
+    let bx=-1.3,by=1.25,bz=-21.8,moving=false;
     if(action==="delivery"){
       const tr=.52;
       if(t<tr){bx=bowler.position.x+.3;by=1.2+clamp((t-.42)/.1,0,1)*1.1;bz=bowler.position.z+.3;}
@@ -279,10 +284,12 @@ function initCricket3D(state,cameraView,action){
         if(s<tb){by=.2+(y0-.2)*(1-(s/tb)*(s/tb));}
         else{const u=(s-tb)/(1-tb);by=.2+(1.05-.2)*u+bh*4*u*(1-u);if(style.includes("spin"))bx+=sdir*.7*u;}
       }
+      const k=clamp((now-start-dur)/350,0,1);   // missed so far: carry through to the keeper
+      if(k>0){bx+=(keeper.position.x-bx)*k;by+=(.9-by)*k;bz+=(keeper.position.z-.5-bz)*k;}
     }else if(action==="shot"){
       if(t<.18){bx=from[0];by=from[1];bz=from[2];}
       else{
-        const b=clamp((t-.18)/(hitStumps?.22:.78),0,1),bb=hitStumps?b:gnd?1-Math.pow(1-b,1.7):b;moving=b<1;
+        const b=clamp((t-.18)/(hitStumps?.22:nRun?1400/dur:.78),0,1),bb=hitStumps?b:gnd?1-Math.pow(1-b,1.7):b;moving=b<1;
         if(!swung){swung=true;cricketSfx("hit");if(navigator.vibrate)navigator.vibrate(runs>=4||dis?[60,40,90]:30);}
         if(hitStumps){bx=from[0]*(1-b);by=1.05-.55*b;bz=from[2]+(SZ-from[2])*b;}
         else{
@@ -290,21 +297,34 @@ function initCricket3D(state,cameraView,action){
           by=gnd?.17+Math.abs(Math.sin(b*Math.PI*(1.5+dist/10)))*Math.max(.5,hgt)*.5*(1-b)+(isCatch?(endY-.17)*b*b:0):Math.max(.18,1.05+(endY-1.05)*b+Math.max(hgt,5)*4*b*(1-b));
         }
         if(b>=1&&hitStumps&&knock<0){knock=now;cricketSfx("stump");cricketSfx("four");shake=.5;cheerAmt=1;callout("BOWLED!","#ef4444");called=true;}
-        if(!called&&b>.55&&!hitStumps){called=true;
+        if(!called&&!hitStumps&&(nRun&&dis?knock>=0:b>.55)){called=true;
           const txt=dis?(dis==="run-out"?"RUN OUT!":dis.toUpperCase()+"!"):runs===6?"SIX!":runs===4?"FOUR!":runs?runs+(runs>1?" RUNS":" RUN"):"DOT BALL";
           callout(txt,dis?"#ef4444":runs>=4?"#facc15":"#7dd3fc");
           if(dis||runs>=4){cheerAmt=1;shake=runs===6?.45:.3;cricketSfx(runs===6?"six":"four");}
         }
       }
-    }else if(state.pendingDelivery){bx=from[0];by=from[1];bz=from[2];}
+    }else if(state.pendingDelivery){bx=keeper.position.x;by=.9;bz=keeper.position.z-.5;}
+    // Running between the wickets, then the throw back
+    let sz=batter.position.z,rz=-7.9,legs=0;
+    if(nRun){
+      const el=now-start,hit=.18*dur,arrive=hit+Math.max(2000,nRun*900+200);
+      const u=clamp((el-hit)/(arrive-hit+(dis?350:-150)),0,1)*nRun,i=Math.min(nRun-1,Math.floor(u)),q=u-i,z=i%2?-7.9+15.8*q:7.9-15.8*q;
+      if(el>hit){sz=z;rz=-z;legs=u<nRun&&!(dis&&el>arrive)?Math.sin(now*.022)*.9:0;
+        batter.position.set(-.8,0,sz);batter.rotation.y=(i%2?0:Math.PI);}
+      const k=clamp((el-(arrive-550))/550,0,1);
+      if(k>0){bx=tx+(0-tx)*k;bz=tz+(outEnd*SZ-tz)*k;by=.5+Math.sin(k*Math.PI)*3;moving=k<1;
+        if(k>=1&&dis&&knock<0){knock=now;cricketSfx("stump");shake=.4;cheerAmt=1;}}
+    }
+    runner.position.set(1.3,0,rz);runner.userData.leftLeg.rotation.x=legs;runner.userData.rightLeg.rotation.x=-legs;
+    if(legs){btu.leftLeg.rotation.x=-legs;btu.rightLeg.rotation.x=legs;}
     ball.position.set(bx,by,bz);ball.rotation.x+=moving?.5:0;ball.rotation.z+=moving?.3:0;bshadow.position.set(bx,.06,bz);bshadow.scale.setScalar(clamp(1.4-by*.12,.5,1.3));
     if(action==="delivery"){ringM.visible=t<.85;ringM.position.set(dxEnd*.7,.07,zb);ringM.material.opacity=.9*(1-t);}
     if(moving){hist.unshift([bx,by,bz]);if(hist.length>10)hist.pop();}else hist.length=0;
     trail.forEach((m,i)=>{const h=hist[i+1];if(h){m.position.set(h[0],h[1],h[2]);m.material.opacity=.45*(1-i/10);m.scale.setScalar(1-i*.07);}else m.material.opacity=0;});
     // Wicket break
-    if(knock>=0){const kt=(now-knock)/1000;
-      batEnd.st.forEach((m,i)=>{const k=Math.min(1,kt*3);m.rotation.z=[-1.1,.35,1.2][i]*k;m.position.y=.47-.12*k;});
-      batEnd.bl.forEach((m,i)=>{m.position.set((i?.1:-.1)+(i?1:-1)*.9*kt,Math.max(.06,.95+2.4*kt-5*kt*kt),-.7*kt);m.rotation.x=kt*9;});}
+    if(knock>=0){const kt=(now-knock)/1000,wk=nRun&&outEnd<0?bowlEnd:batEnd;
+      wk.st.forEach((m,i)=>{const k=Math.min(1,kt*3);m.rotation.z=[-1.1,.35,1.2][i]*k;m.position.y=.47-.12*k;});
+      wk.bl.forEach((m,i)=>{m.position.set((i?.1:-.1)+(i?1:-1)*.9*kt,Math.max(.06,.95+2.4*kt-5*kt*kt),-.7*kt);m.rotation.x=kt*9;});}
     // Fielders
     fielders.forEach((f,i)=>{const u=f.userData;let moveSpeed=0;
       if(action==="shot"&&t>.22&&u.goal){const dx=u.goal[0]-f.position.x,dz=u.goal[1]-f.position.z,d=Math.hypot(dx,dz);
