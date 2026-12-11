@@ -121,11 +121,19 @@ function playersLabel(i) { const a = Math.min(...i.sizes), b = Math.max(...i.siz
 function renderLibrary() {
   const box = $("gameLibrary"); if (!box) return;
   box.innerHTML = Object.entries(GAME_INFO).map(([g, i], k) =>
-    `<div class="lib-card${k === 0 ? " feat" : ""}" data-game="${g}" role="button" tabindex="0" style="--g1:${i.g1};--g2:${i.g2}" onclick="quickCreate('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickCreate('${g}')}" aria-label="Create a ${i.name} room">
+    `<div class="lib-card${""}" data-game="${g}" role="button" tabindex="0" style="--g1:${i.g1};--g2:${i.g2}" onclick="quickCreate('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickCreate('${g}')}" aria-label="Create a ${i.name} room">
       <span class="lib-go">PLAY ▶</span>
       <div class="lib-art"><span class="lib-emoji" aria-hidden="true">${i.emoji}</span></div>
       <div class="lib-body"><h3>${i.name}</h3><p>${i.desc}</p><div class="lib-tags"><i>👥 ${playersLabel(i)}</i>${(LIB_TAGS[g] || []).map(t => `<i>${t}</i>`).join("")}</div></div>
-    </div>`).join("");
+    </div>`).join("") + candyLibCard();
+}
+// Candy Crush is a solo overlay (not a room game), so it gets its own card at the end of the library.
+function candyLibCard() {
+  return `<div class="lib-card" data-game="candy" role="button" tabindex="0" style="--g1:#ff4fa3;--g2:#8a5cff" onclick="openCandy()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCandy()}" aria-label="Play Candy Crush">
+      <span class="lib-go">PLAY ▶</span>
+      <div class="lib-art"><span class="lib-emoji" aria-hidden="true">🍬</span></div>
+      <div class="lib-body"><h3>Candy Crush</h3><p>60 levels of match-3 puzzles. Play solo, no room needed.</p><div class="lib-tags"><i>👤 1 player</i><i>60 levels</i><i>Puzzle</i></div></div>
+    </div>`;
 }
 // Tapping a game card opens the create-room dialog with that game already selected.
 function quickCreate(g) { createSel.game = g; openCreate(); }

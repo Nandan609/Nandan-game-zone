@@ -38,7 +38,7 @@
 #resumeBar{text-align:center}
 #resumeBar .code-big{font-size:38px}
 .orb{display:none;position:absolute;z-index:2;width:64px;height:64px;border-radius:20px;place-items:center;font-size:32px;background:linear-gradient(145deg,#2a1a6b,#150d3a);border:1px solid #a78bfa66;box-shadow:0 0 30px #7c4dff66,0 14px 30px #0009;animation:orbFloat 5s ease-in-out infinite}
-.orb.o1{top:-30px;left:-34px}.orb.o2{bottom:70px;right:-34px;animation-delay:-1.6s}.orb.o3{bottom:-26px;left:12%;animation-delay:-3s}
+.orb.o1{top:-30px;left:-34px}.orb.o2{top:-48px;right:-10px;animation-delay:-1.6s}.orb.o3{bottom:-40px;right:14%;animation-delay:-3s}
 @keyframes orbFloat{50%{transform:translateY(-12px) rotate(6deg)}}
 @media(min-width:900px){.orb{display:grid}}
 
@@ -88,6 +88,7 @@
 .lib-card[data-game=space] .lib-art:before{background:radial-gradient(#fff 1px,transparent 1.5px) 0 0/22px 22px,radial-gradient(#fff9 1px,transparent 1.5px) 11px 11px/22px 22px;opacity:.5}
 .lib-card[data-game=tic] .lib-art:before{background:linear-gradient(90deg,transparent 33%,#fff4 33% 34%,transparent 34% 66%,#fff4 66% 67%,transparent 67%),linear-gradient(transparent 33%,#fff4 33% 34%,transparent 34% 66%,#fff4 66% 67%,transparent 67%);opacity:.7}
 .lib-card[data-game=uno] .lib-art:before{background:repeating-linear-gradient(-30deg,#fff2 0 18px,transparent 18px 36px)}
+.lib-card[data-game=candy] .lib-art:before{background:radial-gradient(#fff5 3px,transparent 3.5px) 0 0/26px 26px,radial-gradient(#fff3 3px,transparent 3.5px) 13px 13px/26px 26px;opacity:.8}
 .lib-card[data-game=ludo] .lib-art:before{background:conic-gradient(#ffffff20 25%,transparent 0 50%,#ffffff20 0 75%,transparent 0) 0 0/40px 40px}
 .lib-body{position:relative;z-index:2;padding:0 18px 18px;margin-top:-26px}
 .lib-body h3{margin:0 0 4px;font-size:22px;text-transform:uppercase;letter-spacing:.03em}
@@ -98,8 +99,8 @@
 .lib-card:hover .lib-go,.lib-card:focus-visible .lib-go{opacity:1;transform:none}
 @media(hover:none){.lib-go{opacity:1;transform:none}}
 @media(min-width:560px){.lib-grid{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:900px){.lib-grid{grid-template-columns:repeat(3,1fr)}.lib-art{height:170px}}
-@media(min-width:1120px){.lib-grid{grid-template-columns:repeat(4,1fr)}.lib-card.feat{grid-column:span 2}.lib-card.feat .lib-art{height:190px}.lib-card.feat .lib-emoji{font-size:96px}}
+@media(min-width:900px){.lib-art{height:170px}}
+@media(min-width:1120px){.lib-grid{grid-template-columns:repeat(4,1fr)}}
 
 /* how it works */
 .steps{display:grid;gap:14px;grid-template-columns:1fr}
@@ -112,3 +113,28 @@
 
 @media(min-width:900px){.hero{grid-template-columns:1.15fr .85fr;gap:60px;padding:56px 0 40px}}
 @media(prefers-reduced-motion:reduce){.hero:before,.hero h1 em,.join-card button.block,.ticker-track,.orb,.lib-emoji,.ch-art span{animation:none!important}}
+
+/* equal-height cards, tidy text */
+.lib-card{height:100%}
+.lib-body{display:flex;flex-direction:column;flex:1}
+.lib-body p{min-height:0;flex:1}
+.lib-tags{margin-top:auto}
+
+/* phones: 2-column compact cards instead of 7 huge stacked ones */
+@media(max-width:559px){
+  .lib-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .lib-card{border-radius:16px}
+  .lib-art{height:108px}
+  .lib-emoji{font-size:48px}
+  .lib-body{padding:0 12px 12px;margin-top:-12px}
+  .lib-body h3{font-size:15px;line-height:1.15;margin-bottom:4px}
+  .lib-body p{font-size:12px;line-height:1.4;margin-bottom:8px}
+  .lib-tags{gap:4px}
+  .lib-tags i{font-size:9.5px;padding:3px 6px;letter-spacing:.04em}
+  .lib-tags i:nth-child(n+3){display:none}
+  .lib-go{display:none}
+  .candy-home{padding:18px 16px}
+  .candy-home button{width:100%;margin:4px 0 0}
+  .ch-body{min-width:0}
+  .ch-body h2{font-size:22px}
+}
