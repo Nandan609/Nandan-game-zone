@@ -212,32 +212,17 @@ module.exports = {
         outcome = { runs, text: runs ? `Well played! ${runs} run${runs > 1 ? "s" : ""}.` : "Dot ball. Good fielding." };
         outcome.running = runs;
         outcome.risky = risky && runs > 0;
-
-        // Every run is a risk: longer runs, weak timing and going for the extra run are more dangerous.
+        // every run is a risk: longer runs, weak timing and going for the extra run are more dangerous
         const dangerTable = [0, 0.05, 0.11, 0.2, 0.3];
-
-        if (
-          runs &&
-          Math.random() <
-            dangerTable[Math.min(4, runs)] *
-            (timing >= 80 ? 0.6 : 1) *
-            (risky ? 1.8 : 1)
-        ) {
-          outcome = {
-            runs: runs - 1,
-            running: runs,
-            wicket: true,
-            dismissal: "run-out",
-            risky: outcome.risky,
-            text: `RUN OUT! Beaten by the throw going for run ${runs}.`
-          };
+        if (runs && Math.random() < dangerTable[Math.min(4, runs)] * (timing >= 80 ? 0.6 : 1) * (risky ? 1.8 : 1)) {
+          outcome = { runs: runs - 1, running: runs, wicket: true, dismissal: "run-out", risky: outcome.risky,
+            text: `RUN OUT! Beaten by the throw going for run ${runs}.` };
         } else if (runs && risky) {
           outcome.text += " Diving in safely!";
           outcome.dive = true;
         }
-        }
       }
-    
+    }
     const angleByShot = { left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 };
     outcome = outcome || { runs: 0, text: "Dot ball." };
     outcome.animation = {

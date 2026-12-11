@@ -1,28 +1,34 @@
-/* Toy-box arcade theme. Loaded last; delete the <link> in index.html to revert. */
-:root,:root[data-theme=dark]{--bg:#21124f;--surf:#321d73;--surf2:#41288c;--line:#6b4fc4;--text:#fff8ef;--muted:#c9bdf2;--brand:#ff5d73;--brand2:#ff5d73;--amber:#ffd23f;--amber-t:#ffd23f;--field:#190c3f;--card:#321d73;--card-sel:#4a2f9c;--pa:#352079;--pb:#2d1a69;--glass:#21124fe8;--glass2:#2d1a69f5;--soft:#ffffff14;--sh:#0b042855;--edge:#10062f;--font:"Nunito",system-ui,sans-serif;--disp:"Fredoka","Nunito",system-ui,sans-serif}
-:root[data-theme=light]{--bg:#e6f6ff;--surf:#fff;--surf2:#f0eaff;--line:#2b1a6b;--text:#21124f;--muted:#5d5290;--amber-t:#a35200;--field:#fff;--card:#fff;--card-sel:#fff3bd;--pa:#fff;--pb:#fff;--glass:#e6f6ffe8;--glass2:#fffffff5;--soft:#2b1a6b0d;--sh:#2b1a6b22;--edge:#2b1a6b}
-body{background:var(--bg) radial-gradient(var(--soft) 2px,transparent 2.5px) 0 0/26px 26px;color:var(--text);font-family:var(--font)}
-h1,h2,h3{font-family:var(--disp);letter-spacing:0}
-.topbar{margin:10px auto 0;top:8px;width:min(1050px,calc(100% - 20px));border:3px solid var(--edge);border-radius:20px;background:var(--surf);box-shadow:0 5px 0 var(--edge)}
-.logo{background:#ffd23f;color:#21124f;border:3px solid var(--edge);transform:rotate(-8deg);animation:none}
-.panel,.candy-home,.game-card,.modal{border:3px solid var(--edge);box-shadow:0 7px 0 var(--edge);border-radius:24px}
-.panel:hover{box-shadow:0 7px 0 var(--edge)}
-.game-card:hover{transform:translateY(-4px) rotate(-.6deg);border-color:var(--edge);box-shadow:0 11px 0 var(--edge)}
-.game-card.selected{border-color:#ffd23f;box-shadow:0 7px 0 #b98b00}
-button:not([class]),button.block,button.green,button.red,button.secondary,button.ghost,.m-actions button{font-family:var(--disp);border:3px solid var(--edge);border-radius:16px;box-shadow:0 5px 0 var(--edge);animation:none}
-button:not([class]):active:not(:disabled),button.block:active,button.green:active,button.red:active,button.secondary:active,.m-actions button:active{transform:translateY(5px);box-shadow:0 0 0 var(--edge)}
-button.block,button:not([class]){background:#ff5d73;color:#21124f}
-button.green{background:#2ee6a8;color:#10062f}
-button.ghost{background:transparent;color:var(--text)}
-input{border:3px solid var(--edge);border-radius:14px;background:var(--field);color:var(--text)}
-#roomCode{font:700 22px var(--disp);letter-spacing:.3em;text-transform:uppercase;text-align:center}
-.hero{margin-top:22px;padding:24px 18px;border-radius:32px;border:3px solid var(--edge);background:#3ec5ff;color:#10062f;box-shadow:0 8px 0 var(--edge)}
-.hero h1{font-size:clamp(38px,8vw,70px);line-height:1.02}
-.hero h1 em{display:inline-block;background:#ffd23f;color:#10062f;-webkit-text-fill-color:#10062f;padding:0 .18em;border-radius:14px;transform:rotate(-3deg);animation:none}
-.hero p.lead{color:#10062f}
-.pills span{background:#fff;color:#21124f;border:2px solid #10062f}
-.join-card{color:var(--text);background:var(--surf)}
-.gallery,.playground{border-radius:28px}
-.show-tile{border:3px solid var(--edge);box-shadow:0 6px 0 var(--edge);color:#fff}
-@media(min-width:720px){.hero{padding:40px}.join-card{transform:rotate(1.2deg)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ============================================================
+   THEME LAYER (loaded last): light "Arcade Daylight" variant + final touches.
+   Dark neon is the default and lives in base.css.
+   ============================================================ */
+html[data-theme=light]{
+  --bg:#f2efff;--surf:#ffffff;--surf2:#ebe6ff;--card:#ffffff;--card-sel:#fff4cf;--pa:#ffffff;--pb:#f7f4ff;--field:#ffffff;--det:#ffffff;
+  --glass:#f2efffe6;--glass2:#ffffffee;--soft:#4c2fb812;--sh:#3b1fa633;
+  --line:#cdc3f3;--text:#17103a;--muted:#5d5490;
+  --amber:#e29a00;--amber-t:#b36b00;--cyan:#0891b2;--lime:#4d9a00;--pink:#e11d74;--ok:#0f9f6e;--bad:#e11d48;
+  --g-a:#8b6bff44;--g-b:#22d3ee33;--g-c:#ff2e9322;--grid:#6d3dff14;
+  --sky1:#6cc3ff;--sky2:#d8f1ff;--road:#4b5563}
+html[data-theme=light] .brand-name b{background:linear-gradient(90deg,#17103a,#7c4dff);-webkit-background-clip:text;background-clip:text}
+html[data-theme=light] .chip{background:#fff}
+html[data-theme=light] .chip b{color:#b36b00}
+html[data-theme=light] .hero h1{text-shadow:none}
+html[data-theme=light] .hero h1 em{filter:none}
+html[data-theme=light] .join-card,html[data-theme=light] .modal,html[data-theme=light] .chat-panel,html[data-theme=light] #netDown .box{background:linear-gradient(180deg,#ffffff,#f3efff);color:var(--text)}
+html[data-theme=light] .modal,html[data-theme=light] .chat-panel{border-color:#7c4dff88}
+html[data-theme=light] .code-big{text-shadow:0 2px 0 #fff}
+html[data-theme=light] .candy-home{background:radial-gradient(30rem 14rem at 0% 0%,#ff7ab855,transparent 60%),linear-gradient(135deg,#fff0f8,#efe8ff);border-color:#ff7ab8}
+html[data-theme=light] .ch-body p{color:#5d5490}
+html[data-theme=light] .ch-body small{color:#b3237a}
+html[data-theme=light] .lib-card .lib-art:after{background:linear-gradient(transparent,#fff)}
+html[data-theme=light] .toast{background:#17103a}
+html[data-theme=light] canvas{background:#0b0720}
+html[data-theme=light] .step b{-webkit-text-stroke-color:#7c4dff44}
+html[data-theme=light] .hero:before{opacity:.35}
+html[data-theme=light] .startbar{border-color:#7c4dffaa}
+html[data-theme=light] .ticker span{color:#17103a}
+html[data-theme=light] .ticker span:nth-child(even){color:#0891b2}
+html[data-theme=light] .candy{background:radial-gradient(60rem 30rem at 50% -10%,#ff7ab855,transparent 60%),var(--bg)}
+
+/* Candy overlay keeps its sweet look on top of the new theme */
+.candy{background:radial-gradient(60rem 30rem at 50% -10%,#ff7ab844,transparent 60%),radial-gradient(40rem 30rem at 100% 100%,#7c4dff44,transparent 60%),var(--bg)}

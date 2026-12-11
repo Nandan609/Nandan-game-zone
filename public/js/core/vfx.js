@@ -6,7 +6,7 @@ const vfx = (() => {
     if (calm()) return;
     if (!cc) { cc = document.createElement("canvas"); cc.id = "confetti"; document.body.appendChild(cc); }
     cc.width = innerWidth; cc.height = innerHeight;
-    const colors = ["#ffb627", "#ff5a73", "#5b7cff", "#22c993", "#8a5cff", "#ffffff"];
+    const colors = ["#ffc53d", "#ff2e93", "#22d3ee", "#b6ff3b", "#a855f7", "#ffffff"];
     for (let i = 0; i < count; i++) parts.push({ x: cc.width / 2 + (Math.random() - .5) * 200, y: cc.height * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: 4 + Math.random() * 5, c: colors[i % 6], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, life: 140 + Math.random() * 60 });
     if (!raf) raf = requestAnimationFrame(step);
   }
@@ -27,7 +27,7 @@ const vfx = (() => {
       if (!document.hidden && !calm()) {
         t += .016; x.clearRect(0, 0, c.width, c.height);
         const light = document.documentElement.dataset.theme === "light";
-        for (const d of dots) { d.y -= d.s; if (d.y < -5) { d.y = c.height + 5; d.x = Math.random() * c.width; } x.globalAlpha = .25 + .5 * Math.abs(Math.sin(t + d.p)); x.fillStyle = light ? "#8a5cff" : "#bcd0ff"; x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }
+        for (const d of dots) { d.y -= d.s; if (d.y < -5) { d.y = c.height + 5; d.x = Math.random() * c.width; } x.globalAlpha = .25 + .5 * Math.abs(Math.sin(t + d.p)); x.fillStyle = light ? "#7c4dff" : "#9fe9ff"; x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }
       }
       requestAnimationFrame(loop);
     })();
@@ -40,11 +40,11 @@ const vfx = (() => {
   });
   document.addEventListener("pointermove", e => {
     if (e.pointerType === "touch" || calm()) return;
-    const t = e.target.closest && e.target.closest(".game-card,.qm,.gal-item"); if (!t) return;
+    const t = e.target.closest && e.target.closest(".game-card,.qm,.gal-item,.lib-card"); if (!t) return;
     const r = t.getBoundingClientRect();
     t.style.setProperty("--ry", ((e.clientX - r.left) / r.width - .5) * 8 + "deg"); t.style.setProperty("--rx", -((e.clientY - r.top) / r.height - .5) * 8 + "deg");
   });
-  document.addEventListener("pointerout", e => { const t = e.target.closest && e.target.closest(".game-card,.qm,.gal-item"); if (t) { t.style.setProperty("--rx", "0deg"); t.style.setProperty("--ry", "0deg"); } });
+  document.addEventListener("pointerout", e => { const t = e.target.closest && e.target.closest(".game-card,.qm,.gal-item,.lib-card"); if (t) { t.style.setProperty("--rx", "0deg"); t.style.setProperty("--ry", "0deg"); } });
   function floatEmoji(emoji, label) {
     const el = document.createElement("div"); el.className = "react-float";
     el.style.left = (10 + Math.random() * 70) + "vw"; el.innerHTML = emoji + (label ? `<small>${label}</small>` : "");

@@ -4,5 +4,5 @@ function toggleTheme(){
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem("gameZoneTheme", t); } catch (e) {}
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = t === "light" ? "#e6f6ff" : "#21124f";
+  if (m) m.content = t === "light" ? "#f2efff" : "#06040f";
 }

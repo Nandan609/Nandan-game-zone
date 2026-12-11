@@ -8,3 +8,8 @@
 .tic.o{background:linear-gradient(135deg,#ff9a1f,#ffd04d);color:#3a2200;border-color:#ffe39a;animation:pop .25s}
 .tic:disabled{opacity:1;cursor:default}
 .tic:disabled:not(.x):not(.o){opacity:.55}
+/* Neon Arcade polish */
+.tic.x{background:linear-gradient(135deg,#0891b2,#22d3ee);color:#021a22;border-color:#a5f3fc;box-shadow:0 0 22px #22d3ee88}
+.tic.o{background:linear-gradient(135deg,#e11d74,#ff2e93);color:#fff;border-color:#ffb3d6;box-shadow:0 0 22px #ff2e9388}
+.tic:not(:disabled):hover{border-color:var(--cyan);box-shadow:0 0 20px #22d3ee55}
+.mark{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;font:700 14px var(--disp);color:#fff}

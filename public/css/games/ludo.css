@@ -75,3 +75,6 @@ html[data-theme=light] .ludo-player-card{background:#eef1fb;color:#101936}
 .ludo-cell.start-green{background:#16a34a}
 .ludo-cell.start-yellow{background:#facc15}
 .ludo-cell.start-red:after,.ludo-cell.start-blue:after,.ludo-cell.start-green:after{color:#fff!important}
+/* Neon Arcade polish */
+.ludo-player-card{background:linear-gradient(135deg,var(--field),var(--surf2))!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:14px!important}
+.ludo-board{border-color:#7c4dff88;box-shadow:0 0 0 1px #22d3ee33,0 20px 50px #000a,0 0 60px #7c4dff44}

@@ -106,3 +106,27 @@ function copyRoomCode() {
   if (!room) return;
   navigator.clipboard?.writeText(room.code).then(() => toast("Room code copied!")).catch(() => toast("Room code: " + room.code));
 }
+
+// ---- Game library (home page): one cover card per game, built from GAME_INFO ----
+const LIB_TAGS = {
+  cricket: ["3D stadium", "Teams"],
+  ludo: ["Classic", "Vs bots"],
+  car: ["Solo or race", "Fast"],
+  space: ["Co-op", "Solo OK"],
+  tic: ["Quick", "Vs bot"],
+  uno: ["Cards", "Vs bots"],
+  rps: ["10 seconds", "Vs bot"]
+};
+function playersLabel(i) { const a = Math.min(...i.sizes), b = Math.max(...i.sizes); return a === b ? a + " players" : a + "–" + b + " players"; }
+function renderLibrary() {
+  const box = $("gameLibrary"); if (!box) return;
+  box.innerHTML = Object.entries(GAME_INFO).map(([g, i], k) =>
+    `<div class="lib-card${k === 0 ? " feat" : ""}" data-game="${g}" role="button" tabindex="0" style="--g1:${i.g1};--g2:${i.g2}" onclick="quickCreate('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickCreate('${g}')}" aria-label="Create a ${i.name} room">
+      <span class="lib-go">PLAY ▶</span>
+      <div class="lib-art"><span class="lib-emoji" aria-hidden="true">${i.emoji}</span></div>
+      <div class="lib-body"><h3>${i.name}</h3><p>${i.desc}</p><div class="lib-tags"><i>👥 ${playersLabel(i)}</i>${(LIB_TAGS[g] || []).map(t => `<i>${t}</i>`).join("")}</div></div>
+    </div>`).join("");
+}
+// Tapping a game card opens the create-room dialog with that game already selected.
+function quickCreate(g) { createSel.game = g; openCreate(); }
+renderLibrary();
