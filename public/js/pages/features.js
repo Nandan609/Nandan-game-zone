@@ -250,7 +250,7 @@ function spectatorBanner() {
   b.hidden = false; b.textContent = "👀 You are watching this room. Leave and join with the code to play.";
 }
 const _leaveRoom = leaveRoom;
-leaveRoom = function () { if (spectating) { socket.emit("room:unspectate"); spectating = false; spectatorBanner(); } _leaveRoom(); };
+leaveRoom = function () { if (voice.on) voiceStop(); if (spectating) { socket.emit("room:unspectate"); spectating = false; spectatorBanner(); } _leaveRoom(); };
 const _renderJoinRequests = renderJoinRequests;
 renderJoinRequests = function () { _renderJoinRequests(); spectatorBanner(); };
 
@@ -258,7 +258,7 @@ renderJoinRequests = function () { _renderJoinRequests(); spectatorBanner(); };
 let tiltOn = false, tiltLast = 0;
 function onTilt(e) {
   const g = e.gamma; if (g == null || Date.now() - tiltLast < 420) return;
-  if (g < -14) { carLane("left"); tiltLast = Date.now(); } else if (g > 14) { carLane("right"); tiltLast = Date.now(); }
+  if (g < -14) { markActive(); carLane("left"); tiltLast = Date.now(); } else if (g > 14) { markActive(); carLane("right"); tiltLast = Date.now(); }
 }
 async function toggleTilt() {
   if (tiltOn) { removeEventListener("deviceorientation", onTilt); tiltOn = false; toast("Tilt steering off"); return; }
@@ -332,7 +332,7 @@ function sendReport() { const t = ($("reportText").value || "").trim(); if (!t) 
     $("roomCode").value = code.toUpperCase().slice(0, 6);
     const go = () => {
       const n = localStorage.getItem("gameZonePlayerName");
-      if (n && !localStorage.getItem("gameZoneRoomCode")) { $("playerName").value = n; setTimeout(() => joinRoom(), 300); }
+      if (n && !sessionStorage.getItem("gameZoneRoomCode")) { $("playerName").value = n; setTimeout(() => joinRoom(), 300); }
       else if (!n) { toast("Enter your name to join room " + $("roomCode").value); $("playerName").focus(); }
       history.replaceState(null, "", "/");
     };

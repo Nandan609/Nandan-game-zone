@@ -85,7 +85,8 @@ function leaveRoom() {
   socket.emit("room:leave");
   closeModal(); closeCandy(); renderJoinRequests();
   leaveHomeView(); document.body.dataset.screen = "home"; setTimeout(chatUI, 0);
-  localStorage.removeItem("gameZoneRoomCode");
+  sessionStorage.removeItem("gameZoneRoomCode");
+  document.documentElement.classList.remove("restoring");
   localStorage.removeItem("gameZonePlayerName");
   room = null; currentGame = null; renderedGame = null;
   stopLocalLoops();

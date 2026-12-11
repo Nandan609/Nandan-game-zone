@@ -1,5 +1,5 @@
 // Service worker: makes the site installable and loads fast. Game traffic (Socket.IO) is never cached.
-const CACHE = "gamezone-v11";
+const CACHE = "gamezone-v12";
 const SHELL = ["/", "/offline.html", "/icons/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

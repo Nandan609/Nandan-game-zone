@@ -29,18 +29,11 @@
 /* join card = "press start" panel */
 .hero-side{position:relative}
 .join-card{margin:0;background:linear-gradient(180deg,#1b1244,#0f0a2b);box-shadow:0 0 0 1px #7c4dff44,0 30px 80px #000a,0 0 80px #7c4dff33}
-.jc-tag{display:flex;align-items:center;justify-content:space-between;margin:-6px 0 16px;font:600 11px var(--disp);letter-spacing:.22em;text-transform:uppercase;color:var(--lime)}
-.jc-tag span:last-child{color:var(--muted)}
-.join-card .field{display:grid;gap:8px;margin-bottom:14px}
-.join-card button.block{animation:glow 2.8s ease-in-out infinite;min-height:52px;font-size:16px}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font:600 11px var(--disp);letter-spacing:.2em;text-transform:uppercase;margin:16px 0}
 .or:before,.or:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
 #resumeBar{text-align:center}
 #resumeBar .code-big{font-size:38px}
-.orb{display:none;position:absolute;z-index:2;width:64px;height:64px;border-radius:20px;place-items:center;font-size:32px;background:linear-gradient(145deg,#2a1a6b,#150d3a);border:1px solid #a78bfa66;box-shadow:0 0 30px #7c4dff66,0 14px 30px #0009;animation:orbFloat 5s ease-in-out infinite}
-.orb.o1{top:-30px;left:-34px}.orb.o2{top:-48px;right:-10px;animation-delay:-1.6s}.orb.o3{bottom:-40px;right:14%;animation-delay:-3s}
 @keyframes orbFloat{50%{transform:translateY(-12px) rotate(6deg)}}
-@media(min-width:900px){.orb{display:grid}}
 
 /* ticker */
 .ticker{position:relative;overflow:hidden;margin:6px -16px 22px;padding:13px 0;border-block:1px solid var(--line);background:linear-gradient(90deg,#7c4dff1f,#22d3ee14,#ff2e931f);-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
@@ -112,7 +105,7 @@
 @media(min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
 
 @media(min-width:900px){.hero{grid-template-columns:1.15fr .85fr;gap:60px;padding:56px 0 40px}}
-@media(prefers-reduced-motion:reduce){.hero:before,.hero h1 em,.join-card button.block,.ticker-track,.orb,.lib-emoji,.ch-art span{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.hero:before,.hero h1 em,.ticker-track,.lib-emoji,.ch-art span{animation:none!important}}
 
 /* equal-height cards, tidy text */
 .lib-card{height:100%}
@@ -138,3 +131,20 @@
   .ch-body{min-width:0}
   .ch-body h2{font-size:22px}
 }
+
+/* join card */
+.join-card{width:100%;max-width:440px;margin-inline:auto;padding:26px 24px 18px}
+.jc-title{margin:0 0 18px;font-size:26px}
+.join-card label{display:block;margin-bottom:8px}
+.jc-name{display:grid;grid-template-columns:54px 1fr;gap:10px}
+.jc-avatar{width:54px;height:54px;min-height:0;margin:0;padding:0;border-radius:14px;font-size:27px;background:var(--av,#5b7cff);box-shadow:none}
+.jc-name input,.jc-join input{height:54px;margin:0;min-width:0}
+.jc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 18px;text-align:center}
+.jc-stats div{padding:8px 4px;border-radius:12px;background:var(--soft)}
+.jc-stats b{display:block;font-size:15px;white-space:nowrap}
+.jc-stats small{color:var(--muted);font-size:12px}
+.jc-create{min-height:54px;font-size:16px}
+.jc-join{display:grid;grid-template-columns:1fr 104px;gap:10px}
+.jc-join button{height:54px;margin:0}
+.join-card .jc-watch{display:block;margin:10px auto 0;min-height:44px;padding:0 12px;background:none;box-shadow:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline}
+html.restoring #connect{display:none}

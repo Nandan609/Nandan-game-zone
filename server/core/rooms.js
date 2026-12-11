@@ -14,7 +14,8 @@ let io = null;
 
 const INVITE_TIMEOUT = 60000;   // host pressed Start: how long others have to press "Join game"
 const PENDING_TIMEOUT = 90000;  // late joiner waiting for the host's approval
-const RECONNECT_GRACE = 6 * 3600 * 1000;  // seat is held until the player presses Leave
+const IDLE_LIMIT = Number(process.env.ROOM_IDLE_MS) || 5 * 60000;   // no taps or key presses for this long: removed from the room
+const CLOSE_GRACE = Number(process.env.ROOM_CLOSE_MS) || 15000;      // page closed: time allowed to come back (a refresh)
 
 function init(socketServer) { io = socketServer; }
 
@@ -102,6 +103,8 @@ function resetRoomGame(room) {
 function attachPlayer(socket, room, player) {
   player.connected = true;
   player.socketId = socket.id;
+  player.closedAt = null;
+  player.lastActive ||= Date.now();   // a reconnect alone does not count as activity
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
   socket.join(room.code);
@@ -123,7 +126,7 @@ function hostSocketId(room) {
 }
 
 module.exports = {
-  rooms, init, io: () => io, INVITE_TIMEOUT, PENDING_TIMEOUT, RECONNECT_GRACE,
+  rooms, init, io: () => io, INVITE_TIMEOUT, PENDING_TIMEOUT, IDLE_LIMIT, CLOSE_GRACE,
   code, validTarget, minStartFor, publicRoom, emitRoom, sendError, getRoom, getPlayerId,
   cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId, BOT_GAMES, DEFAULT_RULES, profileOf, setProfile, AVATARS
 };

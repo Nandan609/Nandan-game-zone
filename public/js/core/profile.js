@@ -15,7 +15,10 @@ function renderProfileCard() {
   const el = $("profileCard"); if (!el) return;
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
   let stars = 0; try { if (typeof candyLoad === "function") stars = Object.values(candyLoad().stars).reduce((a, b) => a + b, 0); } catch (e) {}
-  el.innerHTML = `<span class="avatar emo" style="--av:${profile.color}">${profile.avatar}</span><div><b>${escapeHtml(localStorage.getItem("gameZonePlayerName") || "New player")}</b><small>🏆 ${sum(stats.wins)} wins · 🎮 ${sum(stats.played)} played · ⭐ ${stars} candy stars${stats.streak > 1 ? " · 🔥 " + stats.streak + " streak" : ""}</small></div><button class="secondary" onclick="openProfile()">Edit</button>`;
+  const av = $("jcAvatar"); if (av) { av.textContent = profile.avatar; av.style.setProperty("--av", profile.color); }
+  const top = $("profileBtn"); if (top) top.textContent = profile.avatar;
+  el.innerHTML = [["🏆", sum(stats.wins), "Wins"], ["🎮", sum(stats.played), "Played"], ["⭐", stars, "Stars"]]
+    .map(([e, n, t]) => `<div><b>${e} ${n}</b><small>${t}</small></div>`).join("");
 }
 function openProfile() {
   const lang = localStorage.getItem("gameZoneLang") || "en", lite = localStorage.getItem("gameZoneLite") === "1";

@@ -1,12 +1,13 @@
 // All Socket.IO events from the server that change what the page shows.
 socket.on("connect", () => {
-  const savedRoom = localStorage.getItem("gameZoneRoomCode");
+  const savedRoom = sessionStorage.getItem("gameZoneRoomCode");   // survives refresh, cleared when the tab closes
   const savedPlayer = localStorage.getItem("gameZonePlayerId");
   if (savedRoom && savedPlayer) socket.emit("room:resume", { roomCode: savedRoom, playerId: savedPlayer });
 });
 
 socket.on("room:resume-failed", () => {
-  localStorage.removeItem("gameZoneRoomCode");
+  document.documentElement.classList.remove("restoring");
+  sessionStorage.removeItem("gameZoneRoomCode");
   localStorage.removeItem("gameZonePlayerName");
   room = null;
   showConnect();
@@ -16,10 +17,11 @@ socket.on("room:resume-failed", () => {
 socket.on("room:joined", r => {
   syncClock(r);
   if (modalKey === "late") closeModal();
+  document.documentElement.classList.remove("restoring");
   leaveHomeView();
   room = r; chatUI();
   myId = localStorage.getItem("gameZonePlayerId");
-  localStorage.setItem("gameZoneRoomCode", r.code);
+  sessionStorage.setItem("gameZoneRoomCode", r.code);
   const savedName = localStorage.getItem("gameZonePlayerName");
   if (savedName) $("playerName").value = savedName;
   renderJoinRequests();
@@ -27,6 +29,8 @@ socket.on("room:joined", r => {
 });
 
 socket.on("room:update", r => {
+  // Updates already on their way when Leave was pressed must not pull us back in.
+  if (!room || r.code !== room.code) return;
   syncClock(r);
   room = r; chatUI(); syncInvite(); renderJoinRequests();
   if (room.game) {
@@ -63,3 +67,18 @@ socket.on("join:denied", d => { if (modalKey === "late") closeModal(); toast((d 
 socket.on("join:request", d => { toast(d.name + " wants to join the match."); });
 
 window.addEventListener("keydown", e => { if (e.key === "Escape" && modalKey && !["invite", "full", "late"].includes(modalKey)) closeModal(); });
+
+// ---- inactivity and closing the site ----
+const IDLE_WARN = 4 * 60000;
+let lastInput = Date.now(), lastPing = 0, idleWarned = false;
+function markActive() {
+  lastInput = Date.now(); idleWarned = false;
+  if (room && lastInput - lastPing > 5000) { lastPing = lastInput; socket.emit("room:activity"); }
+}
+["pointerdown", "pointermove", "keydown", "touchstart", "wheel"].forEach(t => addEventListener(t, markActive, { passive: true, capture: true }));
+setInterval(() => {
+  if (room && !spectating && !idleWarned && Date.now() - lastInput > IDLE_WARN) { idleWarned = true; toast("Still there? Tap anywhere to stay in the room."); }
+}, 5000);
+socket.on("room:joined", markActive);
+socket.on("room:idle", d => { leaveRoom(); toast(d.message); });
+addEventListener("pagehide", () => { if (room) socket.emit("room:closing"); });

@@ -151,7 +151,14 @@ function register(socket) {
     if (!room) return sendError(socket, "Room not found. Check the room code.");
     if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
     if (socket.data.roomCode || socket.data.pendingCode) return sendError(socket, "You are already in a room. Leave it first.");
-    if (room.players.has(playerId)) return sendError(socket, "You are already in this room. Try refreshing.");
+    const seat = room.players.get(playerId);
+    if (seat && !seat.connected) {
+      attachPlayer(socket, room, seat);
+      seat.lastActive = Date.now();
+      socket.emit("room:joined", publicRoom(room, playerId));
+      return emitRoom(room);
+    }
+    if (seat) return sendError(socket, "You are already in this room. Try refreshing.");
 
     if (room.phase === "invite") return sendError(socket, "The host is starting the game. Try again in a few seconds.");
 
@@ -518,13 +525,38 @@ function register(socket) {
       const next = [...r.players.values()].find(p => !p.bot && p.connected);
       if (next) { r.hostId = next.id; emitRoom(r); }
     }, 60000);
-    setTimeout(() => {
-      const current = rooms.get(room.code);
-      if (!current) return;
-      const cp = current.players.get(playerId);
-      if (cp && cp.socketId === socket.id && !cp.connected) removePlayer(current, playerId);
-    }, R.RECONNECT_GRACE);
+  });
+
+  // Real taps / key presses on the page keep the seat.
+  socket.on("room:activity", () => {
+    const player = getRoom(socket)?.players.get(getPlayerId(socket));
+    if (player && player.socketId === socket.id) { player.lastActive = Date.now(); player.closedAt = null; }
+  });
+  // The page is being closed or refreshed. A refresh resumes within CLOSE_GRACE.
+  socket.on("room:closing", () => {
+    const player = getRoom(socket)?.players.get(getPlayerId(socket));
+    if (player && player.socketId === socket.id) player.closedAt = Date.now();
   });
 }
+
+// Remove players who closed the site or have been inactive too long.
+setInterval(() => {
+  const now = Date.now();
+  for (const room of [...rooms.values()]) {
+    for (const player of [...room.players.values()]) {
+      if (player.bot || rooms.get(room.code) !== room) continue;
+      player.lastActive ||= now;   // rooms restored after a server restart
+      const closed = !player.connected && player.closedAt && now - player.closedAt >= R.CLOSE_GRACE;
+      if (!closed && now - player.lastActive < R.IDLE_LIMIT) continue;
+      const sock = player.socketId && io().sockets.sockets.get(player.socketId);
+      if (sock) {
+        sock.leave(room.code); sock.data.roomCode = null; sock.data.playerId = null;
+        sock.emit("room:idle", { message: "You were removed from the room after 5 minutes of inactivity." });
+      }
+      if (room.voice) { room.voice.delete(player.id); io().to(room.code).emit("voice:gone", { id: player.id }); }
+      removePlayer(room, player.id);
+    }
+  }
+}, 1000);
 
 module.exports = { register, endMatch, removePlayer };
