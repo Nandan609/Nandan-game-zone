@@ -78,20 +78,17 @@
       <div class="hero-links"><a href="#library">🎮 Browse games</a><a href="#how">⚡ How it works</a></div>
     </div>
     <div class="hero-side">
+      <span class="orb o1" aria-hidden="true">🏏</span><span class="orb o2" aria-hidden="true">🎲</span><span class="orb o3" aria-hidden="true">🚀</span>
       <div class="panel join-card">
         <div id="resumeBar" class="hidden"><p class="muted small" style="margin:0 0 4px">You are still in a room</p><div class="code-big" id="resumeCode"></div><button class="block" style="margin-top:14px" onclick="resumeRoom()">Back to my room</button></div>
         <div id="joinForm">
-          <h2 class="jc-title">Start playing</h2>
-          <label for="playerName" data-i18n="name_label">Your name</label>
-          <div class="jc-name">
-            <button type="button" class="jc-avatar" id="jcAvatar" onclick="openProfile()" aria-label="Change avatar and settings"></button>
-            <input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname">
-          </div>
-          <div id="profileCard" class="jc-stats"></div>
-          <button class="block jc-create" onclick="openCreate()" data-i18n="create_room">Create a room</button>
+          <div class="jc-tag"><span>▶ Press start</span><span>Player 1</span></div>
+          <div id="profileCard" class="profile-card"></div>
+          <div class="field"><label for="playerName" data-i18n="name_label">Your name</label><input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname"></div>
+          <button class="block" onclick="openCreate()" data-i18n="create_room">Create a room</button>
           <div class="or" data-i18n="or_join">or join a friend</div>
-          <div class="jc-join"><input id="roomCode" maxlength="6" placeholder="CODE" aria-label="Room code" autocapitalize="characters" autocomplete="off" onkeydown="if(event.key==='Enter')joinRoom()"><button class="green" onclick="joinRoom()" data-i18n="join">Join</button></div>
-          <button type="button" class="jc-watch" onclick="spectateRoom()">👀 Just watch this room</button>
+          <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="green" style="margin:0" onclick="joinRoom()" data-i18n="join">Join</button></div>
+          <button class="ghost block" style="margin-top:10px" onclick="spectateRoom()">👀 Watch a room (spectate)</button>
         </div>
       </div>
     </div>
