@@ -90,7 +90,7 @@ function getPlayerId(socket) { return socket.data.playerId; }
 const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
 function profileOf(sock) {
   const p = (sock && sock.data && sock.data.profile) || {};
-  return { skin: ["classic", "sport", "truck"].includes(p.skin) ? p.skin : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
+  return { skin: ["classic", "sport", "truck", "bike"].includes(p.skin) ? p.skin : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
 }
 function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin }; }
 function cleanName(name) { return mod.censor(String(name || "Player").trim().slice(0, 18)) || "Player"; }

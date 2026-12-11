@@ -1,2 +1,8 @@
 /* Space Shooter and Car Racing canvases */
 #raceCanvas,#spaceCanvas{width:360px;height:470px}
+
+/* Car garage (pre-race): vehicle + level picker */
+.car-garage:not(:empty){margin:0 0 14px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--soft)}
+.car-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.car-levels button{margin:0;min-height:44px;padding:8px 10px;font-size:13px;text-align:left;display:flex;align-items:center;gap:8px}
+.car-levels button b{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:7px;background:#0003;font-size:12px}

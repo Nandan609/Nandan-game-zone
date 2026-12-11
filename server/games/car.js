@@ -2,7 +2,8 @@
 // Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
 const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
 // [finish distance in metres, ticks between traffic, max traffic]
-const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13]];
+const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13], [4500, 16, 14], [5000, 14, 15], [5500, 12, 16], [6000, 10, 17], [7000, 9, 18]];
+const SKINS = ["classic", "sport", "truck", "bike"];
 
 module.exports = {
   id: "car",
@@ -28,8 +29,9 @@ module.exports = {
       finishDistance: LEVELS[room.carLevel || 0][0],
       obstacles: [],
       tick: 0,
-      startAt: Date.now() + 4000,   // 3-2-1 countdown before the race starts
-      countdown: 4,
+      garage: true,                 // pre-race screen: everyone picks a vehicle, host picks the level and starts
+      startAt: 0,                   // set by car:start -> 3-2-1 countdown
+      countdown: 0,
       players: Object.fromEntries(
         ids.map((id, i) => [id, {
           lane: i,
@@ -45,20 +47,39 @@ module.exports = {
           brake: false
         }])
       ),
-      message: "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic."
+      message: "Pick your vehicle. The host chooses the level and starts the race."
     };
   }
   },
 
   register(socket, ctx) {
     const { io, rooms, getRoom, getPlayerId, sendError, emitRoom } = ctx;
-  // HOST PICKS A LEVEL: only during the countdown or after a race
+  // HOST PICKS A LEVEL: only in the garage (before the race) or after a race
   socket.on("car:level", data => {
     const room = getRoom(socket), level = Number(data && data.level);
     if (!room || room.game !== "car" || room.hostId !== getPlayerId(socket) || !LEVELS[level]) return;
-    if (!room.state.over && !room.state.startAt) return;
+    if (!room.state.over && !room.state.garage) return;
     room.carLevel = level;
     room.state = module.exports.fresh(room);
+    emitRoom(room);
+  });
+  // HOST STARTS THE RACE from the garage
+  socket.on("car:start", () => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "car" || room.hostId !== getPlayerId(socket) || !room.state.garage) return;
+    room.state.garage = false;
+    room.state.startAt = Date.now() + 4000;
+    room.state.countdown = 4;
+    room.state.message = "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic.";
+    emitRoom(room);
+  });
+  // EVERY PLAYER PICKS THEIR OWN VEHICLE: classic car, sport car, truck or bike (garage / after a race only)
+  socket.on("car:skin", data => {
+    const room = getRoom(socket), id = getPlayerId(socket), skin = data && data.skin;
+    if (!room || room.game !== "car" || !SKINS.includes(skin)) return;
+    if (!room.state.garage && !room.state.over) return;
+    const rp = room.players.get(id); if (rp) rp.skin = skin;
+    if (room.state.players[id]) room.state.players[id].skin = skin;
     emitRoom(room);
   });
   // CAR RACING
@@ -66,7 +87,7 @@ module.exports = {
     const room = getRoom(socket);
     const playerId = getPlayerId(socket);
 
-    if (!room || room.game !== "car" || room.state.over) return;
+    if (!room || room.game !== "car" || room.state.over || room.state.garage) return;
 
     const p = room.state.players[playerId];
 
@@ -91,7 +112,7 @@ module.exports = {
 
   tick(room, ctx) {
     const s = room.state;
-    if (!s || s.over) return;
+    if (!s || s.over || s.garage) return;
     if (s.startAt) {
       const left = Math.ceil((s.startAt - Date.now()) / 1000);
       if (left > 0) { s.countdown = Math.min(3, left); return; }
