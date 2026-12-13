@@ -31,8 +31,13 @@ function validTarget(game, size) {
   return GAME_RULES[game] && GAME_RULES[game].sizes.includes(size) ? { game, size } : null;
 }
 
+// A room starts with NO game chosen. The host picks one inside the lobby ("Choose a game").
+const OPEN_SEATS = 6;   // seats available while no game is chosen yet
+function openTarget() { return { game: null, size: OPEN_SEATS }; }
+
 // Smallest number of players the host may start with for this room.
 function minStartFor(room) {
+  if (!room.target.game) return 2;
   const rule = GAME_RULES[room.target.game];
   return Math.min(room.target.size, rule ? rule.minStart : room.target.size);
 }
@@ -67,7 +72,8 @@ function publicRoom(room, viewerId) {
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color, skin: p.skin
+      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color, skin: p.skin,
+      frame: p.frame, lvl: p.lvl, status: p.status
     })),
     state
   };
@@ -89,11 +95,14 @@ function sendError(socket, message) { socket.emit("app:error", message); }
 function getRoom(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
 function getPlayerId(socket) { return socket.data.playerId; }
 const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
+const FRAMES = ["none", "gold", "neon", "fire", "rainbow", "galaxy"];
 function profileOf(sock) {
   const p = (sock && sock.data && sock.data.profile) || {};
-  return { skin: ["classic", "sport", "truck", "bike"].includes(p.skin) ? p.skin : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
+  const lvl = Math.max(1, Math.min(99, Math.floor(Number(p.lvl)) || 1));
+  const status = String(p.status || "").replace(/[<>]/g, "").slice(0, 30);
+  return { frame: FRAMES.includes(p.frame) ? p.frame : "none", lvl, status: mod.censor(status), skin: ["classic", "sport", "truck", "bike"].includes(p.skin) ? p.skin : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
 }
-function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin }; }
+function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin, frame: d && d.frame, lvl: d && d.lvl, status: d && d.status }; }
 function cleanName(name) { return mod.censor(String(name || "Player").trim().slice(0, 18)) || "Player"; }
 
 function resetRoomGame(room) {
@@ -127,6 +136,6 @@ function hostSocketId(room) {
 
 module.exports = {
   rooms, init, io: () => io, INVITE_TIMEOUT, PENDING_TIMEOUT, IDLE_LIMIT, CLOSE_GRACE,
-  code, validTarget, minStartFor, publicRoom, emitRoom, sendError, getRoom, getPlayerId,
+  code, validTarget, openTarget, minStartFor, publicRoom, emitRoom, sendError, getRoom, getPlayerId,
   cleanName, resetRoomGame, attachPlayer, newRoom, hostSocketId, BOT_GAMES, DEFAULT_RULES, profileOf, setProfile, AVATARS
 };

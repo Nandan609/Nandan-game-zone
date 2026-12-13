@@ -11,6 +11,7 @@ function showLobby() {
 
 function renderLobby() {
   if (!room || !room.target) return;
+  if (!room.target.game) return renderLobbyNoGame();
   const t = room.target, i = GAME_INFO[t.game], n = room.players.length, full = n >= t.size, isHost = room.hostId === myId;
   const me = room.players.find(p => p.id === myId), canStart = n >= room.minStart;
   $("roomCodeLabel").textContent = room.code;
@@ -41,8 +42,46 @@ function renderLobby() {
   updateStartButton();
 }
 
+function seatRow(p, k) {
+  return `<div class="seat">${avatarHtml(p, k)}<span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}${lvlChip(p)}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : "Joined"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`;
+}
+// No game yet: the host sees the game picker, everybody else sees who is here.
+function renderLobbyNoGame() {
+  const isHost = room.hostId === myId, n = room.players.length, t = room.target;
+  $("roomCodeLabel").textContent = room.code;
+  $("lobbyGame").innerHTML = isHost
+    ? `<div class="choose-box"><div class="cg-head"><span class="cg-ic">🎮</span><div><h3>Choose a game</h3><p>Pick what the room will play. Friends can keep joining while you decide.</p></div></div><div class="cg-grid">${Object.entries(GAME_INFO).map(([g, x]) => `<button class="cg-card" style="--g1:${x.g1};--g2:${x.g2}" onclick="chooseGame('${g}')"><span class="e">${x.emoji}</span><b>${x.short}</b><small>${playersLabel(x)}</small></button>`).join("")}</div></div>`
+    : `<div class="choose-wait"><span class="emo spin-slow">🎮</span><div><h3>The host is choosing a game…</h3><p>It will show up here as soon as they pick one.</p></div></div>`;
+  $("seats").innerHTML = room.players.map(seatRow).join("") + `<div class="seat empty"><span class="avatar ghostav">?</span><span class="p-name">Waiting for friends<span class="dots-anim"></span></span></div>`;
+  renderLobbyExtras();
+  $("seatBar").style.width = (n / t.size * 100) + "%";
+  $("seatText").textContent = n + " joined";
+  $("hostHint").textContent = isHost ? (n < 2 ? "Share the room code " + room.code + " with friends, then choose a game." : "Everyone here? Choose a game to continue.") : "Waiting for the host to choose a game. Room code " + room.code + ".";
+  $("readyRow").innerHTML = "";
+  $("waitCard").classList.remove("hidden");
+  candyPromo();
+  updateStartButton();
+  if (isHost && pendingPick && !modalKey) { const g = pendingPick; pendingPick = null; chooseGame(g); }
+}
+const lvlChip = p => p.lvl > 1 ? `<small class="lvl-chip">Lv ${p.lvl}</small>` : "";
+function chooseGame(g) {
+  if (!room || room.hostId !== myId) return;
+  changeSel.game = g;
+  const ok = GAME_INFO[g].sizes.filter(s => s >= room.players.length);
+  changeSel.size = ok.length ? ok[ok.length - 1] : GAME_INFO[g].sizes[GAME_INFO[g].sizes.length - 1];
+  renderChangeGame();
+}
+
 function updateStartButton() {
   if (!room || !room.target) return;
+  if (!room.target.game) {
+    const btn = $("startGameBtn"), isHost = room.hostId === myId;
+    $("selectedGameText").textContent = "No game chosen yet";
+    btn.className = "green"; btn.dataset.act = isHost ? "choose" : ""; btn.disabled = !isHost;
+    btn.textContent = isHost ? "🎮 Choose a game" : "Waiting for host…";
+    $("startHint").textContent = isHost ? "Pick a game to continue." : "The host is picking.";
+    return;
+  }
   const t = room.target, n = room.players.length, isHost = room.hostId === myId, btn = $("startGameBtn"), hint = $("startHint");
   const canStart = n >= room.minStart;
   $("selectedGameText").textContent = GAME_INFO[t.game].name + " · " + n + "/" + t.size + " players";
@@ -58,7 +97,8 @@ function updateStartButton() {
 }
 function lobbyAction() {
   const a = $("startGameBtn").dataset.act;
-  if (a === "start") socket.emit("game:start");
+  if (a === "choose") openChangeGame();
+  else if (a === "start") socket.emit("game:start");
   else if (a === "join") socket.emit("game:join");
   else if (a === "cancel") socket.emit("game:cancel-start");
 }
@@ -93,6 +133,7 @@ function confirmBackToLobby() { closeModal(); socket.emit("game:back-to-lobby");
 const changeSel = { game: null, size: null };
 function openChangeGame() {
   if (!room || room.hostId !== myId) return;
+  if (!room.target.game) { chooseGame("cricket"); return; }
   changeSel.game = room.target.game; changeSel.size = room.target.size;
   renderChangeGame();
 }
@@ -103,10 +144,11 @@ function renderChangeGame() {
   const sel = { game: changeSel.game, size: changeSel.size };
   const fixed = i.sizes.length ? i : i;
   const blocked = sizes.length === 0;
-  openModal("change", `<div class="m-emoji">⇄</div><h3>Change game</h3><p>${room.game ? "The current match will end. " : ""}Everyone stays in this room. ${n} player${n > 1 ? "s are" : " is"} here now.</p>
+  const first = !room.target.game;
+  openModal("change", `<div class="m-emoji">${first ? "🎮" : "⇄"}</div><h3>${first ? "Choose a game" : "Change game"}</h3><p>${room.game ? "The current match will end. " : ""}Everyone stays in this room. ${n} player${n > 1 ? "s are" : " is"} here now.</p>
     <div class="m-label">Game</div><div class="pick-row">${Object.entries(GAME_INFO).map(([g, x]) => `<button class="pick${g === changeSel.game ? " on" : ""}" ${Math.max(...x.sizes) < n ? "disabled" : ""} onclick="changePickGame('${g}')"><span class="e">${x.emoji}</span>${x.short}</button>`).join("")}</div>
     <div class="m-label">Players (maximum)</div><div class="pick-row">${i.sizes.map(s => `<button class="pick${s === changeSel.size ? " on" : ""}" ${s < n ? "disabled" : ""} onclick="changePickSize(${s})"><b style="font:800 20px var(--disp)">${s}</b><small>${i.mode ? i.mode[s] : "players"}</small></button>`).join("")}</div>
-    <div class="m-actions"><button class="green" ${blocked ? "disabled" : ""} onclick="confirmChangeGame()">Switch to ${i.short} · up to ${changeSel.size}</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`);
+    <div class="m-actions"><button class="green" ${blocked ? "disabled" : ""} onclick="confirmChangeGame()">${first ? "Play" : "Switch to"} ${i.short} · up to ${changeSel.size}</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`);
 }
 function changePickGame(g) { changeSel.game = g; const n = room.players.length; const ok = GAME_INFO[g].sizes.filter(s => s >= n); changeSel.size = ok.includes(changeSel.size) ? changeSel.size : ok[ok.length - 1]; renderChangeGame(); }
 function changePickSize(s) { changeSel.size = s; renderChangeGame(); }

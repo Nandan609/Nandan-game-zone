@@ -1,5 +1,5 @@
 /* Space Shooter and Car Racing canvases */
-#raceCanvas,#spaceCanvas{width:360px;height:470px}
+#raceCanvas,#spaceCanvas{width:min(100%,360px);height:auto;aspect-ratio:360/470}
 
 /* Car garage (pre-race): vehicle + level picker */
 .car-garage:not(:empty){margin:0 0 14px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--soft)}

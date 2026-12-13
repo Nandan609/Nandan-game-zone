@@ -5,7 +5,7 @@ const mod = require("./moderation");
 const admin = require("./admin");
 const bots = require("./bots");
 const {
-  rooms, validTarget, minStartFor, emitRoom, sendError, getRoom, getPlayerId,
+  rooms, validTarget, openTarget, minStartFor, emitRoom, sendError, getRoom, getPlayerId,
   cleanName, resetRoomGame, attachPlayer, newRoom, publicRoom, hostSocketId, profileOf, setProfile
 } = R;
 
@@ -22,7 +22,7 @@ function joinPlayer(socket, room, playerId, name) {
 }
 
 function announceIfFull(room) {
-  if (!room.game && room.phase === "lobby" && room.players.size === room.target.size) {
+  if (!room.game && room.target.game && room.phase === "lobby" && room.players.size === room.target.size) {
     io().to(room.code).emit("room:full", { game: room.target.game, size: room.target.size });
   }
 }
@@ -129,13 +129,14 @@ function seatsFreeForPending(room) {
 
 function register(socket) {
   // CREATE ROOM (private, for one game and one maximum player count)
-  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin }) => {
-    setProfile(socket, { avatar, color, skin });
+  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, frame, lvl, status });
     if (!mod.ipRateOk(socket, "create", 8, 60000)) return sendError(socket, "Too many rooms created. Please wait a minute.");
     playerId = String(playerId || "").trim();
     if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
     if (socket.data.roomCode) return sendError(socket, "Leave your current room first.");
-    const target = validTarget(game, size);
+    // The game is chosen later, inside the room, by the host. (Old clients may still send one.)
+    const target = game ? validTarget(game, size) : openTarget();
     if (!target) return sendError(socket, "Choose a game and a valid number of players.");
     const room = newRoom(playerId, target);
     rooms.set(room.code, room);
@@ -143,8 +144,8 @@ function register(socket) {
   });
 
   // JOIN BY CODE. Before the match: normal seat. During the match: ask the host for approval.
-  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin }) => {
-    setProfile(socket, { avatar, color, skin });
+  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, frame, lvl, status });
     if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many join attempts. Please wait a minute.");
     const room = rooms.get(String(rawCode || "").toUpperCase().trim());
     playerId = String(playerId || "").trim();
@@ -302,6 +303,7 @@ function register(socket) {
     const playerId = getPlayerId(socket);
     if (!room) return sendError(socket, "Join a room first.");
     if (room.hostId !== playerId) return sendError(socket, "Only the host can start the game.");
+    if (!room.target.game) return sendError(socket, "Choose a game first.");
     if (room.game || room.phase !== "lobby") return sendError(socket, "A game is already starting.");
     const min = minStartFor(room);
     if (room.players.size < min) {

@@ -97,3 +97,16 @@
 .spin-slow{display:inline-block;animation:spinSlow 2s linear infinite}
 @keyframes spinSlow{to{transform:rotate(360deg)}}
 .dots-anim:after{content:"";animation:dots 1.4s steps(4) infinite}
+
+/* Host picks the game inside the room */
+.choose-box{width:100%}
+.cg-head{display:flex;gap:12px;align-items:center;margin-bottom:12px;text-align:left}
+.cg-head h3{margin:0 0 2px;font-size:22px;text-transform:uppercase}.cg-head p{margin:0;color:var(--muted);font-size:13px}
+.cg-ic{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 22px #7c4dff66;animation:cgPulse 1.6s ease-in-out infinite alternate}
+@keyframes cgPulse{to{transform:scale(1.08) rotate(-4deg)}}
+.cg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
+.cg-card{margin:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 8px 11px;border-radius:16px;color:#fff;text-transform:none;letter-spacing:0;border:1px solid #ffffff44;background:linear-gradient(150deg,var(--g1),var(--g2));box-shadow:inset 0 1px 0 #ffffff66,0 8px 20px #0006;transition:transform .15s,box-shadow .15s}
+.cg-card:hover{transform:translateY(-3px) scale(1.03);box-shadow:inset 0 1px 0 #fff8,0 14px 28px #0008}
+.cg-card .e{font-size:30px;filter:drop-shadow(0 3px 4px #0006)}.cg-card b{font:700 14px var(--disp)}.cg-card small{opacity:.85;font-size:11px}
+.choose-wait{display:flex;gap:14px;align-items:center;text-align:left}.choose-wait h3{margin:0 0 2px}.choose-wait p{margin:0;color:var(--muted)}.choose-wait .emo{font-size:38px}
+.lvl-chip{margin-left:6px;padding:1px 6px;border-radius:99px;font:800 10px var(--disp);background:linear-gradient(90deg,#ffc53d,#ff8a3d);color:#2a1500;vertical-align:middle}

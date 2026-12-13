@@ -197,7 +197,8 @@ function copyRoomCode() {
 }
 function avatarHtml(p, k) {
   const col = p.color || AV_COLORS[k % 6];
-  return `<span class="avatar emo" style="--av:${col}">${p.avatar || escapeHtml((p.name || "?").trim().charAt(0).toUpperCase())}</span>`;
+  const fr = p.frame && p.frame !== "none" ? " fr-" + String(p.frame).replace(/[^a-z]/g, "") : "";
+  return `<span class="avatar emo${fr}" style="--av:${col}">${p.avatar || escapeHtml((p.name || "?").trim().charAt(0).toUpperCase())}</span>`;
 }
 function seatActions(p) {
   if (!room || room.hostId !== myId || p.id === myId) return "";

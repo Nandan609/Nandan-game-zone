@@ -55,30 +55,16 @@ function joinRoom() {
 }
 
 // ---- create a room ----
-const createSel = { game: "cricket", size: 4 };
+// The room is created WITHOUT a game. The host chooses one inside the lobby ("Choose a game").
+let pendingPick = null;   // set when a game card on the home page was tapped: the picker opens for it inside the room
 function openCreate() {
   if (!socket.connected) return toast("Connecting to server. Try again.");
   if (!needName()) return;
-  renderCreate();
+  createRoom();
 }
-function pickRows(sel, prefix) {
-  const i = GAME_INFO[sel.game];
-  if (!i.sizes.includes(sel.size)) sel.size = i.sizes[i.sizes.length - 1];
-  return `<div class="m-label">Game</div><div class="pick-row">${Object.entries(GAME_INFO).map(([g, x]) => `<button class="pick${g === sel.game ? " on" : ""}" onclick="${prefix}PickGame('${g}')"><span class="e">${x.emoji}</span>${x.short}</button>`).join("")}</div>
-    <div class="m-label">Players (maximum)</div><div class="pick-row">${i.sizes.map(n => `<button class="pick${n === sel.size ? " on" : ""}" onclick="${prefix}PickSize(${n})"><b style="font:800 20px var(--disp)">${n}</b><small>${i.mode ? i.mode[n] : "players"}</small></button>`).join("")}</div>`;
-}
-function renderCreate() {
-  const i = GAME_INFO[createSel.game];
-  const min = 2;
-  openModal("create", `<div class="m-emoji">🎮</div><h3>Create a room</h3><p>Pick a game and the maximum number of players. As host you can start as soon as ${min} players are in, and you can change the game later.</p>
-    ${pickRows(createSel, "create")}
-    <div class="m-actions"><button class="green" onclick="createRoom()">Create ${i.short} room · up to ${createSel.size}</button><button class="ghost" onclick="closeModal()">Cancel</button></div>`);
-}
-function createPickGame(g) { createSel.game = g; renderCreate(); }
-function createPickSize(n) { createSel.size = n; renderCreate(); }
 function createRoom() {
   closeModal(); savePlayerName();
-  socket.emit("room:create", { name: playerName(), playerId: myId, game: createSel.game, size: createSel.size, ...profilePayload() });
+  socket.emit("room:create", { name: playerName(), playerId: myId, ...profilePayload() });
 }
 
 function leaveRoom() {
@@ -137,5 +123,5 @@ function candyLibCard() {
     </div>`;
 }
 // Tapping a game card opens the create-room dialog with that game already selected.
-function quickCreate(g) { createSel.game = g; openCreate(); }
+function quickCreate(g) { if (!socket.connected) return toast("Connecting to server. Try again."); if (!needName()) return; pendingPick = g; createRoom(); }
 renderLibrary();

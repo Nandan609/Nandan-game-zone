@@ -36,6 +36,7 @@ function candyShowMap(focus) {
   $("candyPlay").classList.add("hidden"); $("candyResult").classList.add("hidden"); $("candyMap").classList.remove("hidden");
   candy.save = candyLoad();
   const total = Object.values(candy.save.stars).reduce((a, b) => a + b, 0);
+  candyChapter(focus || candy.save.unlocked);
   const STEP = 92, TOP = 120, height = TOP + CANDY_COUNT * STEP + 60;
   const pos = n => ({ x: 50 + 30 * Math.sin((n - 1) * 0.95), y: height - 90 - (n - 1) * STEP });
   let path = "";
@@ -48,7 +49,7 @@ function candyShowMap(focus) {
     const p = pos(n), locked = n > candy.save.unlocked, st = candy.save.stars[n] || 0;
     const cfg = CandyLevels.get(n);
     const icon = cfg.goals.length > 1 ? "⭐" : ({ jelly: "🧊", drop: "🍒", choc: "🍫", lock: "🔒", color: "🎯", score: "🏆" }[cfg.goals[0].type]);
-    nodes += `<button class="rm-node${locked ? " lock" : st ? " done" : " cur"}${n === candy.save.unlocked ? " now" : ""}${cfg.hard ? " hard" : ""}${focus && n === focus ? " fresh" : ""}" id="rm${n}" style="left:${p.x}%;top:${p.y}px" ${locked ? "disabled" : ""} onclick="candyStart(${n})" aria-label="Level ${n}${locked ? " locked" : ""}"><b>${locked ? "🔒" : n}</b>${locked ? "" : `<span>${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`}<i>${icon}</i>${cfg.hard ? '<em>🔥</em>' : ""}</button>`;
+    nodes += `<button class="rm-node${locked ? " lock" : st ? " done" : " cur"}${n === candy.save.unlocked ? " now" : ""}${cfg.hard ? " hard" : ""}${focus && n === focus ? " fresh" : ""}" id="rm${n}" style="left:${p.x}%;top:${p.y}px;--i:${CANDY_COUNT - n}" ${locked ? "disabled" : ""} onclick="candyStart(${n})" aria-label="Level ${n}${locked ? " locked" : ""}"><b>${locked ? "🔒" : n}</b>${locked ? "" : `<span>${"★".repeat(st)}${"☆".repeat(3 - st)}</span>`}<i>${icon}</i>${cfg.hard ? '<em>🔥</em>' : ""}</button>`;
     if ((n - 1) % 10 === 0) banners += `<div class="rm-banner" style="top:${p.y + 76}px"><span>${CANDY_CHAPTERS[Math.floor((n - 1) / 10) % CANDY_CHAPTERS.length]}</span></div>`;
   }
   $("candyMap").innerHTML = `<div class="cm-head"><h2>Candy Crush levels</h2><p class="muted">⭐ ${total} stars · Level ${candy.save.unlocked} of ${CANDY_COUNT} unlocked. Tap a level to play it.</p></div>
@@ -67,7 +68,9 @@ function candyStart(n) {
   candy.sel = null; candy.busy = false; candy.over = false;
   candyShowPlay(true);
 }
+function candyChapter(n) { $("candy").dataset.chap = Math.floor((n - 1) / 10) % 6; }
 function candyShowPlay(intro) {
+  candyChapter(candy.cfg.n);
   $("candyMap").classList.add("hidden"); $("candyResult").classList.add("hidden"); $("candyPlay").classList.remove("hidden");
   $("candyHint").textContent = "Level " + candy.cfg.n;
   $("candy").scrollTop = 0;
@@ -112,12 +115,14 @@ function candyRender(pop) {
       if (cell.l > 0) cls += " lk" + cell.l;
       if (sel) cls += " sel";
       if (pop && pop.has(k)) cls += " pop";
+      const sw = candy.swapAnim && candy.swapAnim[k]; if (sw) cls += " sw";
       if (candy.hintCells && candy.hintCells.some(([hr, hc]) => hr === r && hc === c)) cls += " hint";
-      inner = `<div class="${cls}" data-r="${r}" data-c="${c}" style="--f:${cell.f || 0}">${ch}</div>`;
+      inner = `<div class="${cls}" data-r="${r}" data-c="${c}" style="--f:${cell.f || 0};--d:${(r * 3 + c * 5) % 9}${sw ? `;--sx:${sw[0]};--sy:${sw[1]}` : ""}"><i>${ch}</i></div>`;
     }
     h += `<div class="cc${jl ? " j" + jl : ""}">${inner}</div>`;
   }
   $("candyBoard").innerHTML = h;
+  if (pop && pop.size) candyBurst(pop);
   g.forEach(row => row.forEach(cell => { if (cell) cell.f = 0; }));
 }
 
@@ -150,12 +155,16 @@ async function candySwap(a, b) {
   if (!G.valid(a, b)) { candyRender(); if (G.cell(b[0], b[1])) candyShake(); candyScheduleHint(); return; }
   candy.busy = true;
   G.swap(a, b);
+  const slide = (p, q) => ({ [p[0] + "," + p[1]]: [q[1] - p[1], q[0] - p[0]] });   // tile now at p came from q
+  candy.swapAnim = { ...slide(b, a), ...slide(a, b) };
   let res = G.specialSwap(a, b) || G.matchStep([a, b]);
   if (!res) {
-    candyRender(); await candySleep(160); G.swap(a, b); candyRender(); candyShake();
+    candyRender(); await candySleep(190); G.swap(a, b);
+    candy.swapAnim = { ...slide(a, b), ...slide(b, a) }; candyRender(); candy.swapAnim = null; candyShake();
     candy.busy = false; candyScheduleHint(); return;
   }
   G.moves--; G.moveChoc = 0;
+  candyRender(); candy.swapAnim = null; await candySleep(170);
   let combo = 0;
   while (res && combo < 60) {
     combo++;
@@ -168,8 +177,10 @@ async function candySwap(a, b) {
     else if (combo === 3) candyBanner("Tasty!");
     else if (combo === 4) candyBanner("Delicious!");
     else if (combo >= 5) candyBanner("Divine! 🌟");
-    candyRender(res.clear); await candySleep(res.combo ? 380 : 260);
+    const score0 = G.score;
+    candyRender(res.clear); await candySleep(res.combo ? 380 : 280);
     G.commit(res, combo);
+    if (G.score > score0) candyFloat("+" + (G.score - score0), combo);
     candyRender(); await candySleep(330);
     res = G.matchStep(null);
   }
@@ -227,4 +238,35 @@ function candyPromo() {
   const b = $("homeCandyLevel"); if (b) b.textContent = s.unlocked > 1 || total ? "Continue · Level " + s.unlocked : "Play · Level 1";
   const c = $("homeCandyStars"); if (c) c.textContent = "⭐ " + total + " · " + CANDY_COUNT + " levels";
 }
-candyInit(); candyPromo();
+// ---------- glass effects: particle burst, floating score, animated background ----------
+const CANDY_COLORS = ["#ff6b81", "#ffa94d", "#c08a6b", "#b97cf3", "#ffd43b", "#4dd4a3"];
+function candyFxLayer() {
+  let l = $("candyFx");
+  if (!l) { l = document.createElement("div"); l.id = "candyFx"; l.className = "candy-fx"; $("candyBoard").parentNode.appendChild(l); }
+  return l;
+}
+function candyBurst(pop) {
+  if (!candy.game || document.body.classList.contains("calm")) return;
+  const l = candyFxLayer(), g = candy.game.g; let sx = 0, sy = 0, n = 0, made = 0;
+  pop.forEach(k => {
+    const [r, c] = k.split(",").map(Number), cell = g[r] && g[r][c]; sx += c; sy += r; n++;
+    const col = cell && cell.t >= 0 ? CANDY_COLORS[cell.t] : "#ffffff", cx = (c + .5) / 9 * 100, cy = (r + .5) / 9 * 100;
+    for (let i = 0; i < 4 && made < 110; i++, made++) {
+      const a = Math.random() * 6.283, d = 18 + Math.random() * 34, p = document.createElement("span");
+      p.className = "cfx-p"; p.style.cssText = `left:${cx}%;top:${cy}%;--c:${col};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
+      p.addEventListener("animationend", () => p.remove()); l.appendChild(p);
+    }
+  });
+  if (n) candy.centroid = [(sx / n + .5) / 9 * 100, (sy / n + .5) / 9 * 100];
+}
+function candyFloat(text, combo) {
+  if (!candy.centroid) return;
+  const el = document.createElement("span"); el.className = "cfx-float" + (combo > 2 ? " big" : "");
+  el.textContent = text; el.style.left = candy.centroid[0] + "%"; el.style.top = candy.centroid[1] + "%";
+  el.addEventListener("animationend", () => el.remove()); candyFxLayer().appendChild(el);
+}
+function candyBg() {
+  const c = $("candy"); if (!c || c.querySelector(".candy-bg")) return;
+  const d = document.createElement("div"); d.className = "candy-bg"; d.innerHTML = "<i></i><i></i><i></i><i></i><i></i><b>🍬</b><b>🍭</b><b>🍩</b><b>🍓</b><b>🍇</b><b>🍪</b>"; c.prepend(d);
+}
+candyBg(); candyInit(); candyPromo();

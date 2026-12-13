@@ -1,0 +1,35 @@
+/* Space Shooter: mission bar, squad cards, cockpit control deck */
+.sp-wrap{max-width:420px;margin:0 auto}
+.sp-mission{margin:0 0 10px}
+.sp-zone{display:flex;justify-content:space-between;align-items:baseline;font:700 12px var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);margin-bottom:6px}
+.sp-zone b{color:var(--text);font-size:13px}.sp-zone em{font-style:normal;color:var(--amber);font-size:17px}
+.sp-prog{position:relative;height:8px;border-radius:99px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1a}
+.sp-prog i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#7c4dff,#ff2e93);box-shadow:0 0 12px #22d3ee88;transition:width .25s}
+.sp-prog u{position:absolute;top:-9px;transform:translateX(-50%);text-decoration:none;font-size:12px;filter:drop-shadow(0 0 4px #ff3b5c)}
+.sp-squad{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.sp-pilot{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent),#ffffff08);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);backdrop-filter:blur(6px)}
+.sp-pilot.me{box-shadow:0 0 0 1px var(--c),0 0 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.sp-pilot.down{opacity:.45;filter:grayscale(.8)}
+.sp-av{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:var(--c)}
+.sp-pi{flex:1;min-width:0}.sp-pi b{display:block;font:700 12px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-hearts{display:flex;gap:3px;margin:3px 0}.sp-hearts i{width:12px;height:6px;border-radius:2px;background:#ffffff26}.sp-hearts i.on{background:linear-gradient(#ff7a95,#ff3b5c);box-shadow:0 0 6px #ff3b5c99}
+.sp-bar{height:4px;border-radius:9px;background:#ffffff1f;overflow:hidden}.sp-bar i{display:block;height:100%;background:linear-gradient(90deg,#c084fc,#e879f9);box-shadow:0 0 8px #c084fc}
+.sp-sc{font:800 17px var(--disp);text-align:right;color:var(--amber)}.sp-sc small{display:block;font-size:12px;min-height:14px}
+.sp-stage{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 0 0 2px #3b2f85,0 0 30px #22d3ee33,0 16px 40px #000a}
+.sp-stage canvas{margin:0;border:0;border-radius:0;box-shadow:none;width:100%!important;height:auto!important;aspect-ratio:360/470;cursor:crosshair}
+.sp-deck{display:grid;grid-template-columns:1fr 1.5fr 1fr 1fr;gap:10px;margin:12px 0 4px;align-items:stretch}
+.sp-btn{margin:0;min-height:62px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;font:800 24px var(--disp);color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;
+  background:linear-gradient(180deg,#ffffff2e,#ffffff0a);border:1px solid #ffffff40;box-shadow:inset 0 1px 0 #ffffff55,0 8px 20px #0008;backdrop-filter:blur(8px);text-transform:none;letter-spacing:0}
+.sp-btn:active{transform:translateY(2px) scale(.97)}
+.sp-btn span{font:700 11px var(--disp);letter-spacing:.14em}
+.sp-fire{background:linear-gradient(180deg,#ff8a6a,#e11d48);border-color:#ffb3c1;box-shadow:0 0 22px #e11d4877,inset 0 1px 0 #fff8,0 8px 20px #0008}
+.sp-nova{background:linear-gradient(180deg,#a78bfa33,#7c4dff22)}
+.sp-nova svg{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);transform:rotate(-90deg);max-height:50px;margin:auto}
+.sp-nova svg circle{fill:none;stroke-width:3}.sp-nova .bg{stroke:#ffffff22}.sp-nova .fg{stroke:#c084fc;stroke-dasharray:94.2;stroke-dashoffset:94.2;stroke-linecap:round;transition:stroke-dashoffset .2s}
+.sp-nova span{position:relative;font-size:10px}
+.sp-nova.ready{background:radial-gradient(circle,#e9d5ff,#a855f7);border-color:#fff;animation:spNova .7s infinite alternate;color:#2a0a4a}
+.sp-nova:disabled{opacity:1}.sp-nova:not(.ready){filter:saturate(.7)}
+@keyframes spNova{to{box-shadow:0 0 0 6px #c084fc44,0 0 34px #c084fc}}
+.sp-help{text-align:center;color:var(--muted);font-size:12px;margin:8px 0 0}.sp-help b{color:var(--text)}
+body[data-screen=game][data-game-now=space] .fire-btn{display:none!important}
+.calm .sp-nova.ready{animation:none}

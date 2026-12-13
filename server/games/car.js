@@ -1,5 +1,6 @@
 // CAR — server side for this game only.
 // Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
+const Track = require("../../public/js/games/car-track.js");   // same road the browser draws
 const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
 // [finish distance in metres, ticks between traffic, max traffic]
 const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13], [4500, 16, 14], [5000, 14, 15], [5500, 12, 16], [6000, 10, 17], [7000, 9, 18]];
@@ -40,7 +41,7 @@ module.exports = {
           finished: false,
           place: null,
           collisions: 0,
-          eliminated: false,
+          eliminated: false, skid: false,
           collisionCooldownUntil: 0,
           color: (room.players.get(id) || {}).color || ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i], skin: (room.players.get(id) || {}).skin || "classic",
           gas: false,
@@ -136,6 +137,11 @@ module.exports = {
         if (p.gas) p.speed = Math.min(240, p.speed + 115 * dt);
         else p.speed = Math.max(0, p.speed - 18 * dt);
         if (p.brake) p.speed = Math.max(0, p.speed - 190 * dt);
+
+        // Real corners: take a bend faster than its safe speed and the tyres lose grip (the car scrubs speed and skids).
+        const cv = Track.curveAt(s.level || 0, Math.floor(p.distance / Track.SEG), s.finishDistance);
+        const safe = Track.safeSpeed(cv);
+        if (p.speed > safe + 8) { p.speed = Math.max(safe, p.speed - 105 * dt); p.skid = true; } else p.skid = false;
 
         const previous = p.distance;
         p.distance += (p.speed / 3.6) * dt;

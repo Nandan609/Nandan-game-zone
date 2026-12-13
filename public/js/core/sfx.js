@@ -36,7 +36,11 @@ const sfx = (() => {
     count() { tone(660, 0.18, "sine", 0.14); },
     go() { tone(990, 0.45, "triangle", 0.16); },
     error() { tone(200, 0.15, "sawtooth", 0.07); },
-    cheer() { noise(0.8, 0.1, 900); }
+    cheer() { noise(0.8, 0.1, 900); },
+    laser() { tone(1100, 0.09, "square", 0.035, 0, 260); },
+    boom() { noise(0.4, 0.2, 320); tone(95, 0.35, "sawtooth", 0.09, 0, 34); },
+    nova() { tone(160, 0.9, "sawtooth", 0.1, 0, 1400); noise(0.9, 0.18, 700); },
+    warn() { tone(520, 0.18, "square", 0.07); tone(520, 0.18, "square", 0.07, 0.28); tone(520, 0.18, "square", 0.07, 0.56); }
   };
   document.addEventListener("pointerdown", () => ac(), { once: true });
   return {
