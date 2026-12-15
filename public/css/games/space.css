@@ -33,3 +33,7 @@
 .sp-help{text-align:center;color:var(--muted);font-size:12px;margin:8px 0 0}.sp-help b{color:var(--text)}
 body[data-screen=game][data-game-now=space] .fire-btn{display:none!important}
 .calm .sp-nova.ready{animation:none}
+
+/* up / down flight buttons */
+.sp-deck.sp-vert{grid-template-columns:1fr 1fr;margin:0 0 4px}
+.sp-deck.sp-vert .sp-btn{min-height:48px;flex-direction:row;gap:8px;font-size:20px}

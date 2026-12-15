@@ -47,11 +47,18 @@ socket.on("room:update", r => {
 socket.on("app:error", msg => toast(msg));
 socket.on("room:notice", d => toast(d.message));
 
+// "Everyone has joined" is shown once per full lobby, only to players who still need to confirm.
+let lastFullKey = "";
 socket.on("room:full", d => {
   if (!room) return;
+  const key = room.code + ":" + d.game + ":" + d.size + ":" + room.players.map(p => p.id).sort().join(",");
+  if (key === lastFullKey) return;
+  lastFullKey = key;
+  const me = room.players.find(p => p.id === myId), i = GAME_INFO[d.game];
+  if (!me || me.ready || me.id === room.hostId) { toast("All " + d.size + " players are here. " + (room.hostId === myId ? "Press Start when you are ready." : "Waiting for the host to start.")); return; }
+  if (modalKey) return;
   closeCandy();
-  const i = GAME_INFO[d.game];
-  openModal("full", `<div class="m-emoji">🎉</div><h3>All players have joined!</h3><p>${d.size} of ${d.size} players are in for ${i.name} (${sizeLabel(d.game, d.size)}). Are you ready to play?</p><div class="m-names">${room.players.map(p => `<span>${escapeHtml(p.name)}</span>`).join("")}</div><div class="m-actions"><button class="green" onclick="readyNow()">Yes, I'm ready</button><button class="ghost" onclick="closeModal()">Wait a moment</button></div>`);
+  openModal("full", `<div class="m-emoji">🎉</div><h3>Everyone has joined</h3><p>${d.size} of ${d.size} players are in for ${i.name} (${sizeLabel(d.game, d.size)}). Tap Ready so the host can start.</p><div class="m-names">${room.players.map(p => `<span>${escapeHtml(p.name)}</span>`).join("")}</div><div class="m-actions"><button class="green" onclick="readyNow()">✓ I'm ready</button><button class="ghost" onclick="closeModal()">Not yet</button></div>`);
 });
 socket.on("game:ended", d => {
   closeCandy();

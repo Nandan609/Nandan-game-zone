@@ -21,7 +21,7 @@ function renderLobby() {
   for (let k = 0; k < t.size; k++) {
     const p = room.players[k];
     h += p
-      ? `<div class="seat">${avatarHtml(p, k)}<span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Joined"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`
+      ? `<div class="seat">${avatarHtml(p, k)}<span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Not ready"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`
       : `<div class="seat empty"><span class="avatar ghostav">?</span><span class="p-name">${k < room.minStart ? "Waiting for player" : "Open seat (optional)"}<span class="dots-anim"></span></span></div>`;
   }
   $("seats").innerHTML = h;
@@ -36,7 +36,7 @@ function renderLobby() {
       : (isHost
           ? n + " players are in. You can start now, or wait for " + more + " more. Players who join later need your approval."
           : "Waiting for the host to start (" + more + " seat" + (more > 1 ? "s" : "") + " still open).");
-  $("readyRow").innerHTML = canStart && room.phase === "lobby" ? `<button class="${me && me.ready ? "green" : "secondary"}" onclick="toggleReady()">${me && me.ready ? "✓ You are ready" : "I'm ready"}</button>` : "";
+  $("readyRow").innerHTML = canStart && room.phase === "lobby" ? `<button class="${me && me.ready ? "green" : "secondary"}" onclick="toggleReady()">${me && me.ready ? "✓ Ready · tap to undo" : "I'm ready"}</button>` : "";
   $("waitCard").classList.toggle("hidden", full);
   candyPromo();
   updateStartButton();

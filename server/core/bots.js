@@ -40,6 +40,7 @@ const BRAINS = {
     const s = room.state;
     if (!s || s.result) return false;
     if (s.review && s.review.open) return false;   // umpire is checking a decision
+    if (s.toss && s.toss.stage !== "done") return false;   // the toss comes first
     const humansOn = team => s.teams[team].some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
     const batTeam = s.battingTeam, bowlTeam = 1 - s.battingTeam;
     if (s.teams[bowlTeam].includes(bot.id) && !s.pendingDelivery && !humansOn(bowlTeam)) {
@@ -52,6 +53,7 @@ const BRAINS = {
     }
     return false;
   },
+  car() { return false; },   // computer racers are driven inside server/games/car.js (20 Hz), not by this slow brain loop
   tic(room, bot) {
     const s = room.state;
     if (s.winner !== null || s.draw || s.active[s.turn] !== bot.id) return false;

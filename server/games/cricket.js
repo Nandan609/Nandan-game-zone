@@ -1,6 +1,25 @@
 // CRICKET — server side for this game only.
 // Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
 
+// ---- the toss: one team calls heads or tails (the other team gets the opposite side), the coin is flipped,
+// and the team that wins the toss chooses to bat or bowl first. Nothing else can start before it is done.
+const TOSS_CALL_MS = 25000, TOSS_FLIP_MS = 3000, TOSS_CHOOSE_MS = 25000;
+const hasHumans = (room, team) => ((room.state && room.state.teams[team]) || []).some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
+function startFlip(room, call) {
+  const s = room.state, t = s.toss;
+  t.call = call;
+  t.result = Math.random() < 0.5 ? "heads" : "tails";
+  t.winner = t.result === call ? t.caller : 1 - t.caller;
+  t.stage = "flip"; t.flipAt = Date.now(); t.deadline = 0;
+  s.lastEvent = `🪙 ${s.teamNames[t.caller]} called ${call.toUpperCase()}. The coin is in the air…`;
+}
+function finishToss(room, choice) {
+  const s = room.state, t = s.toss;
+  t.choice = choice === "bowl" ? "bowl" : "bat"; t.stage = "done"; t.deadline = 0;
+  s.firstBat = t.choice === "bat" ? t.winner : 1 - t.winner;
+  s.battingTeam = s.firstBat;
+  s.lastEvent = `🪙 It's ${t.result.toUpperCase()}! ${s.teamNames[t.winner]} won the toss and chose to ${t.choice} first. ${s.overs}-over match. Name your teams, then start!`;
+}
 
 module.exports = {
   id: "cricket",
@@ -22,15 +41,14 @@ module.exports = {
     const teamSize = Math.ceil(ids.length / 2);
     const teams = [ids.slice(0, teamSize), ids.slice(teamSize)];
     const overs = Number(((room.rules || {}).cricket || {}).overs) || 2;
-    const tossWinner = Math.floor(Math.random() * 2), choice = Math.random() < 0.5 ? "bat" : "bowl";
-    const firstBat = choice === "bat" ? tossWinner : 1 - tossWinner;
+    const caller = Math.floor(Math.random() * 2);   // the team whose captain calls heads or tails
     const names = ["Thunder Strikers", "Royal Challengers"];
     return {
-      toss: { winner: tossWinner, choice }, firstBat, overs,
+      toss: { stage: "call", caller, call: null, result: null, winner: null, choice: null, flipAt: 0, deadline: Date.now() + TOSS_CALL_MS, since: Date.now() }, firstBat: 0, overs,
       teamNames: ["Thunder Strikers", "Royal Challengers"],
       teams,
       innings: 1,
-      battingTeam: firstBat,
+      battingTeam: 0,
       balls: 0,
       totalBalls: overs * 6,
       runs: [0, 0],
@@ -45,7 +63,7 @@ module.exports = {
       freeHit: false,
       lastDelivery: null,
       lastOutcome: null,
-      lastEvent: `🪙 Toss: ${names[tossWinner]} won and chose to ${choice}. ${overs}-over match. Name your teams, then start!`,
+      lastEvent: `🪙 Toss time! ${names[caller]}, call heads or tails. ${overs}-over match.`,
       result: null,
       overHistory: [[], []],
       milestones: { 50: false, 100: false },
@@ -55,6 +73,19 @@ module.exports = {
       _drs: null               // private: pre-decided third-umpire verdict (hidden from clients by view())
     };
   }
+  },
+
+  // Toss timers: a team that does not answer (or has no human) is decided automatically.
+  tick(room, ctx) {
+    const s = room.state;
+    if (!s || !s.toss || s.toss.stage === "done") return;
+    const t = s.toss, now = Date.now();
+    if (t.stage === "call" && (now > t.deadline || (now - t.since > 1500 && !hasHumans(room, t.caller)))) { startFlip(room, Math.random() < 0.5 ? "heads" : "tails"); ctx.emitRoom(room); }
+    else if (t.stage === "flip" && now >= t.flipAt + TOSS_FLIP_MS) {
+      t.stage = "choose"; t.deadline = now + TOSS_CHOOSE_MS; t.since = now;
+      s.lastEvent = `🪙 It's ${t.result.toUpperCase()}! ${s.teamNames[t.winner]} won the toss. Bat or bowl first?`;
+      ctx.emitRoom(room);
+    } else if (t.stage === "choose" && (now > t.deadline || (now - t.since > 1500 && !hasHumans(room, t.winner)))) { finishToss(room, Math.random() < 0.5 ? "bat" : "bowl"); ctx.emitRoom(room); }
   },
 
   // Clients never see the hidden third-umpire verdict.
@@ -94,6 +125,31 @@ module.exports = {
     emitRoom(room);
   }
 
+  // TOSS: the calling team picks heads or tails; the other team automatically gets the other side.
+  socket.on("cricket:toss-call", data => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket") return;
+    const s = room.state, t = s.toss, pid = getPlayerId(socket);
+    if (!t || t.stage !== "call") return;
+    if (!s.teams[t.caller].includes(pid)) return sendError(socket, "Only " + s.teamNames[t.caller] + " can call the toss.");
+    const call = data && data.call === "tails" ? "tails" : data && data.call === "heads" ? "heads" : null;
+    if (!call) return;
+    startFlip(room, call);
+    emitRoom(room);
+  });
+  // After the coin lands, the winning team chooses to bat or bowl first.
+  socket.on("cricket:toss-choose", data => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket") return;
+    const s = room.state, t = s.toss, pid = getPlayerId(socket);
+    if (!t || t.stage !== "choose") return;
+    if (!s.teams[t.winner].includes(pid)) return sendError(socket, "Only " + s.teamNames[t.winner] + " can choose.");
+    const c = data && data.choice;
+    if (c !== "bat" && c !== "bowl") return;
+    finishToss(room, c);
+    emitRoom(room);
+  });
+
   // CRICKET: every team names itself (the opposite team names theirs).
   socket.on("cricket:team-name", data => {
     const room = getRoom(socket);
@@ -127,6 +183,7 @@ module.exports = {
     const room = getRoom(socket);
     if (!room || room.game !== "cricket" || room.state.result) return;
     const s = room.state;
+    if (s.toss && s.toss.stage !== "done") return sendError(socket, "Finish the toss first.");
     const bowlingTeam = 1 - s.battingTeam;
     if (!s.teams[bowlingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the bowling team can choose the delivery.");
     if (s.review && s.review.open) return sendError(socket, "Umpire is checking the last decision. Wait for it.");
@@ -155,6 +212,7 @@ module.exports = {
     const room = getRoom(socket);
     if (!room || room.game !== "cricket" || room.state.result) return;
     const s = room.state;
+    if (s.toss && s.toss.stage !== "done") return sendError(socket, "Finish the toss first.");
     const batterId = getPlayerId(socket);
     if (!s.teams[s.battingTeam].includes(batterId)) return sendError(socket, "Only the batting team can play this shot.");
     if (!s.pendingDelivery) return sendError(socket, "Wait for the bowler to deliver.");

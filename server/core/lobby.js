@@ -21,10 +21,14 @@ function joinPlayer(socket, room, playerId, name) {
   announceIfFull(room);
 }
 
+// "Everyone has joined" is announced ONCE per full lobby (not on every join, bot add or match end).
 function announceIfFull(room) {
-  if (!room.game && room.target.game && room.phase === "lobby" && room.players.size === room.target.size) {
-    io().to(room.code).emit("room:full", { game: room.target.game, size: room.target.size });
-  }
+  const full = !room.game && room.target.game && room.phase === "lobby" && room.players.size === room.target.size;
+  if (!full) { room.fullKey = null; return; }
+  const key = room.target.game + ":" + room.target.size + ":" + [...room.players.keys()].sort().join(",");
+  if (room.fullKey === key) return;
+  room.fullKey = key;
+  io().to(room.code).emit("room:full", { game: room.target.game, size: room.target.size });
 }
 
 function cancelInvite(room, message) {
@@ -37,6 +41,7 @@ function cancelInvite(room, message) {
 
 function startMatch(room) {
   room.invite = null;
+  room.fullKey = null;
   room.meta = {};                 // per-match extras (e.g. UNO scoreboard)
   room.phase = "playing";
   room.rematch = new Set();
@@ -317,7 +322,9 @@ function register(socket) {
     // Playing alone (or only with computer players): no invite needed.
     if ([...room.players.keys()].every(id => id === playerId || botIds.includes(id))) return startMatch(room);
     room.phase = "invite";
-    room.invite = { id: inviteId, by: playerId, accepted: new Set([playerId, ...botIds]) };
+    const readyIds = [...room.players.values()].filter(p => p.ready).map(p => p.id);   // already confirmed in the lobby
+    room.invite = { id: inviteId, by: playerId, accepted: new Set([playerId, ...botIds, ...readyIds]) };
+    if ([...room.players.keys()].every(id => room.invite.accepted.has(id))) return startMatch(room);
     // A one-player start is not possible (min >= 2), but if everyone but the host is absent the invite just times out.
     emitRoom(room);
     io().to(room.code).emit("game:invite", { game: room.target.game, size: room.target.size, count: room.players.size });

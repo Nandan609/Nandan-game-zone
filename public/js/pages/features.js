@@ -18,7 +18,7 @@ function renderCricketLazy(s) {
 // ---------- results, rematch, series ----------
 const series = {};
 let lastResultKey = null;
-const pname = id => (room.players.find(p => p.id === id) || {}).name || "Player";
+const pname = id => (room.players.find(p => p.id === id) || {}).name || (room.state && room.state.players && room.state.players[id] && room.state.players[id].name) || "Player";
 function computeResult() {
   if (!room || !room.game || !room.state) return null;
   const s = room.state, g = room.game;
@@ -148,7 +148,7 @@ function showScorecard() {
   const over = arr => { const o = []; for (let i = 0; i < arr.length; i += 6) o.push(arr.slice(i, i + 6)); return o; };
   const inn = (t, label) => { const hist = s.overHistory[t] || []; if (!hist.length && s.battingTeam !== t) return ""; return `<div class="m-label" style="margin-top:10px">${label}: ${escapeHtml(s.teamNames[t])} ${s.runs[t]}/${s.wickets[t]}</div>` + (over(hist).map((o, i) => `<div class="result-series" style="text-align:left">Over ${i + 1}: ${o.map(b => `<b>${b}</b>`).join(" · ")}</div>`).join("") || '<p class="muted small">No balls yet.</p>'); };
   const first = s.firstBat === undefined ? 0 : s.firstBat;
-  openModal("scorecard", `<div class="m-emoji">📋</div><h3>Scorecard</h3><p>${s.toss ? "🪙 " + escapeHtml(s.teamNames[s.toss.winner]) + " won the toss and chose to " + s.toss.choice + " · " : ""}${s.overs || 2} overs${s.target ? " · target " + s.target : ""}</p><div style="text-align:left;max-height:50vh;overflow:auto">${inn(first, "1st innings")}${inn(1 - first, "2nd innings")}</div><div class="m-actions" style="margin-top:12px"><button class="green" onclick="closeModal()">Close</button></div>`);
+  openModal("scorecard", `<div class="m-emoji">📋</div><h3>Scorecard</h3><p>${s.toss && s.toss.stage === "done" ? "🪙 " + escapeHtml(s.teamNames[s.toss.winner]) + " won the toss and chose to " + s.toss.choice + " · " : ""}${s.overs || 2} overs${s.target ? " · target " + s.target : ""}</p><div style="text-align:left;max-height:50vh;overflow:auto">${inn(first, "1st innings")}${inn(1 - first, "2nd innings")}</div><div class="m-actions" style="margin-top:12px"><button class="green" onclick="closeModal()">Close</button></div>`);
 }
 
 // ---------- emoji reactions ----------

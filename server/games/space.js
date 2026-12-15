@@ -7,7 +7,9 @@ const ENEMY = [                         // 0 scout (fast, 1 hit) · 1 fighter (w
   { hp: 2, w: 25, pts: 2, charge: 5 },
   { hp: 4, w: 32, pts: 4, charge: 8 }
 ];
-const newPilot = i => ({ x: 55 + (i % 4) * 85, bullets: [], score: 0, health: 3, alive: true, shield: false, rapid: 0, charge: 0, kills: 0, hurt: -99 });
+const Y_MIN = 175, Y_MAX = 440, Y_HOME = 432;   // the rocket flies up and down inside this band (y = rocket centre)
+const clampY = v => Math.max(Y_MIN, Math.min(Y_MAX, v));
+const newPilot = i => ({ x: 55 + (i % 4) * 85, y: Y_HOME, bullets: [], score: 0, health: 3, alive: true, shield: false, rapid: 0, charge: 0, kills: 0, hurt: -99 });
 
 function bossDown(s) {
   for (const q of Object.values(s.players)) if (q.alive) { q.score += 15; q.charge = Math.min(100, q.charge + 20); }
@@ -47,10 +49,12 @@ module.exports = {
       input = input || {};
       if (input.left) p.x = Math.max(22, p.x - 18);
       if (input.right) p.x = Math.min(338, p.x + 18);
+      if (input.up) p.y = clampY(p.y - 16);
+      if (input.down) p.y = clampY(p.y + 16);
       const rapid = p.rapid > s.frame;
       if (input.shoot && p.bullets.length < (rapid ? 12 : 5)) {
-        p.bullets.push({ x: p.x, y: 420, vx: 0 });
-        if (rapid) { p.bullets.push({ x: p.x - 8, y: 424, vx: -2.2 }); p.bullets.push({ x: p.x + 8, y: 424, vx: 2.2 }); }
+        p.bullets.push({ x: p.x, y: p.y - 12, vx: 0 });
+        if (rapid) { p.bullets.push({ x: p.x - 8, y: p.y - 8, vx: -2.2 }); p.bullets.push({ x: p.x + 8, y: p.y - 8, vx: 2.2 }); }
       }
     });
     // Drag / mouse steering: the client sends where the finger is, the server moves the rocket towards it (max 30 px per message).
@@ -58,6 +62,7 @@ module.exports = {
       const { p } = pilot(); if (!p) return;
       const tx = Number(d && d.x); if (!Number.isFinite(tx)) return;
       p.x = Math.max(22, Math.min(338, p.x + Math.max(-30, Math.min(30, tx - p.x))));
+      const ty = Number(d && d.y); if (Number.isFinite(ty)) p.y = clampY(p.y + Math.max(-30, Math.min(30, ty - p.y)));
     });
     // NOVA BOMB: needs a full charge. Wipes enemy ships and shots from the screen and hurts the boss.
     socket.on("space:bomb", () => {
@@ -65,7 +70,7 @@ module.exports = {
       p.charge = 0;
       for (const e of s.enemies) { p.score += ENEMY[e.type || 0].pts; p.kills++; s.fx.push({ k: "boom", x: e.x, y: e.y }); }
       s.enemies = []; s.ebullets = [];
-      s.fx.push({ k: "nova", x: p.x, y: 440 });
+      s.fx.push({ k: "nova", x: p.x, y: p.y + 8 });
       s.message = "💥 NOVA BOMB!";
       if (s.boss) { s.boss.hp -= 14; p.score += 7; if (s.boss.hp <= 0) bossDown(s); }
     });
@@ -77,7 +82,7 @@ module.exports = {
     s.frame++;
     s.fx = [];
     const alive = Object.values(s.players).filter(p => p.alive);
-    const hit = p => { s.fx.push({ k: "hit", x: p.x, y: 445 }); p.hurt = s.frame; if (p.shield) { p.shield = false; return; } p.health--; p.alive = p.health > 0; if (!p.alive) s.fx.push({ k: "boom", x: p.x, y: 445, big: 1 }); };
+    const hit = p => { s.fx.push({ k: "hit", x: p.x, y: p.y + 13 }); p.hurt = s.frame; if (p.shield) { p.shield = false; return; } p.health--; p.alive = p.health > 0; if (!p.alive) s.fx.push({ k: "boom", x: p.x, y: p.y + 13, big: 1 }); };
 
     // enemies spawn faster as the game goes on (slower while a boss is out)
     const rate = Math.max(14, 28 - Math.floor(s.frame / 200)) * (s.boss ? 2 : 1);
@@ -134,15 +139,15 @@ module.exports = {
         }
       }
       p.bullets = p.bullets.filter(b => b.y > -10 && b.x > -10 && b.x < 370);
-      const c = s.enemies.findIndex(e => e.y > 405 && Math.abs(e.x - p.x) < 28);
+      const c = s.enemies.findIndex(e => e.y > p.y - 27 && e.y < p.y + 45 && Math.abs(e.x - p.x) < 28);
       if (c >= 0) { s.fx.push({ k: "boom", x: s.enemies[c].x, y: s.enemies[c].y }); s.enemies.splice(c, 1); hit(p); }
-      const eb = s.ebullets.findIndex(e => e.y > 425 && Math.abs(e.x - p.x) < 20);
+      const eb = s.ebullets.findIndex(e => e.y > p.y - 7 && e.y < p.y + 28 && Math.abs(e.x - p.x) < 20);
       if (eb >= 0) { s.ebullets.splice(eb, 1); hit(p); }
-      const d = s.drops.findIndex(x => x.y > 400 && Math.abs(x.x - p.x) < 30);
+      const d = s.drops.findIndex(x => x.y > p.y - 32 && x.y < p.y + 38 && Math.abs(x.x - p.x) < 30);
       if (d >= 0) {
         const t = s.drops[d].type; s.drops.splice(d, 1);
         if (t === "rapid") p.rapid = s.frame + 280; else if (t === "shield") p.shield = true; else if (t === "nova") p.charge = Math.min(100, p.charge + 50); else p.health = Math.min(5, p.health + 1);
-        s.fx.push({ k: "pick", x: p.x, y: 440 });
+        s.fx.push({ k: "pick", x: p.x, y: p.y + 8 });
         s.message = (t === "rapid" ? "⚡ Rapid fire!" : t === "shield" ? "🛡️ Shield on!" : t === "nova" ? "☢️ Nova charge +50%" : "❤️ Extra life!");
       }
     }

@@ -51,6 +51,37 @@ function cricketToggleRisky(){
   toast(window.__cricketRisky?"Risky run ON: you will dive for the extra run, but a run out is more likely.":"Risky run OFF: safe running.");
 }
 function cricketReview(){socket.emit("cricket:review");}
+function cricketTossCall(c){socket.emit("cricket:toss-call",{call:c});}
+function cricketTossChoose(c){socket.emit("cricket:toss-choose",{choice:c});}
+// Toss card: one team calls heads or tails (the other gets the opposite side), the coin flips, the winner picks bat or bowl.
+function cricketTossHtml(s){
+  const t=s.toss;if(!t||t.stage==="done")return "";
+  const now=Date.now()+(typeof clockSkew==="number"?clockSkew:0);
+  const myT=s.teams[0].includes(myId)?0:s.teams[1].includes(myId)?1:-1;
+  const cap=i=>escapeHtml(room.players.find(p=>p.id===s.teams[i][0])?.name||"Captain");
+  const sideOf=i=>!t.call?"":(i===t.caller?t.call:(t.call==="heads"?"tails":"heads"));
+  const teamBox=i=>`<div class="toss-team${t.stage==="choose"&&t.winner===i?" won":""}${myT===i?" mine":""}" style="--c:${cricketKit[i].css}"><small>${i===t.caller?"CALLS THE TOSS":"TAKES THE OTHER SIDE"}</small><b>${escapeHtml(s.teamNames[i])}</b><em>Capt. ${cap(i)}</em><span class="toss-side ${sideOf(i)}">${sideOf(i)?sideOf(i).toUpperCase():"HEADS / TAILS"}</span></div>`;
+  const el=Math.max(0,Math.min(3000,now-(t.flipAt||now)));
+  const coin=t.stage==="call"?"idle":t.stage==="flip"?"fly-"+t.result:"rest-"+t.result;
+  const coinStyle=t.stage==="flip"?` style="animation-delay:-${Math.round(el)}ms"`:"";
+  let msg="",acts="";
+  if(t.stage==="call"){
+    if(myT===t.caller){msg=`<b>Your call, Captain!</b> Heads or tails?`;acts=`<button class="toss-btn" onclick="cricketTossCall('heads')"><i>🏏</i>HEADS</button><button class="toss-btn" onclick="cricketTossCall('tails')"><i>🏆</i>TAILS</button>`;}
+    else msg=`Waiting for <b>${cap(t.caller)}</b> (${escapeHtml(s.teamNames[t.caller])}) to call the toss…`;
+  }else if(t.stage==="flip"){
+    msg=`<b>${escapeHtml(s.teamNames[t.caller])}</b> called <b>${t.call.toUpperCase()}</b>. The coin is in the air…`;
+  }else{
+    msg=`It's <b>${t.result.toUpperCase()}</b>! <b>${escapeHtml(s.teamNames[t.winner])}</b> won the toss.`;
+    if(myT===t.winner){msg+=`<br>Choose what to do first:`;acts=`<button class="toss-btn bat" onclick="cricketTossChoose('bat')"><i>🏏</i>BAT FIRST</button><button class="toss-btn bowl" onclick="cricketTossChoose('bowl')"><i>⚾</i>BOWL FIRST</button>`;}
+    else msg+=`<br>${cap(t.winner)} is choosing to bat or bowl…`;
+  }
+  const remain=t.deadline?Math.max(0,t.deadline-now):0;
+  const bar=remain&&(t.stage==="call"||t.stage==="choose")?`<div class="toss-bar"><i style="animation-duration:${remain}ms"></i></div>`:"";
+  return `<div class="toss-ov"><div class="toss-card"><div class="toss-kicker">🏏 THE TOSS · ${s.overs}-OVER MATCH</div>
+    <div class="toss-teams">${teamBox(0)}<div class="toss-vs">VS</div>${teamBox(1)}</div>
+    <div class="toss-coin-wrap"><div class="toss-coin ${coin}"${coinStyle}><div class="f h"><span>🏏</span>HEADS</div><div class="f t"><span>🏆</span>TAILS</div></div></div>
+    <div class="toss-msg">${msg}</div>${acts?`<div class="toss-actions">${acts}</div>`:""}${bar}</div></div>`;
+}
 function cricketKeyboard(e,down){
   if(!room?.game||room.game!=="cricket")return;
   if(["INPUT","SELECT","TEXTAREA"].includes(document.activeElement?.tagName))return;
@@ -113,7 +144,7 @@ function cricketMakePlayer(THREE,kit,x,z,role="fielder",faceY=0,num=0){
   if(role==="batter"){
     add(new THREE.SphereGeometry(.27,14,10,0,Math.PI*2,0,Math.PI*.62),M(0x16324f,.5),0,.04,0,head);
     add(new THREE.BoxGeometry(.32,.16,.04),M(0x20262e,.6),0,-.06,.24,head);
-  }else add(new THREE.SphereGeometry(.245,14,8,0,Math.PI*2,0,Math.PI/2),M(role==="umpire"?0x111827:role==="keeper"?0xf5f5f5:shirtColor,.7),0,.08,0,head);
+  }else add(new THREE.SphereGeometry(.245,14,8,0,Math.PI*2,0,Math.PI/2),M(role==="umpire"?0x111827:shirtColor,.7),0,.08,0,head);
   const hands=role==="batter"||role==="keeper"?M(0xf0f0ea,.6):skin,hr=role==="keeper"?.13:.075;
   const arm=s=>{const a=new THREE.Group();a.position.set(s*.34,1.72,0);g.add(a);limb(a,[s*.08,-.62,.02],.1,shirt);add(new THREE.SphereGeometry(hr,8,8),hands,s*.08,-.64,.02,a);return a;};
   const leftArm=arm(-1),rightArm=arm(1);
@@ -184,13 +215,13 @@ function initCricket3D(state,cameraView,action){
   const bowler=cricketMakePlayer(THREE,KW,-1.6,-14,"bowler",0,95);
   const batter=cricketMakePlayer(THREE,KB,0,7.9,"batter",Math.PI*1.5,16);batter.userData.head.rotation.y=-Math.PI/2;
   const keeper=cricketMakePlayer(THREE,KW,.3,12.8,"keeper",Math.PI,1);keeper.scale.setScalar(.9);
-  const ump=cricketMakePlayer(THREE,{shirt:0xd93a2f,pants:0x1b1f2a},2.4,-10.6,"umpire",0,0);ump.scale.setScalar(.9);
+  const ump=cricketMakePlayer(THREE,{shirt:0xf4f4f0,pants:0x1b1f2a},2.4,-10.6,"umpire",0,0);ump.scale.setScalar(.9);
   const runner=cricketMakePlayer(THREE,KB,1.3,-7.9,"batter",0,18);scene.add(runner);
   [bowler,batter,keeper,ump].forEach(p=>scene.add(p));
   const fpos=[[-4,15],[-6.2,13.8],[-17,6],[-21,-6],[-8,-17],[8,-18],[20,-4],[19,8],[7,22]],fielders=[];
   fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,KW,x,z,"fielder",Math.atan2(-x,7.9-z),[7,18,45,10,33,8,77,3,24][fpos.findIndex(q=>q[0]===x&&q[1]===z)]);f.scale.setScalar(.88);f.rotation.order="YXZ";f.userData.goal=null;f.userData.home=[x,z];scene.add(f);fielders.push(f);});
   [bowler,batter,runner].forEach(o=>{o.rotation.order="YXZ";});
-  const cheer=[];[0xf472b6,0x8b5cf6,0xf59e0b].forEach((c,i)=>{const p=cricketMakePlayer(THREE,{shirt:c,pants:0xffffff},-10+i*10,33,"cheerleader",Math.PI,0);p.scale.setScalar(.85);scene.add(p);cheer.push(p);});
+  const cheer=[];   // only the two teams and the umpire are on the field: no extra people in other colours
   // Ball, trail, shadow
   const ball=new THREE.Group();ball.add(new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),mat(0xc92532,.35)));
   const seam=new THREE.Mesh(new THREE.TorusGeometry(.172,.012,6,24),mat(0xffffff));ball.add(seam);ball.children[0].castShadow=true;scene.add(ball);
@@ -459,7 +490,7 @@ function renderCricket(s){
   const isBat=s.teams[batting].includes(myId),isBowl=s.teams[bowling].includes(myId);
   const overs=`${Math.floor(s.balls/6)}.${s.balls%6}`;
   const roster=id=>escapeHtml(room.players.find(p=>p.id===id)?.name||"Player");
-  const teamMarkup=(team,i)=>`<div class="cricket-team"><b>${escapeHtml(s.teamNames[i])}</b><div class="cricket-roster">${team.map(roster).join(" & ")}</div><small>${i===0?"BLUE":"RED"} KIT · ${i===batting?"BATTING":"FIELDING"}</small></div>`;
+  const teamMarkup=(team,i)=>`<div class="cricket-team"><b>${escapeHtml(s.teamNames[i])}</b><div class="cricket-roster">${team.map(roster).join(" & ")}</div><small>${i===0?"BLUE":"YELLOW"} KIT · ${i===batting?"BATTING":"FIELDING"}</small></div>`;
   const myTeam=s.teams[0].includes(myId)?0:s.teams[1].includes(myId)?1:-1,oppTeam=myTeam<0?-1:1-myTeam;
   const setup=(myTeam>=0&&s.balls===0&&s.innings===1&&!s.result)?`<div class="cricket-control-panel cricket-setup" style="margin-bottom:12px"><h3 style="margin:0 0 6px">Name your team</h3><p class="muted small" style="margin:0 0 10px">You play for <b>${myTeam===0?"Team 1 (blue)":"Team 2 (yellow)"}</b> with ${s.teams[myTeam].map(roster).join(" &amp; ")}. You name your own team; the opposite team names theirs.</p><div class="row"><input class="cricket-team-input" id="cricketMyTeam" maxlength="22" value="${escapeHtml(s.teamNames[myTeam])}" placeholder="Type your team name"><button class="green" style="margin:0" onclick="cricketSetTeam(${myTeam})">Save</button></div><p class="muted small" style="margin:10px 0 0">Opposite team: <b>${escapeHtml(s.teamNames[oppTeam])}</b> (${s.teams[oppTeam].map(roster).join(" &amp; ")})</p></div>`:"";
   const prev=cricket3DLastState;let action="idle";
@@ -467,7 +498,7 @@ function renderCricket(s){
   else if(prev&&s.lastOutcome&&s.lastOutcome.seq!==prev.seq)action="shot";
   else if(prev&&s.lastOutcome&&s.lastOutcome.drs&&!prev.drs)action="shot";   // third-umpire replay
   cricket3DLastState={balls:s.balls,pendingDelivery:s.pendingDelivery,seq:s.lastOutcome?s.lastOutcome.seq:null,drs:!!(s.lastOutcome&&s.lastOutcome.drs)};
-  const riskBtn=isBat&&!s.result?`<button class="risk-btn${window.__cricketRisky?" on":""}" onclick="cricketToggleRisky()">${window.__cricketRisky?"🏃 RISKY RUN: ON":"🏃 RISKY RUN: OFF"}</button>`:"";
+  const riskBtn=isBat&&!s.result&&!(s.toss&&s.toss.stage!=="done")?`<button class="risk-btn${window.__cricketRisky?" on":""}" onclick="cricketToggleRisky()">${window.__cricketRisky?"🏃 RISKY RUN: ON":"🏃 RISKY RUN: OFF"}</button>`:"";
   const bowlingControls=`<div class="cricket-control-panel"><div class="cricket-panel-title"><span>01 / BOWLING</span><b>${isBowl?"YOUR TURN":"FIELDING TEAM"}</b></div>
     <div class="cricket-delivery">
       ${["fast","off-spin","leg-spin","swing","yorker","bouncer","good-length"].map(st=>`<button class="delivery-btn" ${!isBowl||s.pendingDelivery?"disabled":""} onclick="cricketBowl('${st}')">${st.toUpperCase().replace("-"," ")}</button>`).join("")}
@@ -495,7 +526,8 @@ function renderCricket(s){
       <div class="tv-mid"><div><span>${roster(strikerId)}</span><em>BAT · RR ${rr} · DRS ${(s.reviewsLeft||[0,0])[batting]}</em></div><div><span>${roster(s.teams[bowling][0])}</span><em>${s.innings===2?"NEED "+Math.max(0,s.target-s.runs[batting]):"BOWL"}</em></div><div class="dots">${dots}</div></div>
       <div class="tv-score r${batting===1?" on":""}" style="--c:${cricketKit[1].css}"><span class="tv-name">${escapeHtml(s.teamNames[1])}</span><strong>${s.runs[1]}-${s.wickets[1]}</strong></div>
     </div>`;
-  const showShots=isBat&&s.pendingDelivery&&!s.result,showBowl=isBowl&&!s.pendingDelivery&&!s.result&&!(s.review&&s.review.open);
+  const tossOpen=!!(s.toss&&s.toss.stage!=="done");
+  const showShots=!tossOpen&&isBat&&s.pendingDelivery&&!s.result,showBowl=!tossOpen&&isBowl&&!s.pendingDelivery&&!s.result&&!(s.review&&s.review.open);
   const rv=s.review&&s.review.open?s.review:null,left=(s.reviewsLeft||[0,0])[batting];
   const rvSecs=rv?Math.max(2,Math.min(9,(rv.until-Date.now())/1000)):0;
   const drsBar=rv?`<div class="drs-bar"><div class="drs-t">☝ OUT GIVEN · ${escapeHtml(String(rv.kind).toUpperCase().replace("-"," "))}</div>${isBat?`<button class="drs-btn" onclick="cricketReview()">🎬 REVIEW (DRS) · ${left} left</button>`:`<small>${escapeHtml(s.teamNames[batting])} may review… (${left} left)</small>`}<i style="animation-duration:${rvSecs}s"></i></div>`:"";
@@ -509,7 +541,7 @@ function renderCricket(s){
         <div class="seg">${[["bowling","TV"],["batting","BATTER"],["stadium","STADIUM"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
         <div style="display:flex;gap:8px;align-items:center"><span class="live-dot">LIVE</span><button class="icon-btn" onclick="cricketFullscreen()" aria-label="Full screen">⛶</button></div>
       </div>
-      ${meter}${drsBar}${shotPad}${showShots?riskBtn:""}${bowlPad}${tvbar}
+      ${meter}${drsBar}${shotPad}${showShots?riskBtn:""}${bowlPad}${tvbar}${tossOpen?cricketTossHtml(s):""}
     </div>
     <div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>
     ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:""}
