@@ -5,6 +5,73 @@ const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
 // [finish distance in metres, ticks between traffic, max traffic]
 const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13], [4500, 16, 14], [5000, 14, 15], [5500, 12, 16], [6000, 10, 17], [7000, 9, 18]];
 const SKINS = ["classic", "sport", "truck", "bike"];
+const COLORS = ["#38bdf8", "#fb7185", "#facc15", "#4ade80", "#a78bfa", "#fb923c"];
+const LANE_GAP = 14;        // metres: a lane change is only refused when a car is really beside you
+const COUNTDOWN_MS = 3000;  // 3 - 2 - 1, then everybody goes at once
+const GRID = 4;             // solo races are filled up to this many cars with computer racers
+
+// Live race positions: finished cars first (by finishing place), then by distance, eliminated cars last.
+function rankRace(s) {
+  Object.entries(s.players).sort((a, b) => {
+    const A = a[1], B = b[1];
+    if (A.finished !== B.finished) return A.finished ? -1 : 1;
+    if (A.finished) return (A.place || 99) - (B.place || 99);
+    if (A.eliminated !== B.eliminated) return A.eliminated ? 1 : -1;
+    return B.distance - A.distance;
+  }).forEach(([, p], i) => { p.pos = i + 1; });
+}
+function laneFree(s, id, lane) {
+  const me = s.players[id];
+  return !Object.entries(s.players).some(([oid, o]) => oid !== id && !o.eliminated && !o.finished && o.lane === lane && Math.abs(o.distance - me.distance) < LANE_GAP);
+}
+function moveLane(s, id, ln) {
+  const p = s.players[id];
+  if (!p || ln < 0 || ln > 3 || ln === p.lane) return false;
+  if (!laneFree(s, id, ln)) return false;
+  p.lane = ln; p.laneSeq = (p.laneSeq || 0) + 1;
+  return true;
+}
+function newRacer(base, i) {
+  return Object.assign({
+    lane: i, speed: 0, distance: 0, finished: false, place: null, pos: i + 1, collisions: 0, eliminated: false, skid: false,
+    collisionCooldownUntil: 0, gas: false, brake: false, laneSeq: 0
+  }, base);
+}
+// Computer racer: looks ahead for corners and traffic, uses gas / brake / lane changes like a human, and is beatable.
+function driveComputer(s, id, p) {
+  const level = s.level || 0, fin = s.finishDistance;
+  let worst = 0;
+  for (const m of [20, 45]) { const c = Track.curveAt(level, Math.floor((p.distance + m) / Track.SEG), fin); if (Math.abs(c) > Math.abs(worst)) worst = c; }
+  // flat out on gentle and medium bends, lift for hard corners and hairpins
+  let target = 240 * p.skill;
+  if (Math.abs(worst) >= 8) target = Math.min(target, Track.safeSpeed(worst) + 45);
+  // gentle rubber band so the race stays close to the human leader
+  const humans = Object.values(s.players).filter(o => !o.ai && !o.eliminated);
+  if (humans.length) { const lead = Math.max(...humans.map(o => o.distance)); if (p.distance > lead + 150) target *= 0.9; else if (p.distance < lead - 120) target = Math.min(240, target * 1.05); }
+  p.gas = p.speed < target; p.brake = p.speed > target + 14;
+  // how much clear road is there ahead in a lane? (stopped traffic and slower cars count as hazards)
+  const clear = lane => {
+    let m = 999;
+    for (const o of s.obstacles) if (o.lane === lane && o.distance > p.distance - 8) m = Math.min(m, o.distance - p.distance);
+    for (const [oid, o] of Object.entries(s.players)) if (oid !== id && !o.eliminated && !o.finished && o.lane === lane && o.distance > p.distance - 12 && o.speed < p.speed + 25) m = Math.min(m, o.distance - p.distance);
+    return m;
+  };
+  const look = 60 + p.react;
+  if (p.laneCd > 0) p.laneCd--;
+  const here = clear(p.lane);
+  if (here < look && Math.random() > 0.015) {
+    if (p.laneCd <= 0) {
+      let best = null;
+      for (const l of [p.lane - 1, p.lane + 1]) {
+        if (l < 0 || l > 3 || !laneFree(s, id, l)) continue;
+        const c = clear(l);
+        if (c > here + 20 && (!best || c > best.c)) best = { l, c };
+      }
+      if (best && moveLane(s, id, best.l)) p.laneCd = 3;
+    }
+    if (clear(p.lane) < 40) { p.gas = false; p.brake = p.speed > 95; }
+  }
+}
 
 module.exports = {
   id: "car",
@@ -14,43 +81,40 @@ module.exports = {
   continuous: true,  // true: server ticks and broadcasts every 50 ms
 
   fresh(room) {
-  const ids = [...room.players.keys()];
-  const offset = ids.length
-    ? (room.ticOffset || 0) % ids.length
-    : 0;
-
-  const rotatedIds = ids
-    .slice(offset)
-    .concat(ids.slice(0, offset));
-  {
-    return {
+    const ids = [...room.players.keys()];
+    const level = room.carLevel || 0;
+    const players = {};
+    ids.forEach((id, i) => {
+      const rp = room.players.get(id) || {};
+      players[id] = newRacer({ lane: i, name: rp.name || "Player", ai: !!rp.bot, color: rp.color || COLORS[i], skin: rp.skin || "classic" }, i);
+    });
+    // Playing alone? Fill the grid with computer racers so there is always a real race.
+    const humans = ids.filter(id => !(room.players.get(id) || {}).bot).length;
+    if (humans <= 1) {
+      const used = new Set(Object.values(players).map(p => p.color));
+      let n = 0;
+      while (Object.keys(players).length < GRID) {
+        const i = Object.keys(players).length, color = COLORS.find(c => !used.has(c)) || COLORS[i % COLORS.length]; used.add(color); n++;
+        players["cpu-" + n] = newRacer({ lane: i, name: "Computer " + n, ai: true, color, skin: SKINS[(n * 5 + i) % SKINS.length] }, i);
+      }
+    }
+    Object.values(players).forEach(p => { if (p.ai) { p.skill = 0.88 + Math.random() * 0.12; p.react = 25 + Math.random() * 35; p.laneCd = 0; } });
+    const state = {
       over: false,
       winner: null,
-      level: room.carLevel || 0,
-      finishDistance: LEVELS[room.carLevel || 0][0],
+      level,
+      finishDistance: LEVELS[level][0],
       obstacles: [],
       tick: 0,
       garage: true,                 // pre-race screen: everyone picks a vehicle, host picks the level and starts
       startAt: 0,                   // set by car:start -> 3-2-1 countdown
       countdown: 0,
-      players: Object.fromEntries(
-        ids.map((id, i) => [id, {
-          lane: i,
-          speed: 0,
-          distance: 0,
-          finished: false,
-          place: null,
-          collisions: 0,
-          eliminated: false, skid: false,
-          collisionCooldownUntil: 0,
-          color: (room.players.get(id) || {}).color || ["#38bdf8", "#fb7185", "#facc15", "#4ade80"][i], skin: (room.players.get(id) || {}).skin || "classic",
-          gas: false,
-          brake: false
-        }])
-      ),
+      goUntil: 0,
+      players,
       message: "Pick your vehicle. The host chooses the level and starts the race."
     };
-  }
+    rankRace(state);
+    return state;
   },
 
   register(socket, ctx) {
@@ -69,9 +133,10 @@ module.exports = {
     const room = getRoom(socket);
     if (!room || room.game !== "car" || room.hostId !== getPlayerId(socket) || !room.state.garage) return;
     room.state.garage = false;
-    room.state.startAt = Date.now() + 4000;
-    room.state.countdown = 4;
-    room.state.message = "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic.";
+    room.state.startAt = Date.now() + COUNTDOWN_MS;
+    room.state.countdown = 3;
+    const cpu = Object.values(room.state.players).filter(p => p.ai).length;
+    room.state.message = (cpu ? cpu + " computer racer" + (cpu > 1 ? "s" : "") + " on the grid. " : "") + "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic.";
     emitRoom(room);
   });
   // EVERY PLAYER PICKS THEIR OWN VEHICLE: classic car, sport car, truck or bike (garage / after a race only)
@@ -99,13 +164,7 @@ module.exports = {
     p.gas = !!input.gas;
     p.brake = !!input.brake;
 
-    const tryLane = ln => {
-      if (ln < 0 || ln > 3 || ln === p.lane) return;
-      const blocked = Object.entries(room.state.players).some(([oid, o]) =>
-        oid !== playerId && !o.eliminated && !o.finished && o.lane === ln &&
-        Math.abs(o.distance - p.distance) < CAR_LEN);
-      if (!blocked) p.lane = ln;
-    };
+    const tryLane = ln => moveLane(room.state, playerId, ln);
     if (input.left) tryLane(p.lane - 1);
     if (input.right) tryLane(p.lane + 1);
   });
@@ -117,7 +176,7 @@ module.exports = {
     if (s.startAt) {
       const left = Math.ceil((s.startAt - Date.now()) / 1000);
       if (left > 0) { s.countdown = Math.min(3, left); return; }
-      s.startAt = 0; s.countdown = 0;
+      s.startAt = 0; s.countdown = 0; s.goUntil = Date.now() + 900;   // everybody is released at the same moment: "GO!"
     }
       s.tick++;
       const activePlayers = Object.entries(s.players).filter(([, p]) => !p.finished && !p.eliminated);
@@ -134,6 +193,7 @@ module.exports = {
         if (p.finished || p.eliminated) continue;
 
         const dt = 0.05;
+        if (p.ai) driveComputer(s, id, p);
         if (p.gas) p.speed = Math.min(240, p.speed + 115 * dt);
         else p.speed = Math.max(0, p.speed - 18 * dt);
         if (p.brake) p.speed = Math.max(0, p.speed - 190 * dt);
@@ -217,16 +277,20 @@ module.exports = {
       const minDistance = Math.min(...Object.values(s.players).map(p => p.distance));
       s.obstacles = s.obstacles.filter(o => o.distance > minDistance - 35);
 
-      const racers = Object.values(s.players);
-      if (racers.every(p => p.finished || p.eliminated)) {
+      rankRace(s);
+
+      // The race is over when every human racer has finished or crashed out (computers still driving are ranked by distance).
+      const racers = Object.values(s.players), humans = racers.filter(p => !p.ai);
+      const done = (humans.length ? humans : racers).every(p => p.finished || p.eliminated);
+      if (done) {
         s.over = true;
         const winnerEntry = Object.entries(s.players)
           .filter(([, p]) => p.finished)
           .sort((a, b) => a[1].place - b[1].place)[0];
-        s.winner = winnerEntry ? room.players.get(winnerEntry[0])?.name : null;
+        s.winner = winnerEntry ? (winnerEntry[1].name || (room.players.get(winnerEntry[0]) || {}).name || "Player") : null;
         s.message = s.winner
           ? "Race finished! Winner: " + s.winner
-          : "Race over! All racers were eliminated.";
+          : "Race over! Nobody reached the finish line.";
       }
   },
 
@@ -235,21 +299,25 @@ module.exports = {
     const s = room.state;
     delete s.players[id];
     s.message = name + " left the race.";
-    if (!Object.keys(s.players).length) return { end: "Everyone left the race." };
+    if (!Object.values(s.players).some(p => !p.ai)) return { end: "Everyone left the race." };
+    rankRace(s);
   },
 
   // Called when the host approves a late joiner. Adds that player to the running match state.
   addPlayer(room, id) {
     const s = room.state;
+    // a computer racer gives up its place on the grid for the new human
+    let ai = Object.entries(s.players).filter(([, p]) => p.ai && String(id) !== "").reverse()[0];
     const used = new Set(Object.values(s.players).map(p => p.lane));
     let lane = [0, 1, 2, 3].find(l => !used.has(l));
+    if (lane === undefined && ai) { lane = ai[1].lane; delete s.players[ai[0]]; }
     if (lane === undefined) lane = 0;
-    const colors = ["#38bdf8", "#fb7185", "#facc15", "#4ade80"];
+    const rp = room.players.get(id) || {};
     const start = Math.max(0, Math.min(...Object.values(s.players).map(p => p.distance)) - 40);
-    s.players[id] = {
-      lane, speed: 0, distance: Math.max(0, start), finished: false, place: null, collisions: 0,
-      eliminated: false, collisionCooldownUntil: 0, color: (room.players.get(id) || {}).color || colors[lane] || colors[0], skin: (room.players.get(id) || {}).skin || "classic", gas: false, brake: false
-    };
+    s.players[id] = newRacer({
+      lane, distance: Math.max(0, start), name: rp.name || "Player", ai: false, color: rp.color || COLORS[lane] || COLORS[0], skin: rp.skin || "classic"
+    }, lane);
     s.message = "A new racer joined the race!";
+    rankRace(s);
   },
 };

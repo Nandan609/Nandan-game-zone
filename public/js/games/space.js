@@ -7,7 +7,8 @@ const SP_ZONES = [
   { name: "Mothership Fortress", a: "#ff3b3b", b: "#ff8a3d", sky: ["#080204", "#3a0c12"], planet: ["#b0b8c8", "#3b4252"] }
 ];
 const spaceFx = { raf: 0, last: null, t: 0, parts: [], rings: [], shake: 0, flash: 0, seen: -1, bgy: 0, vis: {}, timer: 0, ann: null, lastBoss: false, lastZone: -1, lastShot: 0, stars: null, rocks: null, over: false };
-const spaceCtl = { l: false, r: false, fire: false, drag: false, tx: 180 };
+const spaceCtl = { l: false, r: false, u: false, d: false, fire: false, drag: false, tx: 180, ty: 432 };
+const SP_YMIN = 175, SP_YMAX = 440;
 
 const spHex = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const spMix = (a, b, t) => { const p = h => parseInt(h.slice(1), 16), x = p(a), y = p(b), m = (s) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t); return `rgb(${m(16)},${m(8)},${m(0)})`; };
@@ -26,7 +27,11 @@ function renderSpace(s) {
           <button class="sp-btn sp-nova" id="spN" aria-label="Nova bomb"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" id="spRing"/></svg><span id="spNovaT">NOVA</span></button>
           <button class="sp-btn sp-move" id="spR" aria-label="Move right">▶</button>
         </div>
-        <p class="sp-help">Drag on the screen to fly and auto-fire · or hold <b>◀ ▶</b> and <b>FIRE</b> · keys: <b>A / D</b>, <b>Space</b>, <b>B</b> = Nova bomb. Kill ships to charge Nova.</p>
+        <div class="sp-deck sp-vert">
+          <button class="sp-btn sp-move" id="spU" aria-label="Fly up">▲<span>UP</span></button>
+          <button class="sp-btn sp-move" id="spD" aria-label="Fly down">▼<span>DOWN</span></button>
+        </div>
+        <p class="sp-help">Drag on the screen to fly (up, down, left, right) and auto-fire · or hold <b>◀ ▶ ▲ ▼</b> and <b>FIRE</b> · keys: <b>A / D</b> sideways, <b>W / S</b> up and down, <b>Space</b>, <b>B</b> = Nova bomb. Kill ships to charge Nova.</p>
         <h2 id="spaceOver"></h2>
       </div>`;
     spaceBind();
@@ -54,31 +59,36 @@ function renderSpace(s) {
 function spaceBind() {
   const cv = $("spaceCanvas");
   cv.style.touchAction = "none";
-  const at = e => { const r = cv.getBoundingClientRect(); spaceCtl.tx = Math.max(20, Math.min(340, (e.clientX - r.left) / r.width * SPW)); };
+  const at = e => {
+    const r = cv.getBoundingClientRect();
+    spaceCtl.tx = Math.max(20, Math.min(340, (e.clientX - r.left) / r.width * SPW));
+    // on touch screens the rocket flies a little above the finger so it stays visible
+    spaceCtl.ty = Math.max(SP_YMIN, Math.min(SP_YMAX, (e.clientY - r.top) / r.height * SPH - (e.pointerType === "touch" ? 48 : 0)));
+  };
   cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); spaceCtl.drag = true; at(e); });
   cv.addEventListener("pointermove", e => { if (spaceCtl.drag) at(e); });
   const up = () => { spaceCtl.drag = false; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   const hold = (id, key) => { const b = $(id); const on = v => e => { e.preventDefault(); spaceCtl[key] = v; }; b.addEventListener("pointerdown", on(true)); ["pointerup", "pointerleave", "pointercancel"].forEach(t => b.addEventListener(t, on(false))); b.addEventListener("contextmenu", e => e.preventDefault()); };
-  hold("spL", "l"); hold("spR", "r"); hold("spF", "fire");
+  hold("spL", "l"); hold("spR", "r"); hold("spU", "u"); hold("spD", "d"); hold("spF", "fire");
   $("spN").addEventListener("click", () => socket.emit("space:bomb"));
 }
 function spaceSend() {
   if (currentGame !== "space" || !$("spaceCanvas")) { clearInterval(spaceFx.timer); spaceFx.timer = 0; return; }
   const s = room && room.state; if (!s || s.over) return;
   const fire = spaceCtl.fire || spaceCtl.drag;
-  if (spaceCtl.drag) socket.emit("space:move", { x: spaceCtl.tx });
-  if (spaceCtl.l || spaceCtl.r || fire) socket.emit("space:input", { left: spaceCtl.l && !spaceCtl.r, right: spaceCtl.r && !spaceCtl.l, shoot: fire });
+  if (spaceCtl.drag) socket.emit("space:move", { x: spaceCtl.tx, y: spaceCtl.ty });
+  if (spaceCtl.l || spaceCtl.r || spaceCtl.u || spaceCtl.d || fire) socket.emit("space:input", { left: spaceCtl.l && !spaceCtl.r, right: spaceCtl.r && !spaceCtl.l, up: spaceCtl.u && !spaceCtl.d, down: spaceCtl.d && !spaceCtl.u, shoot: fire });
 }
 function spaceInput(which) { socket.emit("space:input", { left: which === "left", right: which === "right", shoot: which === "shoot" }); }
-const SP_KEYS = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", Space: "fire" };
+const SP_KEYS = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d", Space: "fire" };
 window.addEventListener("keydown", e => {
   if (currentGame !== "space" || carTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "KeyB" || e.code === "KeyN" || e.code === "Enter") { e.preventDefault(); socket.emit("space:bomb"); return; }
   const k = SP_KEYS[e.code]; if (k) { e.preventDefault(); spaceCtl[k] = true; }
 });
 window.addEventListener("keyup", e => { const k = SP_KEYS[e.code]; if (k) spaceCtl[k] = false; });
-window.addEventListener("blur", () => { spaceCtl.l = spaceCtl.r = spaceCtl.fire = spaceCtl.drag = false; });
+window.addEventListener("blur", () => { spaceCtl.l = spaceCtl.r = spaceCtl.u = spaceCtl.d = spaceCtl.fire = spaceCtl.drag = false; });
 
 // ---------- effects ----------
 function spBoom(x, y, big) {
@@ -249,11 +259,13 @@ function spaceFrame(now) {
   for (const [id, p] of Object.entries(s.players)) {
     if (!p.alive) continue;
     F.vis[id] = F.vis[id] === undefined ? p.x : F.vis[id] + (p.x - F.vis[id]) * Math.min(1, dt * 18);
-    const px = F.vis[id], r = spInfo(id), col = r.color || "#5b7cff", flame = .8 + .4 * Math.sin(now / 40 + px), hurt = s.frame - p.hurt < 8 && (Math.floor(now / 60) & 1);
-    for (let i = 0; i < 2; i++) F.parts.push({ x: px + (Math.random() - .5) * 5, y: 460, vx: (Math.random() - .5) * 20, vy: 60 + Math.random() * 80, life: .35, max: .35, c: ["#ffd84a", "#ff8a3d", "#ff5a1f"][i + (Math.random() > .6 ? 1 : 0)], sz: 1.5 + Math.random() * 1.6 });
-    x.globalAlpha = hurt ? .35 : 1; spRocket(x, px, 432, 1, col, { flame, shield: p.shield, rapid: p.rapid > s.frame, t: now }); x.globalAlpha = 1;
-    if (id === myId) { x.fillStyle = "#ffd84a"; x.beginPath(); x.moveTo(px, 468); x.lineTo(px - 5, 474); x.lineTo(px + 5, 474); x.fill(); }
-    else { x.font = "bold 9px Arial"; x.textAlign = "center"; x.fillStyle = "#fff"; x.fillText((r.name || "").slice(0, 8), px, 396); x.textAlign = "left"; }
+    const pyT = p.y === undefined ? 432 : p.y;
+    F.visY = F.visY || {}; F.visY[id] = F.visY[id] === undefined ? pyT : F.visY[id] + (pyT - F.visY[id]) * Math.min(1, dt * 18);
+    const py = F.visY[id], px = F.vis[id], r = spInfo(id), col = r.color || "#5b7cff", flame = .8 + .4 * Math.sin(now / 40 + px), hurt = s.frame - p.hurt < 8 && (Math.floor(now / 60) & 1);
+    for (let i = 0; i < 2; i++) F.parts.push({ x: px + (Math.random() - .5) * 5, y: py + 28, vx: (Math.random() - .5) * 20, vy: 60 + Math.random() * 80, life: .35, max: .35, c: ["#ffd84a", "#ff8a3d", "#ff5a1f"][i + (Math.random() > .6 ? 1 : 0)], sz: 1.5 + Math.random() * 1.6 });
+    x.globalAlpha = hurt ? .35 : 1; spRocket(x, px, py, 1, col, { flame, shield: p.shield, rapid: p.rapid > s.frame, t: now }); x.globalAlpha = 1;
+    if (id === myId) { x.fillStyle = "#ffd84a"; x.beginPath(); x.moveTo(px, py + 36); x.lineTo(px - 5, py + 42); x.lineTo(px + 5, py + 42); x.fill(); }
+    else { x.font = "bold 9px Arial"; x.textAlign = "center"; x.fillStyle = "#fff"; x.fillText((r.name || "").slice(0, 8), px, py - 36); x.textAlign = "left"; }
   }
   // explosions, sparks, smoke
   x.globalCompositeOperation = "lighter";

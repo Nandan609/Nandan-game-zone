@@ -36,5 +36,5 @@ function savePlayerName() { localStorage.setItem("gameZonePlayerName", playerNam
 
 // ---- modal ----
 let modalKey = null;
-function openModal(key, html) { modalKey = key; $("modalBox").innerHTML = html; $("modal").classList.remove("hidden"); }
+function openModal(key, html) { modalKey = key; $("modalBox").className = "modal"; $("modalBox").innerHTML = html; $("modal").classList.remove("hidden"); }
 function closeModal() { modalKey = null; $("modal").classList.add("hidden"); $("modalBox").innerHTML = ""; }

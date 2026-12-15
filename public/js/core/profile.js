@@ -56,7 +56,7 @@ function claimDaily() {
   const bonus = 20 + Math.min(profile.dayStreak, 7) * 5;
   profile.lastDaily = dayKey(new Date()); profile.bonusXp = (profile.bonusXp || 0) + bonus; saveProfile();
   toast("🎁 Daily reward +" + bonus + " XP · " + profile.dayStreak + "-day streak"); try { vfx.confetti(60); sfx.play("coin"); } catch (e) {}
-  renderProfileCard(); if (modalKey === "profile") openProfile(profTab);
+  renderProfileCard(); if (modalKey === "profile") paintProfile();
 }
 
 function avFrameHtml(big) { const f = frameOk(profile.frame) && profile.frame !== "none" ? " fr-" + profile.frame : ""; return `<span class="avatar emo${f}${big ? " big" : ""}" style="--av:${profile.color}">${profile.avatar}</span>`; }
@@ -105,19 +105,33 @@ function profTabBody() {
     <div class="prof-row"><span>🌐 Language</span><select onchange="setLang(this.value)"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="hi"${lang === "hi" ? " selected" : ""}>हिन्दी</option><option value="te"${lang === "te" ? " selected" : ""}>తెలుగు</option></select></div>
     <div class="m-actions">${canInstall() ? '<button onclick="installApp()">📲 Install app</button>' : ""}<button class="ghost" onclick="askResetStats()">Reset my stats</button></div>`;
 }
-function openProfile(tab) {
-  if (typeof tab === "string") profTab = tab;
-  const li = levelInfo();
-  openModal("profile", `<div class="pf-tabs" role="tablist">${PROF_TABS.map(t => `<button role="tab" class="${t[0] === profTab ? "on" : ""}" onclick="openProfile('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join("")}</div><div class="pf-body">${profTabBody()}</div><div class="m-actions" style="margin-top:14px"><button class="green" onclick="closeModal();renderProfileCard()">Done</button></div>`);
-  $("modalBox").classList.add("pf-modal");
+// The window frame (tabs + Done button) is built once; switching a tab only swaps the body, so nothing jumps or freezes.
+function paintProfile() {
+  const tabs = $("pfTabs"), body = $("pfBody");
+  if (!tabs || !body) return false;
+  tabs.querySelectorAll("button").forEach(b => { const on = b.dataset.tab === profTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+  const keep = body.scrollTop;
+  body.innerHTML = profTabBody();
+  body.scrollTop = keep;
+  return true;
 }
-function pickAvatar(a) { profile.avatar = a; saveProfile(); openProfile(); }
-function pickColor(c) { profile.color = c; saveProfile(); openProfile(); }
-function pickFrame(f) { if (!FRAMES.find(x => x[0] === f) || !frameOk(f)) return; profile.frame = f; saveProfile(); openProfile(); }
-function pickFav(g) { profile.fav = profile.fav === g ? "" : g; saveProfile(); openProfile(); }
+function openProfile(tab) {
+  if (typeof tab === "string") {
+    const changed = tab !== profTab; profTab = tab;
+    if (modalKey === "profile" && paintProfile()) { if (changed) { const b = $("pfBody"); b.scrollTop = 0; $("modalBox").scrollTop = 0; } return; }
+  }
+  else if (modalKey === "profile" && paintProfile()) return;
+  openModal("profile", `<div class="pf-tabs" id="pfTabs" role="tablist">${PROF_TABS.map(t => `<button type="button" role="tab" data-tab="${t[0]}" class="${t[0] === profTab ? "on" : ""}" aria-selected="${t[0] === profTab}" onclick="openProfile('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join("")}</div><div class="pf-body" id="pfBody">${profTabBody()}</div><div class="m-actions pf-done"><button class="green" onclick="closeModal();renderProfileCard()">Done</button></div>`);
+  $("modalBox").classList.add("pf-modal");
+  $("modalBox").scrollTop = 0;
+}
+function pickAvatar(a) { profile.avatar = a; saveProfile(); paintProfile(); }
+function pickColor(c) { profile.color = c; saveProfile(); paintProfile(); }
+function pickFrame(f) { if (!FRAMES.find(x => x[0] === f) || !frameOk(f)) return; profile.frame = f; saveProfile(); paintProfile(); }
+function pickFav(g) { profile.fav = profile.fav === g ? "" : g; saveProfile(); paintProfile(); }
 function setStatus(v) { profile.status = v.replace(/[<>]/g, "").slice(0, 30); saveProfile(); }
-function toggleCalm() { const on = document.body.classList.toggle("calm"); localStorage.setItem("gameZoneCalm", on ? "1" : "0"); openProfile(); }
-function toggleLite() { localStorage.setItem("gameZoneLite", localStorage.getItem("gameZoneLite") === "1" ? "0" : "1"); toast("Applies the next time Cricket opens."); openProfile(); }
+function toggleCalm() { const on = document.body.classList.toggle("calm"); localStorage.setItem("gameZoneCalm", on ? "1" : "0"); paintProfile(); }
+function toggleLite() { localStorage.setItem("gameZoneLite", localStorage.getItem("gameZoneLite") === "1" ? "0" : "1"); toast("Applies the next time Cricket opens."); paintProfile(); }
 function askResetStats() {
   openModal("reset", `<div class="m-emoji">🗑️</div><h3>Reset stats?</h3><p>Wins, games played and streaks go back to zero. Candy progress and daily bonus XP stay.</p><div class="m-actions"><button class="red" onclick="resetStats()">Yes, reset</button><button class="ghost" onclick="openProfile('set')">Cancel</button></div>`);
 }

@@ -47,11 +47,16 @@ function needName() {
   return true;
 }
 
+// Room codes are always capitals: typed, pasted or auto-filled, no Caps Lock needed.
+function forceRoomCaps(el) {
+  const a = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (v !== el.value) { el.value = v; try { el.setSelectionRange(Math.min(a, v.length), Math.min(a, v.length)); } catch (e) {} }
+}
 function joinRoom() {
   if (!socket.connected) return toast("Connecting to server. Try again.");
   if (!needName()) return;
   savePlayerName();
-  socket.emit("room:join", { name: playerName(), code: $("roomCode").value, playerId: myId, ...profilePayload() });
+  socket.emit("room:join", { name: playerName(), code: $("roomCode").value.toUpperCase().trim(), playerId: myId, ...profilePayload() });
 }
 
 // ---- create a room ----

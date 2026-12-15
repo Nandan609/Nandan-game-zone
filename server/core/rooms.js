@@ -1,7 +1,7 @@
 // Room state and helpers shared by every part of the server.
 const { GAMES, GAME_RULES } = require("../games");
 const mod = require("./moderation");
-const BOT_GAMES = ["tic", "rps", "ludo", "uno", "cricket"];
+const BOT_GAMES = ["tic", "rps", "ludo", "uno", "cricket", "car"];
 // House rules the host can switch on in the lobby (see room:rules in lobby.js)
 const DEFAULT_RULES = {
   ludo: { needSix: true, doubleSix: false, team: false },

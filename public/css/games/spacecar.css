@@ -6,3 +6,17 @@
 .car-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .car-levels button{margin:0;min-height:44px;padding:8px 10px;font-size:13px;text-align:left;display:flex;align-items:center;gap:8px}
 .car-levels button b{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:7px;background:#0003;font-size:12px}
+
+/* Car racing: live standings with position numbers, quick lane buttons */
+#carStandings{display:grid;gap:6px;margin-bottom:8px}
+.car-row{padding:8px 10px;gap:10px;font-size:13px}
+.car-row.me{border-color:var(--cyan);background:linear-gradient(90deg,#22d3ee1c,transparent)}
+.car-row .car-pos{flex:none;min-width:36px;text-align:center;padding:3px 6px;border-radius:8px;background:#0003;font:800 12px var(--disp)}
+.car-row:first-child .car-pos{background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#2a1500}
+.car-row .car-dot{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px #fff6}
+.car-row .car-nm{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.car-row>span:last-child{flex:none;font-size:12px;color:var(--muted)}
+.car-cpu-note{margin:8px 0 0;text-align:center}
+.lane-btn{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+html[data-theme=light] .car-row .car-pos{background:#e6e0ff;color:#17103a}
+html[data-theme=light] .car-row:first-child .car-pos{background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#2a1500}

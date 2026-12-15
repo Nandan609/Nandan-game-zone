@@ -1,0 +1,38 @@
+/* Phones: tidy header / game bar / reactions, and a rock-solid profile tab bar (loaded last) */
+html,body{max-width:100%;overflow-x:clip}
+
+/* ---- profile window: tabs are always on top, always clickable, readable in both themes ---- */
+.modal.pf-modal{isolation:isolate}
+.pf-modal .pf-tabs{display:flex;gap:4px;position:relative;z-index:20;height:auto;min-height:0;align-items:stretch;pointer-events:auto}
+.pf-modal .pf-tabs button{flex:1 1 0;min-width:0;position:relative;z-index:21;pointer-events:auto!important;cursor:pointer;opacity:1;visibility:visible;justify-content:center}
+.pf-modal .pf-tabs button.on{cursor:default}
+.pf-modal .pf-tabs button span{color:inherit}
+.pf-modal .pf-body{position:relative;z-index:1}
+html[data-theme=light] .pf-modal .pf-tabs{background:#ece7ff;border:1px solid #cdc3f3}
+html[data-theme=light] .pf-modal .pf-tabs button{background:#ffffff;color:#4a3f86;border:1px solid #d9d0f7;box-shadow:none}
+html[data-theme=light] .pf-modal .pf-tabs button.on{background:linear-gradient(135deg,#7c4dff,#d946ef);color:#ffffff;border-color:transparent;box-shadow:0 4px 14px #7c4dff55}
+html[data-theme=light] .pf-modal .pf-tabs button:hover:not(.on){background:#f5f1ff}
+
+/* ---- phones ---- */
+@media(max-width:640px){
+  .topbar{flex-wrap:wrap;gap:6px 8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}
+  .brand{order:1;flex:1 1 auto;min-width:0;gap:9px}
+  .logo{width:36px;height:36px;font-size:20px}
+  .brand-name{font-size:10px;letter-spacing:.1em}.brand-name b{font-size:15px}
+  body:not([data-screen=home]) .brand-name{display:none}
+  .top-actions{display:contents}
+  .top-actions>*{order:2;margin:0}
+  .top-actions>.theme-btn,.top-actions>.sound-btn{width:38px;min-height:38px;flex:0 0 38px}
+  #roomChip{order:3;flex:1 1 calc(100% - 104px);justify-content:center;min-height:38px;padding:6px 10px;font-size:10px}
+  #roomChip b{font-size:14px;letter-spacing:.16em}
+  #leaveBtn{order:4;flex:0 0 auto;min-height:38px;padding:6px 14px;font-size:13px}
+}
+@media(max-width:560px){
+  .game-bar{flex-wrap:wrap;gap:8px}
+  .game-bar h2{order:-1;flex:1 0 100%;font-size:20px}
+  .game-bar button{margin:0;min-height:40px;padding:6px 12px;font-size:13px;flex:1 1 auto}
+  .game-bar #voiceBtn{flex:2 1 auto}
+  .game-bar button[aria-label="How to play"]{flex:0 0 44px;padding:0}
+  .react-bar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+  .react-bar button{min-height:38px;padding:2px 0;font-size:16px}
+}
