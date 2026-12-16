@@ -36,3 +36,22 @@ html[data-theme=light] .pf-modal .pf-tabs button:hover:not(.on){background:#f5f1
   .react-bar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
   .react-bar button{min-height:38px;padding:2px 0;font-size:16px}
 }
+
+/* ================= PERFORMANCE: smoother on phones and laptops =================
+   Live blur behind big moving areas and endless box-shadow / background-position / filter animations
+   forced the browser to repaint the screen every frame. The look stays, the cost goes. */
+body::before{animation:none!important;filter:none!important;inset:0!important}
+.panel,.modal,.seat,.lib-card,.topbar,.startbar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.topbar{background:color-mix(in srgb,var(--bg) 94%,transparent)}
+.startbar{background:color-mix(in srgb,var(--bg) 92%,transparent)}
+.hero:before{animation:none}
+.hero h1 em{animation:none;filter:none}
+.join-card button.block,.logo,.pc-daily,.fr-fire{animation:none}
+button::after{display:none}
+/* Ludo: tokens bob with a cheap transform instead of animating a filter, and the board is not re-laid-out by its tokens */
+.ludo-piece.movable .ludo-token-art,.ludo-yard-token.movable .ludo-token-art{animation:none}
+.ludo-piece.movable,.ludo-yard-token.movable{animation:ludoBob .6s ease-in-out infinite alternate;will-change:transform}
+@keyframes ludoBob{to{transform:translateY(-3px) scale(1.07)}}
+.ludo-board{contain:layout style}
+.ludo-board button,.ludo-board .ludo-cell{transition:none}
+@media(prefers-reduced-motion:reduce){.ludo-piece.movable,.ludo-yard-token.movable{animation:none}}

@@ -19,17 +19,19 @@ const vfx = (() => {
   }
   function sparkles() {
     const c = document.createElement("canvas"); c.id = "fxCanvas"; document.body.prepend(c);
-    const x = c.getContext("2d"), n = (navigator.hardwareConcurrency || 4) <= 2 ? 14 : 34; let dots = [];
+    const x = c.getContext("2d"), n = (navigator.hardwareConcurrency || 4) <= 2 ? 10 : 22; let dots = [];
     const size = () => { c.width = innerWidth; c.height = innerHeight; dots = Array.from({ length: n }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, r: .6 + Math.random() * 1.8, s: .1 + Math.random() * .35, p: Math.random() * 6 })); };
     size(); addEventListener("resize", size);
     let t = 0;
     (function loop() {
-      if (!document.hidden && !calm()) {
-        t += .016; x.clearRect(0, 0, c.width, c.height);
+      const paused = document.hidden || calm() || document.body.dataset.screen === "game";   // no background sparkles while you play
+      if (paused) { if (c.dataset.on === "1") { x.clearRect(0, 0, c.width, c.height); c.dataset.on = "0"; } }
+      else {
+        c.dataset.on = "1"; t += .016; x.clearRect(0, 0, c.width, c.height);
         const light = document.documentElement.dataset.theme === "light";
         for (const d of dots) { d.y -= d.s; if (d.y < -5) { d.y = c.height + 5; d.x = Math.random() * c.width; } x.globalAlpha = .25 + .5 * Math.abs(Math.sin(t + d.p)); x.fillStyle = light ? "#7c4dff" : "#9fe9ff"; x.beginPath(); x.arc(d.x, d.y, d.r, 0, 7); x.fill(); }
       }
-      requestAnimationFrame(loop);
+      paused ? setTimeout(loop, 300) : requestAnimationFrame(loop);
     })();
   }
   document.addEventListener("pointerdown", e => {

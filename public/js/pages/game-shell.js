@@ -7,6 +7,7 @@ function hostResetButton() {
   $("changeGameBtn").classList.toggle("hidden", !host);
 }
 
+let lastDrawKey = null;
 function renderGame() {
   if (!room?.game) return;
   currentGame = room.game;
@@ -28,7 +29,7 @@ function renderGame() {
     note.innerHTML = `<b>${open} open seat${open > 1 ? "s" : ""}.</b> Friends can still join with code <b>${room.code}</b>${room.hostId === myId ? ". You will be asked to approve them." : ". The host approves them."}`;
   } else note.hidden = true;
 
-  if (renderedGame !== currentGame) { $("gameContent").innerHTML = ""; renderedGame = currentGame; setTimeout(() => maybeHowTo(currentGame), 350); }
+  if (renderedGame !== currentGame) { $("gameContent").innerHTML = ""; renderedGame = currentGame; lastDrawKey = null; setTimeout(() => maybeHowTo(currentGame), 350); }
   const s = room.state;
   if (!s) return;
   $("gameStatus").textContent = s.message || "Game running";
@@ -36,7 +37,12 @@ function renderGame() {
   document.body.dataset.gameNow = currentGame;
   ensureReactBar(); fxHooks();
   const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricketLazy, uno: renderUno };
-  if (drawers[currentGame]) drawers[currentGame](s);
+  if (drawers[currentGame]) {
+    // Ludo and Tic-Tac-Toe: if nothing in the game changed (chat, presence...), do not rebuild the whole board
+    const memo = currentGame === "ludo" || currentGame === "tic";
+    const key = memo ? currentGame + "|" + myId + "|" + spectating + "|" + JSON.stringify(s) + JSON.stringify(room.players) : null;
+    if (!memo || key !== lastDrawKey || !$("gameContent").firstChild) { lastDrawKey = key; drawers[currentGame](s); }
+  }
   afterDraw();
   checkResult();
 }
