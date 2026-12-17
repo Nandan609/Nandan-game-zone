@@ -49,7 +49,6 @@
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/games/space.css">
 <link rel="stylesheet" href="/css/profile.css">
-<link rel="stylesheet" href="/css/profile2.css">
 <link rel="stylesheet" href="/css/mobile.css">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -149,10 +148,10 @@
 
 <!-- GAME -->
 <section id="game" class="hidden">
-  <button class="fs-exit" onclick="gameFullscreen('game')" aria-label="Exit full screen">✕</button>
   <div class="game-bar">
     <button class="ghost" onclick="backToLobby()" data-i18n="lobby_btn">← Lobby</button>
     <h2 id="gameTitle"></h2>
+    <button class="ghost fs-btn" id="fsBtn" onclick="toggleFullscreen('game')" aria-label="Full screen" title="Full screen">⛶</button>
     <button class="secondary hidden" id="changeGameBtn" onclick="openChangeGame()">⇄ Change game</button>
   </div>
   <div class="open-seats" id="gameOpenSeats" hidden></div>
@@ -189,8 +188,7 @@
 
 <!-- Candy Crush overlay (roadmap + level) -->
 <div id="candy" class="candy hidden" role="dialog" aria-label="Candy Crush">
-  <button class="fs-exit" onclick="gameFullscreen('candy')" aria-label="Exit full screen">✕</button>
-  <div class="candy-top"><button class="ghost" onclick="closeCandy()">✕ Close</button><b>🍬 Candy Crush</b><span id="candyHint" class="muted small"></span><button class="ghost fs-btn" onclick="gameFullscreen('candy')" aria-label="Full screen">⛶</button></div>
+  <div class="candy-top"><button class="ghost" onclick="closeCandy()">✕ Close</button><b>🍬 Candy Crush</b><span id="candyHint" class="muted small"></span><button class="ghost fs-btn" onclick="toggleFullscreen('candy')" aria-label="Full screen" title="Full screen">⛶</button></div>
   <div id="candyMap"></div>
   <div id="candyPlay" class="candy-play hidden">
     <div class="candy-hud"><div><small>LEVEL</small><b id="cLevel"></b></div><div><small>MOVES</small><b id="cMoves"></b></div><div><small>SCORE</small><b id="cScore"></b></div></div>

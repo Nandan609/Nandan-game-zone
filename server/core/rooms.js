@@ -94,7 +94,7 @@ function emitRoom(room) {
 function sendError(socket, message) { socket.emit("app:error", message); }
 function getRoom(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
 function getPlayerId(socket) { return socket.data.playerId; }
-const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑"];
+const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑","🐉","🦅","💎","🛸","🧿","🎩"];
 const FRAMES = ["none", "gold", "neon", "fire", "rainbow", "galaxy"];
 function profileOf(sock) {
   const p = (sock && sock.data && sock.data.profile) || {};

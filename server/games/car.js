@@ -20,6 +20,11 @@ function rankRace(s) {
     return B.distance - A.distance;
   }).forEach(([, p], i) => { p.pos = i + 1; });
 }
+// One vehicle type for the whole race: whatever the HOST picked (a solo player is the host, so it is theirs).
+function hostSkin(room) {
+  const h = room.players.get(room.hostId) || {};
+  return SKINS.includes(room.carSkin) ? room.carSkin : (SKINS.includes(h.skin) ? h.skin : "classic");
+}
 function laneFree(s, id, lane) {
   const me = s.players[id];
   return !Object.entries(s.players).some(([oid, o]) => oid !== id && !o.eliminated && !o.finished && o.lane === lane && Math.abs(o.distance - me.distance) < LANE_GAP);
@@ -83,11 +88,10 @@ module.exports = {
   fresh(room) {
     const ids = [...room.players.keys()];
     const level = room.carLevel || 0;
-    const skin = room.carSkin || (room.players.get(room.hostId) || {}).skin || "classic";   // everybody drives what the host chose
-    const players = {};
+    const players = {}, vehicle = hostSkin(room);
     ids.forEach((id, i) => {
       const rp = room.players.get(id) || {};
-      players[id] = newRacer({ lane: i, name: rp.name || "Player", ai: !!rp.bot, color: rp.color || COLORS[i], skin }, i);
+      players[id] = newRacer({ lane: i, name: rp.name || "Player", ai: !!rp.bot, color: rp.color || COLORS[i], skin: vehicle }, i);
     });
     // Playing alone? Fill the grid with computer racers so there is always a real race.
     const humans = ids.filter(id => !(room.players.get(id) || {}).bot).length;
@@ -96,7 +100,7 @@ module.exports = {
       let n = 0;
       while (Object.keys(players).length < GRID) {
         const i = Object.keys(players).length, color = COLORS.find(c => !used.has(c)) || COLORS[i % COLORS.length]; used.add(color); n++;
-        players["cpu-" + n] = newRacer({ lane: i, name: "Computer " + n, ai: true, color, skin }, i);
+        players["cpu-" + n] = newRacer({ lane: i, name: "Computer " + n, ai: true, color, skin: vehicle }, i);
       }
     }
     Object.values(players).forEach(p => { if (p.ai) { p.skill = 0.88 + Math.random() * 0.12; p.react = 25 + Math.random() * 35; p.laneCd = 0; } });
@@ -112,7 +116,8 @@ module.exports = {
       countdown: 0,
       goUntil: 0,
       players,
-      message: "Pick your vehicle. The host chooses the level and starts the race."
+      vehicle,
+      message: "The host picks the vehicle for everyone and chooses the level."
     };
     rankRace(state);
     return state;
@@ -140,15 +145,15 @@ module.exports = {
     room.state.message = (cpu ? cpu + " computer racer" + (cpu > 1 ? "s" : "") + " on the grid. " : "") + "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic.";
     emitRoom(room);
   });
-  // THE HOST CHOOSES THE VEHICLE FOR EVERYBODY (classic car, sport car, truck or bike), computers included (garage / after a race only)
+  // ONLY THE HOST PICKS THE VEHICLE: everybody in the race (and the computer racers) gets the same vehicle type
   socket.on("car:skin", data => {
     const room = getRoom(socket), id = getPlayerId(socket), skin = data && data.skin;
-    if (!room || room.game !== "car" || !SKINS.includes(skin)) return;
-    if (room.hostId !== id) return sendError(socket, "Only the host chooses the vehicle for everyone.");
+    if (!room || room.game !== "car" || !SKINS.includes(skin) || room.hostId !== id) return;
     if (!room.state.garage && !room.state.over) return;
     room.carSkin = skin;
     for (const rp of room.players.values()) rp.skin = skin;
     for (const p of Object.values(room.state.players)) p.skin = skin;
+    room.state.vehicle = skin;
     emitRoom(room);
   });
   // CAR RACING
@@ -235,17 +240,14 @@ module.exports = {
         }
       }
 
-      // Player-to-player collisions. Cars never overlap: when two cars touch in
-      // the same lane, the car behind moves into a free neighbouring lane
-      // (or is held back behind the car in front when no lane is free).
-      const laneClear = (id, lane) => Object.entries(s.players).every(([oid, o]) =>
-        oid === id || o.eliminated || o.finished || o.lane !== lane ||
-        Math.abs(o.distance - s.players[id].distance) >= CAR_LEN);
+      // Player-to-player collisions. Cars never overlap and never steer themselves:
+      // when two cars touch in the same lane the car behind is held back behind the car in front.
+      // Only the driver (or a computer racer) changes lanes.
       const carEntries = Object.entries(s.players);
       for (let i = 0; i < carEntries.length; i++) {
         for (let j = i + 1; j < carEntries.length; j++) {
-          const [idA, a] = carEntries[i];
-          const [idB, b] = carEntries[j];
+          const [, a] = carEntries[i];
+          const [, b] = carEntries[j];
           if (a.finished || b.finished || a.eliminated || b.eliminated) continue;
           if (a.lane !== b.lane || Math.abs(a.distance - b.distance) >= CAR_LEN) continue;
 
@@ -258,11 +260,8 @@ module.exports = {
             if (b.collisions >= 5) { b.eliminated = true; b.gas = false; b.brake = false; b.speed = 0; }
           }
 
-          const aFront = a.distance >= b.distance;
-          const rearId = aFront ? idB : idA;
-          const rear = aFront ? b : a;
-          const front = aFront ? a : b;
-          // cars never steer themselves: the rear car is simply held back behind the car in front
+          const rear = a.distance >= b.distance ? b : a;
+          const front = a.distance >= b.distance ? a : b;
           rear.distance = Math.max(0, front.distance - CAR_LEN);
           rear.speed = Math.min(rear.speed, front.speed * 0.9);
         }
@@ -309,7 +308,7 @@ module.exports = {
     const rp = room.players.get(id) || {};
     const start = Math.max(0, Math.min(...Object.values(s.players).map(p => p.distance)) - 40);
     s.players[id] = newRacer({
-      lane, distance: Math.max(0, start), name: rp.name || "Player", ai: false, color: rp.color || COLORS[lane] || COLORS[0], skin: room.carSkin || (room.players.get(room.hostId) || {}).skin || "classic"
+      lane, distance: Math.max(0, start), name: rp.name || "Player", ai: false, color: rp.color || COLORS[lane] || COLORS[0], skin: hostSkin(room)
     }, lane);
     s.message = "A new racer joined the race!";
     rankRace(s);

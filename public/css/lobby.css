@@ -110,3 +110,17 @@
 .cg-card .e{font-size:30px;filter:drop-shadow(0 3px 4px #0006)}.cg-card b{font:700 14px var(--disp)}.cg-card small{opacity:.85;font-size:11px}
 .choose-wait{display:flex;gap:14px;align-items:center;text-align:left}.choose-wait h3{margin:0 0 2px}.choose-wait p{margin:0;color:var(--muted)}.choose-wait .emo{font-size:38px}
 .lvl-chip{margin-left:6px;padding:1px 6px;border-radius:99px;font:800 10px var(--disp);background:linear-gradient(90deg,#ffc53d,#ff8a3d);color:#2a1500;vertical-align:middle}
+.pick:disabled{opacity:.6;cursor:not-allowed}
+
+/* full screen (all games + Candy Crush) */
+.fs-btn{margin:0;min-width:44px;padding:0 12px;font-size:20px;line-height:1}
+body[data-game-now="cricket"] #fsBtn{display:none}
+.fs-exit{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:100000;margin:0;min-height:38px;padding:6px 14px;border-radius:999px;background:#000b;color:#fff;border:1px solid #fff5;font:700 13px var(--font,system-ui);backdrop-filter:blur(6px)}
+.fs-exit[hidden]{display:none}
+#game:fullscreen{background:var(--bg);overflow:auto;padding:12px;box-sizing:border-box}
+#game:fullscreen .game-bar,#game:fullscreen .open-seats{display:none}
+#game:fullscreen #restartBtn{max-width:420px;margin:8px auto}
+#game:fullscreen canvas#raceCanvas{max-height:calc(100dvh - 170px);width:auto;max-width:100%;margin:0 auto;display:block}
+#candy:fullscreen{overflow:auto;background:var(--bg)}
+.chat-fab,.chat-panel{z-index:100001}
+body[data-game-now="cricket"] #game:fullscreen{padding:0}

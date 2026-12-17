@@ -10,7 +10,7 @@ function renderCar(s) {
       <canvas id="raceCanvas" width="720" height="940"></canvas>
       <p>Distance: <b id="myDistance">0 m</b> / <span id="carTotal"></span> m · Collisions: <b id="myCollisions">0 / 5</b></p>
       <p id="myCarStatus" class="muted">Avoid other cars and traffic. Five collisions eliminate you!</p>
-      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Swipe (or tap the left/right side of the road) to change lanes. Keyboard: <b>W</b> / ↑ gas, <b>S</b> / ↓ brake, <b>A</b> / ← left, <b>D</b> / → right.</p>
+      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Swipe on the road or press the lane buttons to change lanes yourself. Keyboard: <b>W</b> / ↑ gas, <b>S</b> / ↓ brake, <b>A</b> / ← left, <b>D</b> / → right.</p>
       <div class="row" style="justify-content:center">
         <button id="gasToggle" onpointerdown="setCarControl('gas',true)" onpointerup="setCarControl('gas',false)" onpointerleave="setCarControl('gas',false)" ontouchcancel="setCarControl('gas',false)">⬆ HOLD GAS</button>
         <button class="red" id="brakeToggle" onpointerdown="setCarControl('brake',true)" onpointerup="setCarControl('brake',false)" onpointerleave="setCarControl('brake',false)" ontouchcancel="setCarControl('brake',false)">BRAKE</button>
@@ -22,12 +22,12 @@ function renderCar(s) {
   }
   const cv = $("raceCanvas");
   if (cv && !cv.dataset.swipe) {
-    cv.dataset.swipe = "1"; cv.style.touchAction = "none"; let sx = null, moved = false;
-    cv.addEventListener("pointerdown", e => { sx = e.clientX; moved = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
-    // a swipe steers the moment the finger has moved a little (no waiting for release); a tap steers to that side of the road
-    cv.addEventListener("pointermove", e => { if (sx === null) return; const dx = e.clientX - sx; if (Math.abs(dx) > 18) { carLane(dx < 0 ? "left" : "right"); sx = e.clientX; moved = true; } });
-    cv.addEventListener("pointerup", e => { if (sx === null) return; const was = moved; sx = null; moved = false; if (was) return; const r = cv.getBoundingClientRect(); carLane(e.clientX - r.left < r.width / 2 ? "left" : "right"); });
-    cv.addEventListener("pointercancel", () => { sx = null; moved = false; });
+    cv.dataset.swipe = "1"; cv.style.touchAction = "none"; let sx = null, done = false;
+    // you steer yourself: ONE deliberate swipe = ONE lane. Taps never steer. Use the lane buttons or keys too.
+    cv.addEventListener("pointerdown", e => { sx = e.clientX; done = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+    cv.addEventListener("pointermove", e => { if (sx === null || done) return; const dx = e.clientX - sx; if (Math.abs(dx) > 40) { done = true; carLane(dx < 0 ? "left" : "right"); } });
+    cv.addEventListener("pointerup", () => { sx = null; done = false; });
+    cv.addEventListener("pointercancel", () => { sx = null; done = false; });
   }
   $("carTotal").textContent = s.finishDistance;
   const host = room.hostId === myId, mine0 = s.players[myId], mySkin = (mine0 && mine0.skin) || "classic";
@@ -38,7 +38,7 @@ function renderCar(s) {
   if ($("carGarage").dataset.key !== gkey) {
     $("carGarage").dataset.key = gkey;
     $("carGarage").innerHTML = !gOpen ? "" : `
-      <div class="m-label">Vehicle for everyone ${host ? "" : "(host picks)"}</div>
+      <div class="m-label">${host ? "Vehicle for everyone (you choose)" : "Vehicle chosen by the host"}</div>
       <div class="pick-row">${CAR_SKINS.map(([k, l]) => `<button class="pick${k === mySkin ? " on" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`).join("")}</div>
       ${(() => { const n = Object.values(s.players).filter(p => p.ai).length; return n ? `<p class="muted small car-cpu-note">🤖 ${n} computer racer${n > 1 ? "s" : ""} will race against you.</p>` : ""; })()}
       <div class="m-label">Level ${host ? "" : "(host picks)"}</div>
@@ -224,11 +224,6 @@ function carPropsAt(T, idx, lvl, fin) {
   if ((idx + (T.gap >> 1) + 1) % T.gap === 0) out.push({ s: 1, k: T.main, o: 1.55 + (h2 % 90) / 90 * 2.2, v: h2 });
   if (T.sec && idx % 9 === 4) out.push({ s: h1 & 1 ? 1 : -1, k: T.sec, o: 1.4 + (h2 % 60) / 60 * 1.4, v: h2 });
   if (T.lamp && idx % 10 === 0) out.push({ s: idx % 20 ? 1 : -1, k: "lamp", o: 1.22, v: idx % 20 ? 1 : 0 });
-  if (kind >= 3 && Math.abs(c) >= 6 && idx % 3 === 0) out.push({ s: c > 0 ? -1 : 1, k: "chev", o: 1.26, v: c > 0 ? 1 : -1 });
-  if (kind >= 3 && CarTrack.kindAt(lvl, idx + 17, fin) >= 3 && CarTrack.kindAt(lvl, idx + 16, fin) < 3) {
-    let mx = 0; for (let q = 17; q < 40; q++) { const cc = CarTrack.curveAt(lvl, idx + q, fin); if (Math.abs(cc) > Math.abs(mx)) mx = cc; }
-    out.push({ s: 1, k: "warn", o: 1.3, v: mx > 0 ? 1 : -1, sp: Math.round(CarTrack.safeSpeed(mx) / 10) * 10 });
-  }
   return out;
 }
 
@@ -310,7 +305,7 @@ function carFrame(now) {
   carAnim.parts = carAnim.parts.filter(p => (p.life -= dt) > 0);
 
   x.save();
-  const roll = 0;
+  const roll = (-curveHere * sf * .0022) + (mine.skid ? Math.sin(now / 45) * .004 : 0);
   x.translate(CW / 2, CH * .72); x.rotate(roll); x.scale(1.05, 1.05); x.translate(-CW / 2, -CH * .72);
   if (carAnim.shake > 0) x.translate((Math.random() - .5) * carAnim.shake * 14, (Math.random() - .5) * carAnim.shake * 14);
 
@@ -399,9 +394,9 @@ function carFrame(now) {
   carRoadEnv(T, bg, sf, now, dt);
 
   // my vehicle: bottom centre, leans into corners
-  const lean = Math.max(-.2, Math.min(.2, (laneOf(mineE) - carVis[mineE.id]) * .12));
+  const lean = Math.max(-.2, Math.min(.2, curveHere * sf * .012 + (laneOf(mineE) - carVis[mineE.id]) * .12));
   const bob = Math.sin(now / (60 - sf * 30)) * sf * 1.4 + (hl(base + 1) - hl(base)) * -.006 * sf;
-  const mx = CW / 2, my = CH - 26 + bob;
+  const mx = CW / 2 + curveHere * sf * 5, my = CH - 26 + bob;
   x.save(); x.translate(mx, my); x.rotate(lean); x.globalAlpha = mine.eliminated ? .4 : 1; carSprite(x, 0, 0, .98, mine.color, mine.skin, mine.brake); x.globalAlpha = 1; x.restore();
   if (T.glow && !mine.eliminated) { x.fillStyle = mine.color + "33"; x.beginPath(); x.ellipse(mx, my + 6, 54, 9, 0, 0, 7); x.fill(); }
   for (const p of carAnim.parts) { x.globalAlpha = Math.max(0, p.life) * (p.smoke ? .55 : 1); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.sz * (p.smoke ? (1.6 - p.life) : 1), 0, 7); x.fill(); p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.vy += 420 * dt; }

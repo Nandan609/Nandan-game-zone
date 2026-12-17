@@ -47,7 +47,7 @@ const BRAINS = {
       act(room, bot, "cricket:bowl", { style: pick(["fast", "off-spin", "leg-spin", "swing", "yorker", "bouncer", "good-length"]), pace: 55 + Math.floor(Math.random() * 40), line: pick(["leg", "middle", "off"]), length: pick(["full", "good", "short", "yorker"]) });
       return true;
     }
-    if (s.teams[batTeam].includes(bot.id) && s.pendingDelivery && !humansOn(batTeam) && Date.now() - (s.lastDelivery ? s.lastDelivery.releaseAt : 0) > 2600) {
+    if (s.teams[batTeam].includes(bot.id) && s.pendingDelivery && !humansOn(batTeam) && Date.now() - (s.lastDelivery ? s.lastDelivery.releaseAt : 0) > (s.lastDelivery && s.lastDelivery.flightMs ? s.lastDelivery.flightMs * 0.9 : 2400)) {
       act(room, bot, "cricket:shot", { direction: pick(["straight", "cover", "pull", "loft", "defend", "straight", "cover"]), power: 45 + Math.floor(Math.random() * 45), timing: 50 + Math.floor(Math.random() * 48), footwork: [] });
       return true;
     }

@@ -192,19 +192,23 @@ body.candy-open{overflow:hidden}
 .calm .ct i,.calm .candy-bg i,.calm .candy-bg b,.calm .sp-h:after,.calm .sp-v:after,.calm .candy-board-wrap:before,.calm .rm-path path,.calm .candy-hud div:after{animation:none}
 @media (prefers-reduced-motion:reduce){.ct i,.candy-bg i,.candy-bg b,.candy-board-wrap:before,.rm-path path{animation:none}}
 
-/* ================= PERFORMANCE (Candy Crush was lagging) =================
-   81 tiles each had an endless filter animation, the board / HUD / buttons used live blur, and big blurred
-   blobs kept moving behind them. All of that is replaced by cheap static styling; the look stays. */
-.ct{animation:none}
-.ct.fall{animation:candyDrop .4s cubic-bezier(.3,.8,.4,1)}
-.ct i{animation:none!important;filter:none!important;text-shadow:0 3px 3px #0006}
-.candy-board,.candy-hud div,.gchip,.candy-top .ghost,.candy-foot .ghost,.candy-foot button,.lk1:before,.lk2:before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.candy-board{background:linear-gradient(145deg,#2f2160f2,#1d1340f2)}
-.candy-hud div{background:linear-gradient(160deg,#ffffff2e,#ffffff14)}
-.candy-hud div:after,.candy-board-wrap:before{display:none;animation:none}
-.candy-bg i{animation:none}
-.candy-bg i:nth-child(n+4){display:none}
-.candy-bg b{filter:none}
-.sp-h:after,.sp-v:after{mix-blend-mode:normal;animation:none}
-.tb,.sp-b{animation:none!important}
-.ct{will-change:auto}
+/* ===== PERFORMANCE OVERRIDES: same look, far less GPU work (this block must stay last) ===== */
+.candy{transition:none}
+.candy-bg i{filter:none;animation:none;opacity:.38;-webkit-mask-image:radial-gradient(circle,#000 0,transparent 68%);mask-image:radial-gradient(circle,#000 0,transparent 68%)}
+.candy-bg b{display:none}
+.candy-board-wrap:before{display:none;animation:none}
+.candy-board,.candy-hud div,.gchip,.cm-head,.rm-banner span,.rm-node,.rm-node.lock,.rm-node i,.ci-box,.cr-box,.candy-intro,.candy-result,.candy-top .ghost,.candy-foot .ghost,.candy-foot button,.candy .row button.secondary,.lk1:before,.lk2:before{backdrop-filter:none;-webkit-backdrop-filter:none}
+.candy-board{background:linear-gradient(145deg,#3a2a66ee,#24184aee);contain:layout paint}
+.candy-hud div,.gchip{background:linear-gradient(160deg,#ffffff2e,#ffffff12);box-shadow:inset 0 1px 0 #ffffff66}
+.candy-hud div:after{display:none}
+.ci-box,.cr-box{background:linear-gradient(160deg,#3b2a70f2,#24184af2)}
+.candy-intro{background:#0b0620dd}.candy-result{background:#0b0620dd}
+.rm-path path{animation:none;filter:none}
+.ct{animation:none;transition:none;box-shadow:inset 0 2px 3px #ffffffaa,inset 0 -5px 8px #0003}
+.ct.fall{animation:candyDrop .34s cubic-bezier(.3,.8,.4,1)}
+.ct i{animation:none;filter:none}
+.ct:hover{filter:none}
+.sp-h,.sp-v{box-shadow:inset 0 2px 3px #fffc,inset 0 -5px 8px #0003,0 0 8px #fff8}
+.sp-h:after,.sp-v:after{animation:none;mix-blend-mode:normal;opacity:.7}
+.cfx-p{box-shadow:none}
+.rm-node{animation-duration:.3s}
