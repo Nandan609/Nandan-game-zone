@@ -7,6 +7,22 @@ function hostResetButton() {
   $("changeGameBtn").classList.toggle("hidden", !host);
 }
 
+// Full screen for every game (browser full screen; phones that do not support it get an in-page full screen instead).
+function gameFullscreen(id) {
+  const el = $(id || "game"); if (!el) return;
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl || el.classList.contains("pfs")) {
+    try { if (fsEl) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+    el.classList.remove("pfs"); document.body.classList.remove("pfs-on"); return;
+  }
+  const pseudo = () => { el.classList.add("pfs"); document.body.classList.add("pfs-on"); };
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return pseudo();
+  try {
+    Promise.resolve(req.call(el)).then(() => { if (id !== "candy" && currentGame === "cricket" && screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }).catch(pseudo);
+  } catch (e) { pseudo(); }
+}
+new MutationObserver(() => { const g = $("game"); if (g && g.classList.contains("hidden")) { g.classList.remove("pfs"); document.body.classList.remove("pfs-on"); } }).observe($("game"), { attributes: true, attributeFilter: ["class"] });
 let lastDrawKey = null;
 function renderGame() {
   if (!room?.game) return;
@@ -29,7 +45,7 @@ function renderGame() {
     note.innerHTML = `<b>${open} open seat${open > 1 ? "s" : ""}.</b> Friends can still join with code <b>${room.code}</b>${room.hostId === myId ? ". You will be asked to approve them." : ". The host approves them."}`;
   } else note.hidden = true;
 
-  if (renderedGame !== currentGame) { $("gameContent").innerHTML = ""; renderedGame = currentGame; lastDrawKey = null; setTimeout(() => maybeHowTo(currentGame), 350); }
+  if (renderedGame !== currentGame) { $("gameContent").innerHTML = ""; renderedGame = currentGame; lastDrawKey = null; $("game").dataset.game = currentGame; setTimeout(() => maybeHowTo(currentGame), 350); }
   const s = room.state;
   if (!s) return;
   $("gameStatus").textContent = s.message || "Game running";

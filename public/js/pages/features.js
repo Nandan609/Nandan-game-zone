@@ -42,7 +42,7 @@ function computeResult() {
     const total = Object.values(s.players).reduce((a, p) => a + p.score, 0);
     const best = Math.max(total, Number(localStorage.getItem("gameZoneSpaceBest") || 0)); const isBest = total >= best && total > 0 && total > Number(localStorage.getItem("gameZoneSpaceBest") || 0);
     if (isBest) localStorage.setItem("gameZoneSpaceBest", String(total));
-    return { key: "space" + total + rows.length, title: "Mission over · team score " + total + (isBest ? " 🏅 new best!" : " · best " + best), winners: [], coop: true, rows };
+    return { key: "space" + total + rows.length, title: "Mission over · team score " + total + (isBest ? " 🏅 new best!" : " · best " + best), winners: [], coop: true, score: total, rows };
   }
   if (g === "cricket" && s.result) {
     const rows = [0, 1].map(i => ({ id: "t" + i, name: s.teamNames[i], text: s.runs[i] + "/" + s.wickets[i] }));
@@ -59,9 +59,18 @@ function checkResult() {
   lastResultKey = r.key;
   showResult(r);
 }
+// Points after every game: 1st gets the most, the last place gets none (see POINTS in profile.js).
+function resultPoints(r) {
+  if (r.coop) return awardRaw(room.game, Math.min(40, 10 + Math.floor((r.score || 0) / 60)), 0, 0);
+  let total, rank;
+  if (room.game !== "cricket" && r.rows.length >= 2 && r.rows.some(x => x.id === myId)) { total = r.rows.length; rank = r.winners.includes(myId) ? 1 : Math.max(2, r.rows.findIndex(x => x.id === myId) + 1); }
+  else { total = 2; rank = r.draw ? 1 : r.winners.includes(myId) ? 1 : 2; }
+  return awardPoints(room.game, rank, total, !!r.draw);
+}
 function showResult(r) {
   const mine = r.winners.includes(myId), amIn = room.players.some(p => p.id === myId);
   if (amIn) recordResult(room.game, mine);
+  let earned = null; if (amIn) { try { earned = resultPoints(r); } catch (e) {} }
   const sk = room.code + ":" + room.game, sr = series[sk] || (series[sk] = { wins: {}, games: 0 });
   sr.games++; r.winners.forEach(w => { sr.wins[w] = (sr.wins[w] || 0) + 1; });
   const humans = room.players.filter(p => !p.bot);
@@ -74,6 +83,11 @@ function showResult(r) {
   openModal("result", `<div class="result-box"><div class="result-trophy">${mine ? "🏆" : r.draw ? "🤝" : r.coop ? "🚀" : "🏁"}</div><h2>${escapeHtml(r.title)}</h2><p class="muted">${mine ? "You won! Brilliant play." : r.draw ? "Nobody wins this one." : r.coop ? "Great teamwork." : "Better luck in the rematch."}</p>${podium}${rows}${serLine}
     <div class="m-actions"><button class="green" id="rematchBtn" onclick="rematch()">🔁 Rematch</button>${host ? '<button class="secondary" onclick="closeModal();openChangeGame()">⇄ Change game</button>' : ""}<button class="ghost" onclick="closeModal();backToLobby()">← Back to lobby</button><button class="ghost" onclick="closeModal()">Close</button></div></div>`);
   refreshRematch(humans.length);
+  if (earned) {
+    const h = document.querySelector("#modalBox .result-box h2");
+    const place = earned.total ? `You finished ${ORD(earned.rank)} of ${earned.total}. ` : "";
+    if (h) h.insertAdjacentHTML("afterend", `<div class="pts-chip${earned.pts ? "" : " zero"}"><b>💎 ${earned.pts ? "+" + earned.pts : "0"} points</b><span>${place}${earned.boosted ? "⚡ ×2 boost used! " : ""}${earned.pts ? "" : "Finish higher to earn points."}</span></div>`);
+  }
 }
 function refreshRematch() {
   const b = $("rematchBtn"); if (!b || !room) return;
@@ -326,6 +340,7 @@ function sendReport() { const t = ($("reportText").value || "").trim(); if (!t) 
   const pb = document.createElement("button"); pb.className = "theme-btn"; pb.setAttribute("aria-label", "Your profile"); pb.textContent = profile.avatar; pb.id = "profileBtn"; pb.onclick = openProfile; if (top) top.prepend(pb);
   const gb = document.querySelector("#game .game-bar");
   if (gb) { const vb = document.createElement("button"); vb.className = "ghost"; vb.id = "voiceBtn"; vb.textContent = "🎙️ Voice"; vb.onclick = toggleVoice; vb.oncontextmenu = e => { e.preventDefault(); voiceMute(); }; let lp; vb.onpointerdown = () => { lp = setTimeout(voiceMute, 650); }; vb.onpointerup = vb.onpointerleave = () => clearTimeout(lp); gb.appendChild(vb); }
+  if (gb) { const fb = document.createElement("button"); fb.className = "ghost fs-btn"; fb.textContent = "⛶"; fb.setAttribute("aria-label", "Full screen"); fb.onclick = () => gameFullscreen("game"); gb.appendChild(fb); }
   if (gb) { const hb = document.createElement("button"); hb.className = "ghost"; hb.textContent = "❓"; hb.setAttribute("aria-label", "How to play"); hb.onclick = () => showHowTo(currentGame); gb.appendChild(hb); }
   // invite link:  /?room=ABC123
   const code = new URLSearchParams(location.search).get("room");

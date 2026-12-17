@@ -113,6 +113,7 @@ function candyRender(pop) {
       else if (cell.t === -1) { cls += " tb sp-b"; ch = "🌈"; }
       else { cls += " t" + cell.t + (cell.s ? " sp-" + cell.s : ""); ch = CANDY_EMOJI[cell.t]; }
       if (cell.l > 0) cls += " lk" + cell.l;
+      if (cell.f > 0) cls += " fall";           // only tiles that really fall are animated (not the whole board every time)
       if (sel) cls += " sel";
       if (pop && pop.has(k)) cls += " pop";
       const sw = candy.swapAnim && candy.swapAnim[k]; if (sw) cls += " sw";
@@ -164,7 +165,7 @@ async function candySwap(a, b) {
     candy.busy = false; candyScheduleHint(); return;
   }
   G.moves--; G.moveChoc = 0;
-  candyRender(); candy.swapAnim = null; await candySleep(170);
+  candyRender(); candy.swapAnim = null; await candySleep(130);
   let combo = 0;
   while (res && combo < 60) {
     combo++;
@@ -178,10 +179,10 @@ async function candySwap(a, b) {
     else if (combo === 4) candyBanner("Delicious!");
     else if (combo >= 5) candyBanner("Divine! 🌟");
     const score0 = G.score;
-    candyRender(res.clear); await candySleep(res.combo ? 380 : 280);
+    candyRender(res.clear); await candySleep(res.combo ? 300 : 210);
     G.commit(res, combo);
     if (G.score > score0) candyFloat("+" + (G.score - score0), combo);
-    candyRender(); await candySleep(330);
+    candyRender(); await candySleep(250);
     res = G.matchStep(null);
   }
   const spread = G.endMove();
@@ -224,6 +225,7 @@ function candyFinish() {
 }
 // After a level the player is always sent back to the roadmap and chooses the next level themselves.
 function candyResult(win, stars) {
+  if (win && typeof awardRaw === "function") { try { const a = awardRaw("candy", 5 + stars * 5, 0, 0); toast("💎 +" + a.pts + " points for clearing the level"); } catch (e) {} }
   sfx.play(win ? "win" : "lose"); if (win) vfx.confetti(stars * 50);
   const n = candy.cfg.n, G = candy.game;
   $("candyResult").innerHTML = `<div class="cr-box"><div class="cr-emoji">${win ? "🎉" : "😵"}</div><h2>${win ? "Level " + n + " complete!" : "Out of moves"}</h2>${win ? `<div class="cr-stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div><p class="muted">Score ${G.score}${n < CANDY_COUNT && candy.save.unlocked > n ? " · Level " + (n + 1) + " unlocked!" : ""}</p>` : '<p class="muted">So close. Try again!</p>'}<div class="cr-actions"><button class="green" onclick="candyShowMap(candy.pendingFocus)">🗺️ Back to levels</button><button class="secondary" onclick="candyStart(${n})">↻ ${win ? "Replay" : "Try again"}</button></div></div>`;
@@ -251,7 +253,7 @@ function candyBurst(pop) {
   pop.forEach(k => {
     const [r, c] = k.split(",").map(Number), cell = g[r] && g[r][c]; sx += c; sy += r; n++;
     const col = cell && cell.t >= 0 ? CANDY_COLORS[cell.t] : "#ffffff", cx = (c + .5) / 9 * 100, cy = (r + .5) / 9 * 100;
-    for (let i = 0; i < 4 && made < 110; i++, made++) {
+    for (let i = 0; i < 3 && made < 60; i++, made++) {
       const a = Math.random() * 6.283, d = 18 + Math.random() * 34, p = document.createElement("span");
       p.className = "cfx-p"; p.style.cssText = `left:${cx}%;top:${cy}%;--c:${col};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
       p.addEventListener("animationend", () => p.remove()); l.appendChild(p);

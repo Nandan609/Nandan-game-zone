@@ -33,13 +33,13 @@ function renderCar(s) {
   const host = room.hostId === myId, mine0 = s.players[myId], mySkin = (mine0 && mine0.skin) || "classic";
   // remember the vehicle on this device and send it once per room/state
   const saved = localStorage.getItem("gameZoneCarSkin");
-  if (mine0 && saved && CAR_SKINS.some(k => k[0] === saved) && saved !== mySkin && carSkinSent !== saved + room.code) { carSkinSent = saved + room.code; socket.emit("car:skin", { skin: saved }); }
+  if (host && mine0 && saved && CAR_SKINS.some(k => k[0] === saved) && saved !== mySkin && carSkinSent !== saved + room.code) { carSkinSent = saved + room.code; socket.emit("car:skin", { skin: saved }); }
   const gOpen = !!(s.garage || s.over), gkey = `${s.level}|${host}|${s.garage}|${s.over}|${mySkin}`;
   if ($("carGarage").dataset.key !== gkey) {
     $("carGarage").dataset.key = gkey;
     $("carGarage").innerHTML = !gOpen ? "" : `
-      <div class="m-label">Your vehicle</div>
-      <div class="pick-row">${CAR_SKINS.map(([k, l]) => `<button class="pick${k === mySkin ? " on" : ""}" onclick="carPickSkin('${k}')"><span class="e">${l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`).join("")}</div>
+      <div class="m-label">Vehicle for everyone ${host ? "" : "(host picks)"}</div>
+      <div class="pick-row">${CAR_SKINS.map(([k, l]) => `<button class="pick${k === mySkin ? " on" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`).join("")}</div>
       ${(() => { const n = Object.values(s.players).filter(p => p.ai).length; return n ? `<p class="muted small car-cpu-note">🤖 ${n} computer racer${n > 1 ? "s" : ""} will race against you.</p>` : ""; })()}
       <div class="m-label">Level ${host ? "" : "(host picks)"}</div>
       <div class="car-levels">${CAR_TRACKS.map((t, i) => `<button class="${i === (s.level || 0) ? "green" : "secondary"}" ${host ? "" : "disabled"} onclick="socket.emit('car:level',{level:${i}})"><b>${i + 1}</b> ${t[0]}</button>`).join("")}</div>
@@ -310,7 +310,7 @@ function carFrame(now) {
   carAnim.parts = carAnim.parts.filter(p => (p.life -= dt) > 0);
 
   x.save();
-  const roll = (-curveHere * sf * .0022) + (mine.skid ? Math.sin(now / 45) * .004 : 0);
+  const roll = 0;
   x.translate(CW / 2, CH * .72); x.rotate(roll); x.scale(1.05, 1.05); x.translate(-CW / 2, -CH * .72);
   if (carAnim.shake > 0) x.translate((Math.random() - .5) * carAnim.shake * 14, (Math.random() - .5) * carAnim.shake * 14);
 
@@ -399,9 +399,9 @@ function carFrame(now) {
   carRoadEnv(T, bg, sf, now, dt);
 
   // my vehicle: bottom centre, leans into corners
-  const lean = Math.max(-.2, Math.min(.2, curveHere * sf * .012 + (laneOf(mineE) - carVis[mineE.id]) * .12));
+  const lean = Math.max(-.2, Math.min(.2, (laneOf(mineE) - carVis[mineE.id]) * .12));
   const bob = Math.sin(now / (60 - sf * 30)) * sf * 1.4 + (hl(base + 1) - hl(base)) * -.006 * sf;
-  const mx = CW / 2 + curveHere * sf * 5, my = CH - 26 + bob;
+  const mx = CW / 2, my = CH - 26 + bob;
   x.save(); x.translate(mx, my); x.rotate(lean); x.globalAlpha = mine.eliminated ? .4 : 1; carSprite(x, 0, 0, .98, mine.color, mine.skin, mine.brake); x.globalAlpha = 1; x.restore();
   if (T.glow && !mine.eliminated) { x.fillStyle = mine.color + "33"; x.beginPath(); x.ellipse(mx, my + 6, 54, 9, 0, 0, 7); x.fill(); }
   for (const p of carAnim.parts) { x.globalAlpha = Math.max(0, p.life) * (p.smoke ? .55 : 1); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.sz * (p.smoke ? (1.6 - p.life) : 1), 0, 7); x.fill(); p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.vy += 420 * dt; }
@@ -462,17 +462,6 @@ function carHud(x, T, s, ents, mineE, mine, myD, FIN, lvl, base, now, running) {
   carBox(x, "#000a", 236, CH - 40, 118, 34, 12); x.font = "bold 11px Arial"; x.fillStyle = "#ffffffaa"; x.fillText("DAMAGE", 246, CH - 19);
   for (let i = 0; i < 5; i++) { x.fillStyle = i < (mine.collisions || 0) ? "#ff3b5c" : "#ffffff30"; x.fillRect(306 + i * 8, CH - 31, 6, 15); }
 
-  // warnings: what is coming and how fast to take it
-  let ahead = 0, aheadAt = 0;
-  for (let q = 1; q < 26; q++) { const cc = CarTrack.curveAt(lvl, base + 8 + q, FIN); if (Math.abs(cc) > Math.abs(ahead)) { ahead = cc; aheadAt = q; } }
-  if (running && !mine.finished && !mine.eliminated && Math.abs(ahead) >= 6) {
-    const hair = Math.abs(ahead) >= 10, safe = Math.round(CarTrack.safeSpeed(ahead) / 10) * 10, tooFast = mine.speed > safe + 8, blink = (Math.floor(now / 260) & 1) || !tooFast;
-    const flash = tooFast && (Math.floor(now / 260) & 1);
-    carBox(x, tooFast ? (flash ? "#ff2d4be6" : "#8f0f1fe6") : "#000c", 90, 62, 186, 38, 12);
-    x.fillStyle = "#ffd23f"; x.font = "bold 12px Arial"; x.textAlign = "center"; x.fillText(ahead > 0 ? "SHARP RIGHT ➡" : "⬅ SHARP LEFT", 183, 78);
-    x.fillStyle = "#fff"; x.font = "bold 11px Arial"; x.fillText((hair ? "U-TURN · " : "") + "take it at " + safe + " km/h", 183, 93); x.textAlign = "left";
-  }
-  if (running && mine.skid) { x.fillStyle = (Math.floor(now / 160) & 1) ? "#ff3b5c" : "#ffd23f"; x.font = "bold 15px Arial"; x.textAlign = "center"; x.fillText("TYRES SLIDING · BRAKE!", CW / 2, 150); x.textAlign = "left"; }
   if (s.countdown > 0) {
     // 3 - 2 - 1: everybody is on the grid and is released at the same moment
     x.fillStyle = "#0008"; x.fillRect(0, 0, CW, CH);

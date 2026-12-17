@@ -83,10 +83,11 @@ module.exports = {
   fresh(room) {
     const ids = [...room.players.keys()];
     const level = room.carLevel || 0;
+    const skin = room.carSkin || (room.players.get(room.hostId) || {}).skin || "classic";   // everybody drives what the host chose
     const players = {};
     ids.forEach((id, i) => {
       const rp = room.players.get(id) || {};
-      players[id] = newRacer({ lane: i, name: rp.name || "Player", ai: !!rp.bot, color: rp.color || COLORS[i], skin: rp.skin || "classic" }, i);
+      players[id] = newRacer({ lane: i, name: rp.name || "Player", ai: !!rp.bot, color: rp.color || COLORS[i], skin }, i);
     });
     // Playing alone? Fill the grid with computer racers so there is always a real race.
     const humans = ids.filter(id => !(room.players.get(id) || {}).bot).length;
@@ -95,7 +96,7 @@ module.exports = {
       let n = 0;
       while (Object.keys(players).length < GRID) {
         const i = Object.keys(players).length, color = COLORS.find(c => !used.has(c)) || COLORS[i % COLORS.length]; used.add(color); n++;
-        players["cpu-" + n] = newRacer({ lane: i, name: "Computer " + n, ai: true, color, skin: SKINS[(n * 5 + i) % SKINS.length] }, i);
+        players["cpu-" + n] = newRacer({ lane: i, name: "Computer " + n, ai: true, color, skin }, i);
       }
     }
     Object.values(players).forEach(p => { if (p.ai) { p.skill = 0.88 + Math.random() * 0.12; p.react = 25 + Math.random() * 35; p.laneCd = 0; } });
@@ -139,13 +140,15 @@ module.exports = {
     room.state.message = (cpu ? cpu + " computer racer" + (cpu > 1 ? "s" : "") + " on the grid. " : "") + "Reach the finish! Hold GAS, use BRAKE and change lanes to avoid traffic.";
     emitRoom(room);
   });
-  // EVERY PLAYER PICKS THEIR OWN VEHICLE: classic car, sport car, truck or bike (garage / after a race only)
+  // THE HOST CHOOSES THE VEHICLE FOR EVERYBODY (classic car, sport car, truck or bike), computers included (garage / after a race only)
   socket.on("car:skin", data => {
     const room = getRoom(socket), id = getPlayerId(socket), skin = data && data.skin;
     if (!room || room.game !== "car" || !SKINS.includes(skin)) return;
+    if (room.hostId !== id) return sendError(socket, "Only the host chooses the vehicle for everyone.");
     if (!room.state.garage && !room.state.over) return;
-    const rp = room.players.get(id); if (rp) rp.skin = skin;
-    if (room.state.players[id]) room.state.players[id].skin = skin;
+    room.carSkin = skin;
+    for (const rp of room.players.values()) rp.skin = skin;
+    for (const p of Object.values(room.state.players)) p.skin = skin;
     emitRoom(room);
   });
   // CAR RACING
@@ -259,18 +262,9 @@ module.exports = {
           const rearId = aFront ? idB : idA;
           const rear = aFront ? b : a;
           const front = aFront ? a : b;
-          const origin = rear.lane;
-          const options = origin === 0 ? [1] : origin === 3 ? [2] : [origin - 1, origin + 1];
-          let moved = false;
-          for (const ln of options) {
-            rear.lane = ln;
-            if (laneClear(rearId, ln)) { moved = true; break; }
-          }
-          if (!moved) {
-            rear.lane = origin;
-            rear.distance = Math.max(0, front.distance - CAR_LEN);
-            rear.speed = Math.min(rear.speed, front.speed * 0.9);
-          }
+          // cars never steer themselves: the rear car is simply held back behind the car in front
+          rear.distance = Math.max(0, front.distance - CAR_LEN);
+          rear.speed = Math.min(rear.speed, front.speed * 0.9);
         }
       }
 
@@ -315,7 +309,7 @@ module.exports = {
     const rp = room.players.get(id) || {};
     const start = Math.max(0, Math.min(...Object.values(s.players).map(p => p.distance)) - 40);
     s.players[id] = newRacer({
-      lane, distance: Math.max(0, start), name: rp.name || "Player", ai: false, color: rp.color || COLORS[lane] || COLORS[0], skin: rp.skin || "classic"
+      lane, distance: Math.max(0, start), name: rp.name || "Player", ai: false, color: rp.color || COLORS[lane] || COLORS[0], skin: room.carSkin || (room.players.get(room.hostId) || {}).skin || "classic"
     }, lane);
     s.message = "A new racer joined the race!";
     rankRace(s);

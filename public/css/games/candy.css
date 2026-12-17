@@ -191,3 +191,20 @@ body.candy-open{overflow:hidden}
 .candy .row button.secondary{background:linear-gradient(180deg,#ffffff30,#ffffff0d);border:1px solid #ffffff55;backdrop-filter:blur(10px)}
 .calm .ct i,.calm .candy-bg i,.calm .candy-bg b,.calm .sp-h:after,.calm .sp-v:after,.calm .candy-board-wrap:before,.calm .rm-path path,.calm .candy-hud div:after{animation:none}
 @media (prefers-reduced-motion:reduce){.ct i,.candy-bg i,.candy-bg b,.candy-board-wrap:before,.rm-path path{animation:none}}
+
+/* ================= PERFORMANCE (Candy Crush was lagging) =================
+   81 tiles each had an endless filter animation, the board / HUD / buttons used live blur, and big blurred
+   blobs kept moving behind them. All of that is replaced by cheap static styling; the look stays. */
+.ct{animation:none}
+.ct.fall{animation:candyDrop .4s cubic-bezier(.3,.8,.4,1)}
+.ct i{animation:none!important;filter:none!important;text-shadow:0 3px 3px #0006}
+.candy-board,.candy-hud div,.gchip,.candy-top .ghost,.candy-foot .ghost,.candy-foot button,.lk1:before,.lk2:before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.candy-board{background:linear-gradient(145deg,#2f2160f2,#1d1340f2)}
+.candy-hud div{background:linear-gradient(160deg,#ffffff2e,#ffffff14)}
+.candy-hud div:after,.candy-board-wrap:before{display:none;animation:none}
+.candy-bg i{animation:none}
+.candy-bg i:nth-child(n+4){display:none}
+.candy-bg b{filter:none}
+.sp-h:after,.sp-v:after{mix-blend-mode:normal;animation:none}
+.tb,.sp-b{animation:none!important}
+.ct{will-change:auto}

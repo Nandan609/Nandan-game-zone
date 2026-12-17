@@ -247,6 +247,7 @@ function initCricket3D(state,cameraView,action){
   const hist=[],bshadow=new THREE.Mesh(new THREE.CircleGeometry(.3,16),new THREE.MeshBasicMaterial({color:0x102010,transparent:true,opacity:.3}));bshadow.rotation.x=-Math.PI/2;scene.add(bshadow);
   // Delivery and shot data from server state
   const outcome=state.lastOutcome||{},anim=outcome.animation||{},ld=state.lastDelivery||{};
+  const missedNow=!!(outcome.missed&&action!=="delivery"&&!state.pendingDelivery);   // the batter let it go past: ball rests with the keeper
   const replay=action==="shot"&&!!outcome.drs,notOutReplay=replay&&!!outcome.overturnedFrom;
   const runs=Number(outcome.runs)||0,dis=outcome.wicket?(outcome.dismissal||anim.dismissal||"out"):(replay&&outcome.overturnedFrom?outcome.overturnedFrom:null);
   const SLOW=replay?1.7:1;
@@ -297,6 +298,7 @@ function initCricket3D(state,cameraView,action){
   let alive=true,last=performance.now(),cheerAmt=0,knock=-1,called=false,swung=false,shake=0;
   const callout=(txt,col)=>{const d=document.createElement("div");d.className="cricket-callout";d.textContent=txt;d.style.setProperty("--c",col||"#facc15");host.appendChild(d);setTimeout(()=>d.remove(),2000);};
   const tagged={};
+  if(action==="miss")setTimeout(()=>callout("BEATEN! DOT BALL","#f59e0b"),60);
   const tag=(k,txt)=>{if(tagged[k])return;tagged[k]=1;const d=document.createElement("div");d.className="cricket-tag";d.textContent=txt;host.appendChild(d);setTimeout(()=>d.remove(),2600);};
   const UMP_TXT={out:"☝ OUT",six:"🙌 SIX",four:"👋 FOUR",wide:"↔ WIDE","no-ball":"↔ NO BALL"};
   const umpBadge=txt=>{host.querySelectorAll(".ump-badge").forEach(x=>x.remove());const d=document.createElement("div");d.className="ump-badge";d.innerHTML="<span>UMPIRE</span><b>"+txt+"</b>";host.appendChild(d);setTimeout(()=>d.remove(),3400);};
@@ -332,7 +334,7 @@ function initCricket3D(state,cameraView,action){
       bu.leftLeg.rotation.x=t<.42?cyc*.9:.3;bu.rightLeg.rotation.x=t<.42?-cyc*.9:-.3;
       bu.rightArm.rotation.x=t<.42?-cyc*.7:-au*Math.PI*2;bu.leftArm.rotation.x=t<.42?cyc*.7:-1.2+au;
     }else{
-      const after=action==="shot"||state.pendingDelivery;
+      const after=action==="shot"||state.pendingDelivery||missedNow;
       if(action==="shot"&&!bowlerInit){bowlerInit=true;bowler.position.set(bowlerBase.x,0,bowlerBase.z);}
       if(action==="shot"&&chaser===bowler&&bu.goal&&t>.2){
         const dx=bu.goal[0]-bowler.position.x,dz=bu.goal[1]-bowler.position.z,d=Math.hypot(dx,dz);
@@ -353,7 +355,7 @@ function initCricket3D(state,cameraView,action){
     let ph=.2;
     if(action==="delivery")ph=.2+.7*ease(clamp((t-.3)/.4,0,1));
     else if(action==="shot")ph=t<.18?.9-1.1*(t/.18):-.2-1.5*clamp((t-.18)/.22,0,1);
-    else if(state.pendingDelivery)ph=.9;
+    else if(state.pendingDelivery||missedNow)ph=.9;
     btu.bat.rotation.z=ph;
     btu.leftArm.rotation.x=btu.rightArm.rotation.x=-.65;
     batter.rotation.y=Math.PI*1.5-(action==="shot"?ang*clamp(t/.2,0,1):0);
@@ -396,7 +398,7 @@ function initCricket3D(state,cameraView,action){
           }
         }
       }
-    }else if(state.pendingDelivery){bx=keeper.position.x;by=.9;bz=keeper.position.z-.5;}
+    }else if(state.pendingDelivery||missedNow){bx=keeper.position.x;by=.9;bz=keeper.position.z-.5;}
     // Running between the wickets, then the throw back
     let sz=batter.position.z,rz=-7.9,legs=0,runDir=0;
     batter.rotation.x=0;runner.rotation.x=0;runner.rotation.y=0;kThrow=0;
@@ -512,7 +514,7 @@ function renderCricket(s){
   const setup=(myTeam>=0&&s.balls===0&&s.innings===1&&!s.result)?`<div class="cricket-control-panel cricket-setup" style="margin-bottom:12px"><h3 style="margin:0 0 6px">Name your team</h3><p class="muted small" style="margin:0 0 10px">You play for <b>${myTeam===0?"Team 1 (blue)":"Team 2 (yellow)"}</b> with ${s.teams[myTeam].map(roster).join(" &amp; ")}. You name your own team; the opposite team names theirs.</p><div class="row"><input class="cricket-team-input" id="cricketMyTeam" maxlength="22" value="${escapeHtml(s.teamNames[myTeam])}" placeholder="Type your team name"><button class="green" style="margin:0" onclick="cricketSetTeam(${myTeam})">Save</button></div><p class="muted small" style="margin:10px 0 0">Opposite team: <b>${escapeHtml(s.teamNames[oppTeam])}</b> (${s.teams[oppTeam].map(roster).join(" &amp; ")})</p></div>`:"";
   const prev=cricket3DLastState;let action="idle";
   if(prev&&s.pendingDelivery&&!prev.pendingDelivery)action="delivery";
-  else if(prev&&s.lastOutcome&&s.lastOutcome.seq!==prev.seq)action="shot";
+  else if(prev&&s.lastOutcome&&s.lastOutcome.seq!==prev.seq)action=s.lastOutcome.missed?"miss":"shot";
   else if(prev&&s.lastOutcome&&s.lastOutcome.drs&&!prev.drs)action="shot";   // third-umpire replay
   cricket3DLastState={balls:s.balls,pendingDelivery:s.pendingDelivery,seq:s.lastOutcome?s.lastOutcome.seq:null,drs:!!(s.lastOutcome&&s.lastOutcome.drs)};
   const riskBtn=isBat&&!s.result&&!(s.toss&&s.toss.stage!=="done")?`<button class="risk-btn${window.__cricketRisky?" on":""}" onclick="cricketToggleRisky()">${window.__cricketRisky?"🏃 RISKY RUN: ON":"🏃 RISKY RUN: OFF"}</button>`:"";

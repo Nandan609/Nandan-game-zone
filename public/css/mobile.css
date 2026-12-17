@@ -55,3 +55,16 @@ button::after{display:none}
 .ludo-board{contain:layout style}
 .ludo-board button,.ludo-board .ludo-cell{transition:none}
 @media(prefers-reduced-motion:reduce){.ludo-piece.movable,.ludo-yard-token.movable{animation:none}}
+
+/* ---- full screen for every game ---- */
+.fs-exit{display:none}
+#game:fullscreen .fs-exit,#game.pfs .fs-exit,#candy:fullscreen .fs-exit,#candy.pfs .fs-exit{display:grid}
+.fs-exit{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:200;width:42px;height:42px;min-height:0;padding:0;margin:0;place-items:center;border-radius:50%;font-size:18px;background:#000b;color:#fff;border:1px solid #ffffff55}
+#game[data-game=cricket] .fs-exit{display:none!important}
+#game:fullscreen,#game.pfs{padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left))}
+#game[data-game=cricket]:fullscreen{padding:0}
+#game.pfs{position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto}
+#game.pfs .game-bar,#game:fullscreen .game-bar{display:none}
+body.pfs-on{overflow:hidden}
+.fs-btn{flex:0 0 44px;padding:0;margin:0}
+@media(max-width:560px){.game-bar button[aria-label="Full screen"]{flex:0 0 44px;padding:0}}
