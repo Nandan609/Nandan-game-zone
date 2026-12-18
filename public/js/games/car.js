@@ -36,14 +36,23 @@ function renderCar(s) {
   if (host && mine0 && saved && CAR_SKINS.some(k => k[0] === saved) && (typeof garageOk !== "function" || garageOk("car", saved)) && saved !== mySkin && carSkinSent !== saved + room.code) { carSkinSent = saved + room.code; socket.emit("car:skin", { skin: saved }); }
   const gOpen = !!(s.garage || s.over), gkey = `${s.level}|${host}|${s.garage}|${s.over}|${mySkin}`;
   if ($("carGarage").dataset.key !== gkey) {
-    $("carGarage").dataset.key = gkey;
-    $("carGarage").innerHTML = !gOpen ? "" : `
+    let html = "";
+    try {
+      const okCar = k => { try { return typeof garageOk !== "function" || garageOk("car", k); } catch (e) { return true; } };
+      const lvlOf = k => { try { const it = garageItem("car", k); return it ? it[3] : 1; } catch (e) { return 1; } };
+      html = !gOpen ? "" : `
       <div class="m-label">${host ? "Vehicle for everyone (you choose)" : "Vehicle chosen by the host"}</div>
-      <div class="pick-row">${CAR_SKINS.map(([k, l]) => { const lock = host && typeof garageOk === "function" && !garageOk("car", k); return `<button class="pick${k === mySkin ? " on" : ""}${lock ? " lk" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${lock ? "🔒" : l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`; }).join("")}</div>
+      <div class="pick-row">${CAR_SKINS.map(([k, l]) => { const lock = host && !okCar(k); return `<button class="pick${k === mySkin ? " on" : ""}${lock ? " lk" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${lock ? "🔒" : l.split(" ")[0]}</span>${l.split(" ")[1]}${lock ? `<small class="lk-lv">Lv ${lvlOf(k)}</small>` : ""}</button>`; }).join("")}</div>
       ${(() => { const n = Object.values(s.players).filter(p => p.ai).length; return n ? `<p class="muted small car-cpu-note">🤖 ${n} computer racer${n > 1 ? "s" : ""} will race against you.</p>` : ""; })()}
       <div class="m-label">Level ${host ? "" : "(host picks)"}</div>
       <div class="car-levels">${CAR_TRACKS.map((t, i) => `<button class="${i === (s.level || 0) ? "green" : "secondary"}" ${host ? "" : "disabled"} onclick="socket.emit('car:level',{level:${i}})"><b>${i + 1}</b> ${t[0]}</button>`).join("")}</div>
       ${s.garage ? (host ? `<button class="green block" style="margin-top:12px" onclick="socket.emit('car:start')">🏁 START RACE</button>` : `<p class="muted" style="text-align:center">Waiting for the host to start the race…</p>`) : (host ? `<p class="muted small">Pick a level to set up the next race.</p>` : "")}`;
+      $("carGarage").dataset.key = gkey;      // only remembered when it really rendered
+    } catch (e) {
+      console.error("car garage", e);
+      html = gOpen ? `<div class="pick-row">${CAR_SKINS.map(([k, l]) => `<button class="pick${k === mySkin ? " on" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')">${l}</button>`).join("")}</div>${host && s.garage ? `<button class="green block" style="margin-top:12px" onclick="socket.emit('car:start')">🏁 START RACE</button>` : ""}` : "";
+    }
+    $("carGarage").innerHTML = html;
   }
   const mine = s.players[myId];
   if (mine) {

@@ -4,6 +4,9 @@ const AV_COLORS = ["#5b7cff", "#e0475b", "#12a36b", "#f59e0b", "#8a5cff", "#0ea5
 const readJson = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || "{}")); } catch (e) { return d; } };
 let profile = readJson("gameZoneProfile", { avatar: "😀", color: "#5b7cff", skin: "classic", frame: "none", status: "", fav: "", bonusXp: 0, lastDaily: "", dayStreak: 0, since: 0, pts: 0, spent: 0, owned: [], banner: "", title: "", history: [], gpts: {} });
 let stats = readJson("gameZoneStats", { played: {}, wins: {}, streak: 0, best: 0 });
+if (!Array.isArray(profile.owned)) profile.owned = [];
+if (!Array.isArray(profile.history)) profile.history = [];
+if (!profile.gpts || typeof profile.gpts !== "object") profile.gpts = {};
 if (!profile.since) { profile.since = Date.now(); localStorage.setItem("gameZoneProfile", JSON.stringify(profile)); }
 
 // ---- levels, ranks, frames ----
@@ -99,9 +102,11 @@ const GKEY = { car: "car", rocket: "rk", color: "co", avatar: "av" };
 const garageItem = (kind, id) => (GARAGE[kind] || []).find(i => i[0] === id);
 const owns = id => (profile.owned || []).includes(id);
 function garageOk(kind, id) {
-  const it = garageItem(kind, id); if (!it) return true;
-  if (levelInfo().L < it[3]) return false;
-  return it[4] === 0 || owns(GKEY[kind] + ":" + id);
+  try {
+    const it = garageItem(kind, id); if (!it) return true;
+    if (levelInfo().L < it[3]) return false;
+    return it[4] === 0 || owns(GKEY[kind] + ":" + id);
+  } catch (e) { return true; }
 }
 function garageHint(kind, id) {
   const it = garageItem(kind, id); if (!it) return "";
@@ -111,6 +116,9 @@ function garageHint(kind, id) {
 const LEVEL_GEMS = L => 25 + L * 5;
 // Level up: gems + a list of what just unlocked.
 function checkLevelUp() {
+  try { checkLevelUp2(); } catch (e) { console.error("level up", e); }
+}
+function checkLevelUp2() {
   const L = levelInfo().L, from = profile.lastLvl || 1;
   if (L <= from) { if (!profile.lastLvl) { profile.lastLvl = L; saveProfile(); } return; }
   profile.lastLvl = L;
