@@ -3,6 +3,9 @@
 
 // ---- the toss: one team calls heads or tails (the other team gets the opposite side), the coin is flipped,
 // and the team that wins the toss chooses to bat or bowl first. Nothing else can start before it is done.
+// Live run phases (closures that finish the ball once the batters have run). Not part of the sent state.
+const RUN_PHASES = new Map();
+const LEG_MS = 1100, DIVE_LEG_MS = 850;
 const TOSS_CALL_MS = 25000, TOSS_FLIP_MS = 3000, TOSS_CHOOSE_MS = 25000;
 const hasHumans = (room, team) => ((room.state && room.state.teams[team]) || []).some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
 function startFlip(room, call) {
@@ -206,6 +209,7 @@ module.exports = {
     const bowlingTeam = 1 - s.battingTeam;
     if (!s.teams[bowlingTeam].includes(getPlayerId(socket))) return sendError(socket, "Only the bowling team can choose the delivery.");
     if (s.review && s.review.open) return sendError(socket, "Umpire is checking the last decision. Wait for it.");
+    if (s.run) return sendError(socket, "The batters are still running. Wait for the ball to end.");
     if (s.pendingDelivery) return sendError(socket, "The bowler has already delivered this ball.");
     const styles = ["fast", "off-spin", "leg-spin", "swing", "yorker", "bouncer", "good-length"];
     const lines = ["leg", "middle", "off"];
@@ -267,7 +271,7 @@ module.exports = {
       (delivery.length === "bouncer" && direction !== "pull" ? 0.055 : 0) +
       (mistime ? 0.13 : 0) - (direction === "defend" ? 0.015 : 0);
     const roll = Math.random();
-    let outcome;
+    let outcome, startRun = 0;
     const wideChance = (delivery.line === "leg" || delivery.line === "off") ? 0.035 : 0.008;
     const noBallChance = pace >= 90 ? 0.025 : 0.008;
     if (Math.random() < wideChance) {
@@ -297,76 +301,141 @@ module.exports = {
       } else if (timing >= 60 && power >= 43 && Math.random() < boundaryChance) {
         outcome = { runs: 4, text: "FOUR! Races away to the boundary!" };
       } else {
-        const max = (timing >= 70 ? 3 : 2) + (risky ? 1 : 0);
-        const runs = Math.floor(Math.random() * (max + 1));
-        outcome = { runs, text: runs ? `Well played! ${runs} run${runs > 1 ? "s" : ""}.` : "Dot ball. Good fielding." };
-        outcome.running = runs;
-        outcome.risky = risky && runs > 0;
-        // every run is a risk: longer runs, weak timing and going for the extra run are more dangerous
-        const dangerTable = [0, 0.05, 0.11, 0.2, 0.3];
-        if (runs && Math.random() < dangerTable[Math.min(4, runs)] * (timing >= 80 ? 0.6 : 1) * (risky ? 1.8 : 1)) {
-          outcome = { runs: runs - 1, running: runs, wicket: true, dismissal: "run-out", risky: outcome.risky,
-            text: `RUN OUT! Beaten by the throw going for run ${runs}.` };
-        } else if (runs && risky) {
-          outcome.text += " Diving in safely!";
-          outcome.dive = true;
-        }
+        // The ball is in the gap. How many runs the field allows is decided here; the batters now have to RUN for them by hand.
+        const max = timing >= 70 ? 3 : 2;
+        const available = Math.floor(Math.random() * (max + 1));
+        if (available === 0) outcome = { runs: 0, text: "Dot ball. Good fielding." };
+        else { startRun = available; outcome = { runs: 0, text: "In the gap!" }; }
       }
     }
-    const angleByShot = { left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 };
-    outcome = outcome || { runs: 0, text: "Dot ball." };
-    outcome.animation = {
-      direction, angle: angleByShot[direction] ?? 0, power,
-      height: outcome.runs === 6 ? 19 : outcome.runs === 4 ? 4.2 : Math.max(1.2, contact * 5),
-      running: outcome.running || 0,
-      distance: outcome.runs === 6 ? 34 : outcome.runs === 4 ? 27 : 8 + (outcome.running || outcome.runs) * 5,
-      timing: timingGrade, dismissal: outcome.dismissal || null,
-      footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : []
+    const conclude = (outcome, fromRun) => {
+      const angleByShot = { left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 };
+      outcome = outcome || { runs: 0, text: "Dot ball." };
+      if (fromRun) outcome.afterRun = true;
+      outcome.animation = {
+        direction, angle: angleByShot[direction] ?? 0, power,
+        height: outcome.runs === 6 ? 19 : outcome.runs === 4 ? 4.2 : Math.max(1.2, contact * 5),
+        running: outcome.running || 0,
+        distance: outcome.runs === 6 ? 34 : outcome.runs === 4 ? 27 : 8 + (outcome.running || outcome.runs) * 5,
+        timing: timingGrade, dismissal: outcome.dismissal || null,
+        footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : []
+      };
+      if (fromRun && outcome._hit) { outcome.animation.angle = outcome._hit.angle; outcome.animation.distance = outcome._hit.distance; outcome.animation.height = outcome._hit.height; delete outcome._hit; }
+      outcome.timing = timingGrade;
+      outcome.seq = (s.shotSeq = (s.shotSeq || 0) + 1);   // lets clients tell a new ball from a re-send of the same state
+      outcome.umpire = outcome.wicket ? "out" : outcome.runs === 6 ? "six" : outcome.runs === 4 ? "four" :
+        outcome.extra === "wide" ? "wide" : outcome.extra === "no-ball" ? "no-ball" : null;
+      if (!outcome.extra) s.balls++;
+      s.lastShotAt = Date.now();
+      if (outcome.wicket) s.wickets[s.battingTeam]++;
+      s.runs[s.battingTeam] += outcome.runs;
+      s.overHistory[s.battingTeam].push(outcome.wicket ? "W" : outcome.extra === "wide" ? "Wd" : outcome.extra === "no-ball" ? "Nb" : String(outcome.runs));
+      s.pendingDelivery = false;
+      s.lastOutcome = outcome;
+      s.lastEvent = `${timingGrade} TIMING · ${outcome.text}`;
+      if (outcome.runs === 4) s.lastEvent += " Crowd and cheer squad celebrate!";
+      if (outcome.runs === 6) s.lastEvent += " MASSIVE SIX! Stadium erupts!";
+      if (outcome.wicket) s.lastEvent += " Wicket celebration!";
+      const battingScore = s.runs[s.battingTeam];
+      if (battingScore >= 50 && !s.milestones[50]) {
+        s.milestones[50] = true;
+        s.lastEvent += " TEAM MILESTONE: 50 RUNS!";
+      }
+      if (battingScore >= 100 && !s.milestones[100]) {
+        s.milestones[100] = true;
+        s.lastEvent += " TEAM MILESTONE: 100 RUNS!";
+      }
+      // DRS: the batting team may challenge a dismissal for a few seconds. The innings only settles after that window.
+      const reviewable = outcome.wicket && ["lbw", "caught", "caught-bowled", "run-out"].includes(outcome.dismissal) && s.reviewsLeft[s.battingTeam] > 0;
+      if (reviewable) {
+        const overturnChance = { lbw: 0.38, caught: 0.28, "caught-bowled": 0.22, "run-out": 0.3 }[outcome.dismissal];
+        const overturn = Math.random() < overturnChance;
+        const umpiresCall = outcome.dismissal === "lbw" && !overturn && Math.random() < 0.35;
+        s._drs = { overturn, umpiresCall, dismissal: outcome.dismissal };
+        s.review = { open: true, until: Date.now() + 9000, kind: outcome.dismissal, team: s.battingTeam };
+        s.lastEvent += " OUT given! The batting team may REVIEW.";
+        emitRoom(room);
+        const myDrs = s._drs;
+        setTimeout(() => {
+          if (room.state === s && s._drs === myDrs && s.review && s.review.open && !s.result) {
+            s.lastEvent += " No review taken. Decision stands.";
+            settle(room);
+          }
+        }, 9300);
+        return;
+      }
+      settle(room);
     };
-    outcome.timing = timingGrade;
-    outcome.seq = (s.shotSeq = (s.shotSeq || 0) + 1);   // lets clients tell a new ball from a re-send of the same state
-    outcome.umpire = outcome.wicket ? "out" : outcome.runs === 6 ? "six" : outcome.runs === 4 ? "four" :
-      outcome.extra === "wide" ? "wide" : outcome.extra === "no-ball" ? "no-ball" : null;
-    if (!outcome.extra) s.balls++;
-    s.lastShotAt = Date.now();
-    if (outcome.wicket) s.wickets[s.battingTeam]++;
-    s.runs[s.battingTeam] += outcome.runs;
-    s.overHistory[s.battingTeam].push(outcome.wicket ? "W" : outcome.extra === "wide" ? "Wd" : outcome.extra === "no-ball" ? "Nb" : String(outcome.runs));
-    s.pendingDelivery = false;
-    s.lastOutcome = outcome;
-    s.lastEvent = `${timingGrade} TIMING · ${outcome.text}`;
-    if (outcome.runs === 4) s.lastEvent += " Crowd and cheer squad celebrate!";
-    if (outcome.runs === 6) s.lastEvent += " MASSIVE SIX! Stadium erupts!";
-    if (outcome.wicket) s.lastEvent += " Wicket celebration!";
-    const battingScore = s.runs[s.battingTeam];
-    if (battingScore >= 50 && !s.milestones[50]) {
-      s.milestones[50] = true;
-      s.lastEvent += " TEAM MILESTONE: 50 RUNS!";
-    }
-    if (battingScore >= 100 && !s.milestones[100]) {
-      s.milestones[100] = true;
-      s.lastEvent += " TEAM MILESTONE: 100 RUNS!";
-    }
-    // DRS: the batting team may challenge a dismissal for a few seconds. The innings only settles after that window.
-    const reviewable = outcome.wicket && ["lbw", "caught", "caught-bowled", "run-out"].includes(outcome.dismissal) && s.reviewsLeft[s.battingTeam] > 0;
-    if (reviewable) {
-      const overturnChance = { lbw: 0.38, caught: 0.28, "caught-bowled": 0.22, "run-out": 0.3 }[outcome.dismissal];
-      const overturn = Math.random() < overturnChance;
-      const umpiresCall = outcome.dismissal === "lbw" && !overturn && Math.random() < 0.35;
-      s._drs = { overturn, umpiresCall, dismissal: outcome.dismissal };
-      s.review = { open: true, until: Date.now() + 9000, kind: outcome.dismissal, team: s.battingTeam };
-      s.lastEvent += " OUT given! The batting team may REVIEW.";
+    // ---- manual running: the hit is played, then the batters run (RUN / DIVE buttons) until the fielder's throw arrives ----
+    if (startRun) {
+      s.pendingDelivery = false;
+      const interim = { runs: 0, inPlay: true, text: "In the gap! Run for it!", timing: timingGrade, umpire: null,
+        animation: { direction, angle: ({ left: -1, cover: -0.72, straight: 0, loft: 0, pull: 0.82, right: 1, back: 0.35, defend: 0 })[direction] ?? 0, power, height: Math.max(1.2, contact * 5), running: 0, distance: 8 + startRun * 5, timing: timingGrade, dismissal: null,
+          footwork: Array.isArray(shot?.footwork) ? shot.footwork.filter(k => ["left","right","forward","back"].includes(k)).slice(0,4) : [] } };
+      interim.seq = (s.shotSeq = (s.shotSeq || 0) + 1);
+      const startAt = Date.now(), humansBat = s.teams[s.battingTeam].filter(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });
+      s.lastShotAt = startAt;
+      s.lastOutcome = interim;
+      s.run = { id: interim.seq, available: startRun, startAt, retAt: startAt + 900 + startRun * 1150, legs: [], call: null, needBoth: humansBat.length >= 2, auto: humansBat.length === 0 };
+      s.lastEvent = `${timingGrade} TIMING · Hit into the gap! Run for it (up to ${startRun})` + (s.run.needBoth ? " — both batters must press RUN." : ".");
+      RUN_PHASES.set(room.code, { s, conclude, hitAnim: interim.animation });
       emitRoom(room);
-      const myDrs = s._drs;
-      setTimeout(() => {
-        if (room.state === s && s._drs === myDrs && s.review && s.review.open && !s.result) {
-          s.lastEvent += " No review taken. Decision stands.";
-          settle(room);
-        }
-      }, 9300);
+      const wait = s.run.auto ? 1700 : (s.run.retAt - startAt) + 600;
+      setTimeout(() => finishRun(room, s), wait);
       return;
     }
-    settle(room);
+    conclude(outcome, false);
+  });
+
+  // The fielder's throw has arrived: count the runs the batters made, or give a run out.
+  function finishRun(room, s) {
+    const rec = RUN_PHASES.get(room.code);
+    if (!rec || rec.s !== s || room.state !== s || !s.run || s.result) return;
+    const run = s.run, a = run.available;
+    let runs = 0, out = false, dive = false, extraTry = false;
+    if (run.auto) {            // computer batters run perfectly, with a small danger on long runs
+      runs = a; out = Math.random() < [0, 0.05, 0.11, 0.2][Math.min(3, a)];
+      if (out) runs = a - 1;
+    } else {
+      run.legs.forEach((leg, i) => {
+        if (out) return;
+        const k = i + 1, grace = leg.dive ? 350 : 0;
+        if (leg.dive) dive = true;
+        let safe = leg.end <= run.retAt + grace;
+        if (k > a) { extraTry = true; safe = safe && (leg.dive ? Math.random() < 0.55 : Math.random() < 0.15); }
+        if (safe) runs++; else out = true;
+      });
+    }
+    RUN_PHASES.delete(room.code);
+    s.run = null;
+    let outcome;
+    if (out) outcome = { runs, running: runs + 1, wicket: true, dismissal: "run-out", dive, text: `RUN OUT! Beaten by the throw going for run ${runs + 1}.` };
+    else if (runs === 0) outcome = { runs: 0, text: "No run taken. The fielder gathers it. Dot ball." };
+    else outcome = { runs, running: runs, dive, text: `Well run! ${runs} run${runs > 1 ? "s" : ""}.${dive ? " Diving in safely!" : ""}${extraTry ? " A brave extra run!" : ""}` };
+    outcome._hit = rec.hitAnim;   // the result scene needs to know where the ball was hit
+    rec.conclude(outcome, true);
+  }
+
+  // RUN button: starts one run. Two human batters: both must press RUN (the partner has to answer the call).
+  socket.on("cricket:run", data => {
+    const room = getRoom(socket);
+    if (!room || room.game !== "cricket" || room.state.result) return;
+    const s = room.state, run = s.run, id = getPlayerId(socket);
+    if (!run || run.auto) return;
+    if (!s.teams[s.battingTeam].includes(id)) return sendError(socket, "Only the batting team can run.");
+    const now = Date.now();
+    if (now > run.retAt - 250) return sendError(socket, "The fielder has the ball! Stay in your crease.");
+    const last = run.legs[run.legs.length - 1];
+    if (last && now < last.end - 300) return;   // still running the last one
+    if (run.needBoth) {
+      if (!run.call || now - run.call.at > 1300) { run.call = { by: id, at: now }; s.lastEvent = "🏃 " + (room.players.get(id)?.name || "Batter") + " calls YES! Partner, press RUN!"; return emitRoom(room); }
+      if (run.call.by === id) { run.call.at = now; return emitRoom(room); }
+      run.call = null;
+    }
+    const dive = !!(data && data.dive), start = last ? Math.max(now, last.end) : now;
+    run.legs.push({ start, end: start + (dive ? DIVE_LEG_MS : LEG_MS), dive });
+    s.lastEvent = `🏃 Running ${run.legs.length}${dive ? " (diving!)" : ""}…`;
+    emitRoom(room);
   });
 
   // DRS review request from the batting team.

@@ -54,8 +54,6 @@
 .open-seats{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#2cf5a616;border:1px solid #2cf5a666;font-size:14px}
 #game .panel{padding:16px}
 #restartBtn{width:100%;margin:6px 0}
-#game:fullscreen{background:var(--bg);overflow:auto;padding:0}
-#game:fullscreen .game-bar{display:none}
 
 /* legacy selectable game cards (kept for older screens) */
 .games{display:grid;gap:12px;grid-template-columns:1fr}
@@ -112,15 +110,12 @@
 .lvl-chip{margin-left:6px;padding:1px 6px;border-radius:99px;font:800 10px var(--disp);background:linear-gradient(90deg,#ffc53d,#ff8a3d);color:#2a1500;vertical-align:middle}
 .pick:disabled{opacity:.6;cursor:not-allowed}
 
-/* full screen (all games + Candy Crush) */
+/* full screen: ONLY the game card (not the page) */
 .fs-btn{margin:0;min-width:44px;padding:0 12px;font-size:20px;line-height:1}
 body[data-game-now="cricket"] #fsBtn{display:none}
 .fs-exit{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:100000;margin:0;min-height:38px;padding:6px 14px;border-radius:999px;background:#000b;color:#fff;border:1px solid #fff5;font:700 13px var(--font,system-ui);backdrop-filter:blur(6px)}
-.fs-exit[hidden]{display:none}
-#game:fullscreen{background:var(--bg);overflow:auto;padding:12px;box-sizing:border-box}
-#game:fullscreen .game-bar,#game:fullscreen .open-seats{display:none}
-#game:fullscreen #restartBtn{max-width:420px;margin:8px auto}
-#game:fullscreen canvas#raceCanvas{max-height:calc(100dvh - 170px);width:auto;max-width:100%;margin:0 auto;display:block}
-#candy:fullscreen{overflow:auto;background:var(--bg)}
-.chat-fab,.chat-panel{z-index:100001}
-body[data-game-now="cricket"] #game:fullscreen{padding:0}
+#gamePanel:fullscreen{background:var(--bg);overflow:auto;padding:12px;box-sizing:border-box;margin:0;max-width:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
+#gamePanel:fullscreen canvas#raceCanvas,#gamePanel:fullscreen canvas#spaceCanvas{max-height:calc(100dvh - 150px);width:auto;max-width:100%;margin:0 auto;display:block}
+body[data-game-now="cricket"] #gamePanel:fullscreen{padding:0;justify-content:flex-start}
+#candyPlay:fullscreen{overflow:auto;background:radial-gradient(60rem 30rem at 50% -10%,#ff7ab855,transparent 60%),#0b0620;max-width:none;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#candyPlay:fullscreen>*{width:min(100%,520px)}

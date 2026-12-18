@@ -151,11 +151,11 @@
   <div class="game-bar">
     <button class="ghost" onclick="backToLobby()" data-i18n="lobby_btn">← Lobby</button>
     <h2 id="gameTitle"></h2>
-    <button class="ghost fs-btn" id="fsBtn" onclick="toggleFullscreen('game')" aria-label="Full screen" title="Full screen">⛶</button>
+    <button class="ghost fs-btn" id="fsBtn" onclick="toggleFullscreen('gamePanel')" aria-label="Full screen" title="Full screen">⛶</button>
     <button class="secondary hidden" id="changeGameBtn" onclick="openChangeGame()">⇄ Change game</button>
   </div>
   <div class="open-seats" id="gameOpenSeats" hidden></div>
-  <div class="panel">
+  <div class="panel" id="gamePanel">
     <div class="status" id="gameStatus">Waiting...</div>
     <div id="gameContent"></div>
   </div>
@@ -188,7 +188,7 @@
 
 <!-- Candy Crush overlay (roadmap + level) -->
 <div id="candy" class="candy hidden" role="dialog" aria-label="Candy Crush">
-  <div class="candy-top"><button class="ghost" onclick="closeCandy()">✕ Close</button><b>🍬 Candy Crush</b><span id="candyHint" class="muted small"></span><button class="ghost fs-btn" onclick="toggleFullscreen('candy')" aria-label="Full screen" title="Full screen">⛶</button></div>
+  <div class="candy-top"><button class="ghost" onclick="closeCandy()">✕ Close</button><b>🍬 Candy Crush</b><span id="candyHint" class="muted small"></span><button class="ghost fs-btn" onclick="toggleFullscreen('candyPlay')" aria-label="Full screen" title="Full screen">⛶</button></div>
   <div id="candyMap"></div>
   <div id="candyPlay" class="candy-play hidden">
     <div class="candy-hud"><div><small>LEVEL</small><b id="cLevel"></b></div><div><small>MOVES</small><b id="cMoves"></b></div><div><small>SCORE</small><b id="cScore"></b></div></div>

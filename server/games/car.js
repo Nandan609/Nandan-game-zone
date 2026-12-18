@@ -1,10 +1,11 @@
 // CAR — server side for this game only.
 // Interface used by server/core: { id, sizes, minStart, midJoin, fresh(room), register(socket, ctx), tick?(room, ctx), addPlayer?(room, id) }
 const Track = require("../../public/js/games/car-track.js");   // same road the browser draws
-const CAR_LEN = 34; // metres a car occupies on the track; cars never overlap
+const CAR_LEN = 34;
+const TOUCH = 7;   // metres: two cars only collide when they really touch (a car is about 4.5 m long) // metres a car occupies on the track; cars never overlap
 // [finish distance in metres, ticks between traffic, max traffic]
 const LEVELS = [[2000, 40, 6], [2500, 34, 8], [3000, 28, 9], [3500, 23, 11], [4000, 18, 13], [4500, 16, 14], [5000, 14, 15], [5500, 12, 16], [6000, 10, 17], [7000, 9, 18]];
-const SKINS = ["classic", "sport", "truck", "bike"];
+const SKINS = ["classic", "sport", "truck", "bike", "jeep", "muscle", "super"];
 const COLORS = ["#38bdf8", "#fb7185", "#facc15", "#4ade80", "#a78bfa", "#fb923c"];
 const LANE_GAP = 14;        // metres: a lane change is only refused when a car is really beside you
 const COUNTDOWN_MS = 3000;  // 3 - 2 - 1, then everybody goes at once
@@ -33,7 +34,7 @@ function moveLane(s, id, ln) {
   const p = s.players[id];
   if (!p || ln < 0 || ln > 3 || ln === p.lane) return false;
   if (!laneFree(s, id, ln)) return false;
-  p.lane = ln; p.laneSeq = (p.laneSeq || 0) + 1;
+  p.lane = ln; p.laneSeq = (p.laneSeq || 0) + 1; p.laneChangedAt = s.tick || 0;
   return true;
 }
 function newRacer(base, i) {
@@ -215,8 +216,10 @@ module.exports = {
         p.distance += (p.speed / 3.6) * dt;
 
         // Traffic obstacle collision.
-        const obstacleIndex = s.obstacles.findIndex(o =>
-          o.lane === p.lane && o.distance >= previous - 1 && o.distance <= p.distance + 3
+        // Only a real touch counts, and not while the car is still sliding across lanes (it is not on that lane yet).
+        const settled = s.tick - (p.laneChangedAt || -99) > 4;
+        const obstacleIndex = !settled ? -1 : s.obstacles.findIndex(o =>
+          o.lane === p.lane && o.distance >= previous - 0.5 && o.distance <= p.distance + 1.2
         );
         if (obstacleIndex >= 0 && (p.collisionCooldownUntil || 0) <= s.tick) {
           s.obstacles.splice(obstacleIndex, 1);
@@ -249,7 +252,8 @@ module.exports = {
           const [, a] = carEntries[i];
           const [, b] = carEntries[j];
           if (a.finished || b.finished || a.eliminated || b.eliminated) continue;
-          if (a.lane !== b.lane || Math.abs(a.distance - b.distance) >= CAR_LEN) continue;
+          if (a.lane !== b.lane || Math.abs(a.distance - b.distance) >= TOUCH) continue;
+          if (s.tick - (a.laneChangedAt || -99) <= 4 || s.tick - (b.laneChangedAt || -99) <= 4) continue;   // still sliding across: not touching yet
 
           if ((a.collisionCooldownUntil || 0) <= s.tick && (b.collisionCooldownUntil || 0) <= s.tick) {
             a.collisions++; b.collisions++;
@@ -262,7 +266,7 @@ module.exports = {
 
           const rear = a.distance >= b.distance ? b : a;
           const front = a.distance >= b.distance ? a : b;
-          rear.distance = Math.max(0, front.distance - CAR_LEN);
+          rear.distance = Math.max(0, front.distance - TOUCH);
           rear.speed = Math.min(rear.speed, front.speed * 0.9);
         }
       }

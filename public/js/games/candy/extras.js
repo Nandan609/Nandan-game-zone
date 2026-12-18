@@ -46,6 +46,7 @@
     candy.hammer = false; _start(n); paint();
   };
   const _result = candyResult; candyResult = function (win, stars) {
+    if (typeof fsLeave === "function") fsLeave();
     if (!win) { tickLives(); if (lives.n === MAX) lives.t = Date.now(); lives.n = Math.max(0, lives.n - 1); save(); toast("You lost a life ❤️"); }
     else if (stars === 3) { const k = ["hammer", "moves", "shuffle"][Math.floor(Math.random() * 3)]; boost[k]++; save(); setTimeout(() => toast("3 stars! You earned a free booster 🎁"), 600); }
     _result(win, stars); paint();

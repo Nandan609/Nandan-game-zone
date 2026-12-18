@@ -120,16 +120,25 @@ function spaceEvents(s) {
 }
 
 // ---------- drawing helpers ----------
+// rocket skins (unlocked in Profile > Rewards): body colours, flame colours and wing style
+const SP_SKINS = {
+  falcon: { body: ["#7b8fb8", "#eaf2ff", "#b4c6e6", "#5a6f99"], flame: ["#38bdf8", "#7dd3fc", "#ffffff"], wing: "#38bdf8", wings: "jet" },
+  phoenix: { body: ["#a33a1a", "#ffd9a0", "#e8903a", "#7a2410"], flame: ["#ff3d00", "#ffb300", "#fff7c8"], wing: "#ff6a00", wings: "fire", long: 1.5 },
+  stealth: { body: ["#0b0f1a", "#2a3550", "#161d30", "#070a12"], flame: ["#8b5cff", "#c4b5fd", "#ffffff"], wing: "#8b5cff", wings: "jet" },
+  nova: { body: ["#5b21b6", "#fdf4ff", "#c4b5fd", "#4c1d95"], flame: ["#22d3ee", "#a5f3fc", "#ffffff"], wing: "#f0abfc", wings: "jet", rainbow: 1, long: 1.25 }
+};
 function spRocket(x, cx, cy, sc, col, o) {
   x.save(); x.translate(cx, cy); x.scale(sc, sc);
-  const fl = o.flame || 1;
+  const fl = o.flame || 1, sk = SP_SKINS[o.skin] || null;
+  if (sk && sk.rainbow) col = `hsl(${(o.t / 6) % 360},90%,62%)`;
+  const FL = sk ? sk.flame : ["#ff7a18", "#ffd84a", "#fff"], BG = sk ? sk.body : ["#9aa4bb", "#ffffff", "#d3dae8", "#7f8aa3"];
   // exhaust flame + glow
   const g = x.createRadialGradient(0, 30, 1, 0, 34, 30 * fl); g.addColorStop(0, "#fff7c8aa"); g.addColorStop(.4, "#ff9a3c55"); g.addColorStop(1, "#ff5a1f00");
   x.fillStyle = g; x.fillRect(-30, 14, 60, 56);
-  const L = 16 + fl * 12;
-  x.fillStyle = "#ff7a18"; x.beginPath(); x.moveTo(-5.5, 26); x.quadraticCurveTo(0, 26 + L * 1.35, 5.5, 26); x.fill();
-  x.fillStyle = "#ffd84a"; x.beginPath(); x.moveTo(-3.6, 26); x.quadraticCurveTo(0, 26 + L, 3.6, 26); x.fill();
-  x.fillStyle = "#fff"; x.beginPath(); x.moveTo(-1.8, 26); x.quadraticCurveTo(0, 26 + L * .55, 1.8, 26); x.fill();
+  const L = (16 + fl * 12) * (sk && sk.long || 1);
+  x.fillStyle = FL[0]; x.beginPath(); x.moveTo(-5.5, 26); x.quadraticCurveTo(0, 26 + L * 1.35, 5.5, 26); x.fill();
+  x.fillStyle = FL[1]; x.beginPath(); x.moveTo(-3.6, 26); x.quadraticCurveTo(0, 26 + L, 3.6, 26); x.fill();
+  x.fillStyle = FL[2]; x.beginPath(); x.moveTo(-1.8, 26); x.quadraticCurveTo(0, 26 + L * .55, 1.8, 26); x.fill();
   // side boosters + fins
   for (const d of [-1, 1]) {
     x.fillStyle = col; x.beginPath(); x.moveTo(d * 10, 4); x.lineTo(d * 25, 28); x.lineTo(d * 22, 31); x.lineTo(d * 10, 23); x.closePath(); x.fill();
@@ -137,8 +146,14 @@ function spRocket(x, cx, cy, sc, col, o) {
     x.fillStyle = "#dfe5f2"; x.beginPath(); x.roundRect(d * 12 - 3.5, 6, 7, 20, 3); x.fill();
     x.fillStyle = col; x.fillRect(d * 12 - 3.5, 6, 7, 4);
   }
+  // skin wings
+  if (sk) for (const d of [-1, 1]) {
+    x.fillStyle = sk.wing; x.beginPath(); x.moveTo(d * 10, -8); x.lineTo(d * 36, 24); x.lineTo(d * 28, 27); x.lineTo(d * 10, 16); x.closePath(); x.fill();
+    x.fillStyle = "#0004"; x.beginPath(); x.moveTo(d * 10, 4); x.lineTo(d * 30, 26); x.lineTo(d * 10, 16); x.closePath(); x.fill();
+    if (sk.wings === "fire") { x.fillStyle = "#ffd84a"; x.beginPath(); x.moveTo(d * 24, 8); x.lineTo(d * 38, 30); x.lineTo(d * 30, 24); x.closePath(); x.fill(); }
+  }
   // body
-  const bg = x.createLinearGradient(-12, 0, 12, 0); bg.addColorStop(0, "#9aa4bb"); bg.addColorStop(.35, "#ffffff"); bg.addColorStop(.7, "#d3dae8"); bg.addColorStop(1, "#7f8aa3");
+  const bg = x.createLinearGradient(-12, 0, 12, 0); bg.addColorStop(0, BG[0]); bg.addColorStop(.35, BG[1]); bg.addColorStop(.7, BG[2]); bg.addColorStop(1, BG[3]);
   x.fillStyle = bg; x.beginPath(); x.moveTo(0, -36); x.bezierCurveTo(10, -26, 12, -10, 12, 4); x.lineTo(12, 20); x.quadraticCurveTo(12, 26, 8, 26); x.lineTo(-8, 26); x.quadraticCurveTo(-12, 26, -12, 20); x.lineTo(-12, 4); x.bezierCurveTo(-12, -10, -10, -26, 0, -36); x.fill();
   // nose cone
   x.save(); x.clip(); const ng = x.createLinearGradient(-12, 0, 12, 0); ng.addColorStop(0, "#00000040"); ng.addColorStop(.3, "#ffffff55"); ng.addColorStop(1, "#00000055");
@@ -263,7 +278,7 @@ function spaceFrame(now) {
     F.visY = F.visY || {}; F.visY[id] = F.visY[id] === undefined ? pyT : F.visY[id] + (pyT - F.visY[id]) * Math.min(1, dt * 18);
     const py = F.visY[id], px = F.vis[id], r = spInfo(id), col = r.color || "#5b7cff", flame = .8 + .4 * Math.sin(now / 40 + px), hurt = s.frame - p.hurt < 8 && (Math.floor(now / 60) & 1);
     for (let i = 0; i < 2; i++) F.parts.push({ x: px + (Math.random() - .5) * 5, y: py + 28, vx: (Math.random() - .5) * 20, vy: 60 + Math.random() * 80, life: .35, max: .35, c: ["#ffd84a", "#ff8a3d", "#ff5a1f"][i + (Math.random() > .6 ? 1 : 0)], sz: 1.5 + Math.random() * 1.6 });
-    x.globalAlpha = hurt ? .35 : 1; spRocket(x, px, py, 1, col, { flame, shield: p.shield, rapid: p.rapid > s.frame, t: now }); x.globalAlpha = 1;
+    x.globalAlpha = hurt ? .35 : 1; spRocket(x, px, py, 1, col, { skin: spInfo(id).rocket, flame, shield: p.shield, rapid: p.rapid > s.frame, t: now }); x.globalAlpha = 1;
     if (id === myId) { x.fillStyle = "#ffd84a"; x.beginPath(); x.moveTo(px, py + 36); x.lineTo(px - 5, py + 42); x.lineTo(px + 5, py + 42); x.fill(); }
     else { x.font = "bold 9px Arial"; x.textAlign = "center"; x.fillStyle = "#fff"; x.fillText((r.name || "").slice(0, 8), px, py - 36); x.textAlign = "left"; }
   }

@@ -92,7 +92,7 @@
 #game[data-game=cricket] #gameStatus{display:none}
 #game .cricket-3d-wrap{margin:0;border:0;border-radius:20px;background:#06101f;box-shadow:0 22px 50px #000b;aspect-ratio:16/9;height:auto;min-height:0;max-height:78vh;width:100%}
 @media(max-width:820px){#game .cricket-3d-wrap{aspect-ratio:auto;height:calc(100svh - 150px);min-height:440px;max-height:760px;border-radius:16px}}
-#game:fullscreen .cricket-3d-wrap{height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0}
+#gamePanel:fullscreen .cricket-3d-wrap{height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0}
 .stage-top{position:absolute;z-index:4;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .stage-top>*{pointer-events:auto}
 .seg{display:flex;background:#050d1bcc;border:1px solid #ffffff26;border-radius:12px;padding:3px;gap:2px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -229,3 +229,24 @@ html[data-theme=light] .cricket-control-panel{background:#fff;border-color:#d6dc
 .toss-steps span{padding:5px 0;border-radius:999px;font:800 10px system-ui,sans-serif;letter-spacing:.1em;background:#ffffff12;color:#8fa6cc}
 .toss-steps span.on{background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#2a1500}
 .toss-steps span.done{background:#2fd27a33;color:#7df0b0}
+
+/* ---- manual running: RUN / DIVE controls and the run strip ---- */
+.runpad{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);z-index:6;width:min(430px,94%);padding:8px 10px;border-radius:16px;background:linear-gradient(160deg,#071327e6,#0d1f3cf2);border:1.5px solid #38bdf8;box-shadow:0 14px 34px #000a;color:#fff}
+.run-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.run-top b{font:900 15px system-ui,sans-serif;letter-spacing:.04em;color:#7dd3fc}
+.run-top span{font:700 11px system-ui,sans-serif;color:#cbd5e1;text-align:right}
+.run-strip{position:relative;height:30px;border-radius:10px;background:repeating-linear-gradient(90deg,#1c6b36 0 18px,#20783e 18px 36px);border:1px solid #ffffff40;overflow:hidden}
+.run-strip .crease{position:absolute;top:0;bottom:0;width:3px;background:#fff}.run-strip .crease.l{left:8%}.run-strip .crease.r{right:8%}
+.rdot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;left:var(--a,8%);border:2px solid #fff;box-shadow:0 2px 8px #0008}
+.rdot.s{background:#3b82f6}.rdot.n{background:#60a5fa}
+@keyframes runLeg{from{left:var(--a)}to{left:var(--b)}}
+.run-throw{position:relative;height:10px;margin:8px 0;border-radius:99px;background:#ffffff1f;overflow:hidden}
+.run-throw i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);animation:runThrow linear forwards}
+.run-throw span{position:absolute;inset:0;display:grid;place-items:center;font:800 8px system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 1px 2px #000}
+@keyframes runThrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.run-btns{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.run-btns button{margin:0;min-height:46px;font:900 17px system-ui,sans-serif;border-radius:14px;touch-action:manipulation}
+.run-go{background:linear-gradient(180deg,#22c55e,#15803d);color:#fff}.run-go.call{animation:runCall .5s ease-in-out infinite alternate}
+.run-dive{background:linear-gradient(180deg,#f59e0b,#b45309);color:#fff}
+@keyframes runCall{to{transform:scale(1.07);box-shadow:0 0 0 4px #facc1599}}
+@media(max-width:560px){.runpad{bottom:66px}}

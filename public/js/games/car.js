@@ -33,13 +33,13 @@ function renderCar(s) {
   const host = room.hostId === myId, mine0 = s.players[myId], mySkin = (mine0 && mine0.skin) || "classic";
   // remember the vehicle on this device and send it once per room/state
   const saved = localStorage.getItem("gameZoneCarSkin");
-  if (host && mine0 && saved && CAR_SKINS.some(k => k[0] === saved) && saved !== mySkin && carSkinSent !== saved + room.code) { carSkinSent = saved + room.code; socket.emit("car:skin", { skin: saved }); }
+  if (host && mine0 && saved && CAR_SKINS.some(k => k[0] === saved) && (typeof garageOk !== "function" || garageOk("car", saved)) && saved !== mySkin && carSkinSent !== saved + room.code) { carSkinSent = saved + room.code; socket.emit("car:skin", { skin: saved }); }
   const gOpen = !!(s.garage || s.over), gkey = `${s.level}|${host}|${s.garage}|${s.over}|${mySkin}`;
   if ($("carGarage").dataset.key !== gkey) {
     $("carGarage").dataset.key = gkey;
     $("carGarage").innerHTML = !gOpen ? "" : `
       <div class="m-label">${host ? "Vehicle for everyone (you choose)" : "Vehicle chosen by the host"}</div>
-      <div class="pick-row">${CAR_SKINS.map(([k, l]) => `<button class="pick${k === mySkin ? " on" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`).join("")}</div>
+      <div class="pick-row">${CAR_SKINS.map(([k, l]) => { const lock = host && typeof garageOk === "function" && !garageOk("car", k); return `<button class="pick${k === mySkin ? " on" : ""}${lock ? " lk" : ""}" ${host ? "" : "disabled"} onclick="carPickSkin('${k}')"><span class="e">${lock ? "🔒" : l.split(" ")[0]}</span>${l.split(" ")[1]}</button>`; }).join("")}</div>
       ${(() => { const n = Object.values(s.players).filter(p => p.ai).length; return n ? `<p class="muted small car-cpu-note">🤖 ${n} computer racer${n > 1 ? "s" : ""} will race against you.</p>` : ""; })()}
       <div class="m-label">Level ${host ? "" : "(host picks)"}</div>
       <div class="car-levels">${CAR_TRACKS.map((t, i) => `<button class="${i === (s.level || 0) ? "green" : "secondary"}" ${host ? "" : "disabled"} onclick="socket.emit('car:level',{level:${i}})"><b>${i + 1}</b> ${t[0]}</button>`).join("")}</div>
@@ -64,8 +64,8 @@ function renderCar(s) {
 const carVis = {};
 const carPred = { lane: null, until: 0 };   // my own lane change is drawn at once; the server confirms a moment later
 let carSkinSent = "";
-const CAR_SKINS = [["classic", "🚗 Classic"], ["sport", "🏎️ Sport"], ["truck", "🚚 Truck"], ["bike", "🏍️ Bike"]];
-function carPickSkin(k) { localStorage.setItem("gameZoneCarSkin", k); carSkinSent = k + (room ? room.code : ""); socket.emit("car:skin", { skin: k }); }
+const CAR_SKINS = [["classic", "🚗 Classic"], ["bike", "🏍️ Bike"], ["sport", "🏎️ Sport"], ["truck", "🚚 Truck"], ["jeep", "🚙 Jeep"], ["muscle", "🚘 Muscle"], ["super", "🏁 Super"]];
+function carPickSkin(k) { if (typeof garageOk === "function" && !garageOk("car", k)) { toast("🔒 Locked. " + garageHint("car", k)); return; } localStorage.setItem("gameZoneCarSkin", k); carSkinSent = k + (room ? room.code : ""); socket.emit("car:skin", { skin: k }); }
 
 // ---------- ten roads, each with its own sky, ground, kerbs and roadside ----------
 // g = ground stripes, road = asphalt stripes, rum = kerb stripes, main/sec = roadside objects, gap = segments between objects
@@ -113,12 +113,19 @@ function carSprite(x, cx, base, k, color, skin, braking) {   // rear view of a v
   if (skin === "truck") {
     carBox(x, color, -31, -68, 62, 58, 5); carBox(x, "#ffffff22", -31, -68, 62, 8, 4);
     x.fillStyle = "#0004"; x.fillRect(-1, -62, 2, 46); carBox(x, "#0003", -28, -52, 56, 3, 1); carBox(x, "#0003", -28, -38, 56, 3, 1);
+  } else if (skin === "jeep") {
+    carBox(x, color, -30, -62, 60, 52, 6); carBox(x, "#ffffff22", -30, -62, 60, 7, 4);
+    carBox(x, "#16324a", -22, -58, 44, 14, 3); carBox(x, "#0004", -26, -72, 52, 3, 1); carBox(x, "#0004", -26, -76, 52, 3, 1);
+    x.fillStyle = "#15151b"; x.beginPath(); x.arc(0, -34, 14, 0, Math.PI * 2); x.fill(); x.fillStyle = "#3a3f4b"; x.beginPath(); x.arc(0, -34, 8, 0, Math.PI * 2); x.fill();
+    carBox(x, "#0003", -28, -20, 56, 3, 1);
   } else {
     carPoly(x, color, [[-23, -30], [-16, -50], [16, -50], [23, -30]]);
     carPoly(x, "#16324a", [[-19, -31], [-13, -46], [13, -46], [19, -31]]);
     carPoly(x, "#ffffff40", [[-12, -45], [-3, -45], [-12, -32], [-17, -32]]);
     carBox(x, color, -32, -32, 64, 24, 8);
     carBox(x, "#ffffff35", -29, -31, 58, 4, 2);
+    if (skin === "muscle") { carBox(x, "#ffffffd0", -10, -50, 7, 40, 1); carBox(x, "#ffffffd0", 3, -50, 7, 40, 1); carBox(x, "#15151b", -31, -40, 62, 5, 2); }
+    if (skin === "super") { carBox(x, "#15151b", -36, -52, 72, 6, 2); carBox(x, "#15151b", -26, -48, 5, 16, 1); carBox(x, "#15151b", 21, -48, 5, 16, 1); carBox(x, "#ffffff55", -36, -52, 72, 1.5, 1); x.fillStyle = "#2b2f3a"; for (const d of [-1, 1]) { x.beginPath(); x.arc(d * 11, -9, 4.2, 0, Math.PI * 2); x.fill(); x.fillStyle = "#ff9a3c"; x.beginPath(); x.arc(d * 11, -9, 1.8, 0, Math.PI * 2); x.fill(); x.fillStyle = "#2b2f3a"; } }
     if (skin === "sport") { carBox(x, "#15151b", -33, -38, 66, 5, 2); x.fillStyle = "#fff9"; x.fillRect(-4, -50, 8, 4); carBox(x, "#0003", -33, -34, 4, 8, 1); carBox(x, "#0003", 29, -34, 4, 8, 1); }
   }
   const tl = braking ? "#ff6b78" : "#ff2d3d";
@@ -305,7 +312,7 @@ function carFrame(now) {
   carAnim.parts = carAnim.parts.filter(p => (p.life -= dt) > 0);
 
   x.save();
-  const roll = (-curveHere * sf * .0022) + (mine.skid ? Math.sin(now / 45) * .004 : 0);
+  const roll = mine.skid ? Math.sin(now / 45) * .004 : 0;   // the car never sways or steers itself on bends
   x.translate(CW / 2, CH * .72); x.rotate(roll); x.scale(1.05, 1.05); x.translate(-CW / 2, -CH * .72);
   if (carAnim.shake > 0) x.translate((Math.random() - .5) * carAnim.shake * 14, (Math.random() - .5) * carAnim.shake * 14);
 
@@ -394,9 +401,9 @@ function carFrame(now) {
   carRoadEnv(T, bg, sf, now, dt);
 
   // my vehicle: bottom centre, leans into corners
-  const lean = Math.max(-.2, Math.min(.2, curveHere * sf * .012 + (laneOf(mineE) - carVis[mineE.id]) * .12));
+  const lean = Math.max(-.2, Math.min(.2, (laneOf(mineE) - carVis[mineE.id]) * .12));
   const bob = Math.sin(now / (60 - sf * 30)) * sf * 1.4 + (hl(base + 1) - hl(base)) * -.006 * sf;
-  const mx = CW / 2 + curveHere * sf * 5, my = CH - 26 + bob;
+  const mx = CW / 2, my = CH - 26 + bob;
   x.save(); x.translate(mx, my); x.rotate(lean); x.globalAlpha = mine.eliminated ? .4 : 1; carSprite(x, 0, 0, .98, mine.color, mine.skin, mine.brake); x.globalAlpha = 1; x.restore();
   if (T.glow && !mine.eliminated) { x.fillStyle = mine.color + "33"; x.beginPath(); x.ellipse(mx, my + 6, 54, 9, 0, 0, 7); x.fill(); }
   for (const p of carAnim.parts) { x.globalAlpha = Math.max(0, p.life) * (p.smoke ? .55 : 1); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.sz * (p.smoke ? (1.6 - p.life) : 1), 0, 7); x.fill(); p.x += p.vx * dt; p.y += p.vy * dt; if (!p.smoke) p.vy += 420 * dt; }

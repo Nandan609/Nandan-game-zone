@@ -52,11 +52,11 @@ function resetGame() { socket.emit("game:reset"); }
 function toggleFullscreen(id) {
   const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
   if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-  const el = $(id || "game");
+  const el = $(id || "gamePanel");
   try {
     const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
     Promise.resolve(r).then(() => {
-      if (id !== "candy" && screen.orientation && screen.orientation.lock && ["car", "cricket", "space"].includes(currentGame)) screen.orientation.lock("landscape").catch(() => {});
+      if (id === "gamePanel" && screen.orientation && screen.orientation.lock && ["car", "cricket", "space"].includes(currentGame)) screen.orientation.lock("landscape").catch(() => {});
     }).catch(() => toast("Full screen is not supported on this browser."));
   } catch (e) { toast("Full screen is not supported on this browser."); }
 }
@@ -71,3 +71,6 @@ function fsSync() {
 }
 document.addEventListener("fullscreenchange", fsSync);
 document.addEventListener("webkitfullscreenchange", fsSync);
+
+// popups (results, profile...) cannot show inside a full screen card, so leave full screen when one opens
+function fsLeave() { if (document.fullscreenElement || document.webkitFullscreenElement) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} } }

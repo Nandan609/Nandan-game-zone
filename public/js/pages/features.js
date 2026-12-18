@@ -75,7 +75,7 @@ function showResult(r) {
     else if (nPl) { const place = idx + 1; earned = recordResult(room.game, mine, place, nPl); placeTxt = ORDW[place - 1] + " of " + nPl; }
     else { earned = recordResult(room.game, mine, mine ? 1 : 2, 2); placeTxt = mine ? "Winner" : "Runner-up"; }
   }
-  if (r.quiet) { if (earned) toast("💎 +" + earned + " points · " + placeTxt); return; }
+  if (r.quiet) { if (earned) toast("💎 +" + earned + " gems · " + placeTxt); return; }
   const sk = room.code + ":" + room.game, sr = series[sk] || (series[sk] = { wins: {}, games: 0 });
   sr.games++; r.winners.forEach(w => { sr.wins[w] = (sr.wins[w] || 0) + 1; });
   const humans = room.players.filter(p => !p.bot);
@@ -85,7 +85,7 @@ function showResult(r) {
   const host = room.hostId === myId;
   sfx.play(mine || r.coop ? "win" : r.draw ? "coin" : "lose");
   if (mine || (r.coop && amIn)) { vfx.confetti(mine ? 180 : 90); sfx.haptic([80, 50, 160]); }
-  openModal("result", `<div class="result-box"><div class="result-trophy">${mine ? "🏆" : r.draw ? "🤝" : r.coop ? "🚀" : "🏁"}</div><h2>${escapeHtml(r.title)}</h2><p class="muted">${mine ? "You won! Brilliant play." : r.draw ? "Nobody wins this one." : r.coop ? "Great teamwork." : "Better luck in the rematch."}</p>${amIn ? `<div class="pts-badge${earned ? "" : " zero"}"><span>💎</span><div><b>+${earned} points</b><small>${escapeHtml(placeTxt)}</small></div></div>` : ""}${podium}${rows}${serLine}
+  openModal("result", `<div class="result-box"><div class="result-trophy">${mine ? "🏆" : r.draw ? "🤝" : r.coop ? "🚀" : "🏁"}</div><h2>${escapeHtml(r.title)}</h2><p class="muted">${mine ? "You won! Brilliant play." : r.draw ? "Nobody wins this one." : r.coop ? "Great teamwork." : "Better luck in the rematch."}</p>${amIn ? `<div class="pts-badge${earned ? "" : " zero"}"><span>💎</span><div><b>+${earned} gems</b><small>${escapeHtml(placeTxt)}</small></div></div>` : ""}${podium}${rows}${serLine}
     <div class="m-actions"><button class="green" id="rematchBtn" onclick="rematch()">🔁 Rematch</button>${host ? '<button class="secondary" onclick="closeModal();openChangeGame()">⇄ Change game</button>' : ""}<button class="ghost" onclick="closeModal();backToLobby()">← Back to lobby</button><button class="ghost" onclick="closeModal()">Close</button></div></div>`);
   refreshRematch(humans.length);
 }
@@ -184,7 +184,7 @@ const HOWTO = {
   rps: ["✊|Everyone picks Rock, Paper or Scissors in secret.", "👀|Moves are revealed together. Rock beats Scissors, Scissors beats Paper, Paper beats Rock.", "➡️|The host starts the next round."],
   car: ["🚗|Pick your vehicle (car, sport, truck or bike). The host picks the level and starts.", "⬅️➡️|Swipe, tap left/right, or press A / D (or ← / →) to change lanes.", "⛽|Hold W (or ↑) for gas and S (or ↓) to brake. On phones use the buttons.", "🚧|Avoid traffic and other cars. Five crashes and you are out.", "🏁|First to the finish line wins. You can race alone too."],
   space: ["👈👉|Move left and right.", "🔫|Fire with the big red button (or space bar).", "❤️|You have 3 lives. Don't let enemies reach you.", "🤝|Play together for a team score, or fly solo."],
-  cricket: ["🏏|Batters time the shot with the meter: green is perfect.", "🎯|Bowlers choose pace, line and length, then press Bowl.", "📱|On phones swipe on the field to play a shot.", "🏃|Turn on RISKY RUN (or press R) to dive for extra runs, but a run out is more likely.","🧤|Fielders chase and dive. Bowlers can take return catches.","🎬|Given out? The batting team can press REVIEW (or V) for DRS. Umpire signals every four, six and wicket.","🏆|Score more runs than the other team in your overs."]
+  cricket: ["🏏|Batters time the shot with the meter: green is perfect.", "🎯|Bowlers choose pace, line and length, then press Bowl.", "📱|On phones swipe on the field to play a shot.", "🏃|After a hit into the gap, press RUN (or R) for every run. With two batters both must press RUN. DIVE (or F) saves a tight run but can end in a run out.","🧤|Fielders chase and dive. Bowlers can take return catches.","🎬|Given out? The batting team can press REVIEW (or V) for DRS. Umpire signals every four, six and wicket.","🏆|Score more runs than the other team in your overs."]
 };
 function showHowTo(game) {
   const h = HOWTO[game]; if (!h) return;

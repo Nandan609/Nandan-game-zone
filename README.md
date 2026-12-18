@@ -185,3 +185,14 @@ Server logic was tested with simulated sockets (solo games, computers, rematch, 
   Candy levels, daily rewards, draws and co-op missions pay points too. Spend them in Profile > Rewards (banners, titles, premium avatars).
 - **Profile** redesigned: level ring, banners, stat rings, rewards shop, switches.
 - **Candy Crush** is much lighter: only changed cells are redrawn, heavy blur and animation effects removed, quicker cascades.
+
+## Update 3
+
+- **Full screen** now opens only the game card (not the whole page); an exit button shows inside it.
+- **Car**: collisions only count when vehicles really touch (no touch while sliding between lanes), and the car never sways or steers on its own on bends.
+- **Cricket**: one neat call-out at a time; the umpire is larger and the camera cuts to him for FOUR, SIX, OUT, WIDE, NO BALL and DRS.
+  **Manual running**: after a hit into the gap press RUN (R) for every run and DIVE (F) for a tight one. With two human batters both must press RUN. Late or greedy runs can end in a run out.
+- **Gems and rewards**: gems come from wins (1st most, last none), Candy levels, daily rewards and level-ups. Spend them in Profile > Rewards:
+  vehicles (Jeep, Muscle, Super), car/rocket colours, rocket skins (Falcon, Phoenix, Stealth, Nova), avatars, banners and titles.
+  Levels also unlock vehicles, rockets and avatars for free, and every level-up pays bonus gems.
+- **Profile** redesigned again (hero banner, level ring, stat rings, shop categories).

@@ -134,8 +134,18 @@ function seatsFreeForPending(room) {
 
 function register(socket) {
   // CREATE ROOM (private, for one game and one maximum player count)
-  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin, frame, lvl, status }) => {
-    setProfile(socket, { avatar, color, skin, frame, lvl, status });
+  // The player changed avatar / colour / rocket in the profile while inside a room.
+  socket.on("profile:update", d => {
+    setProfile(socket, d);
+    const room = getRoom(socket); if (!room) return;
+    const p = room.players.get(getPlayerId(socket)); if (!p) return;
+    const { skin, ...rest } = profileOf(socket);   // the vehicle belongs to the host, never to the player
+    Object.assign(p, rest);
+    emitRoom(room);
+  });
+
+  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin, rocket, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, rocket, frame, lvl, status });
     if (!mod.ipRateOk(socket, "create", 8, 60000)) return sendError(socket, "Too many rooms created. Please wait a minute.");
     playerId = String(playerId || "").trim();
     if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
@@ -149,8 +159,8 @@ function register(socket) {
   });
 
   // JOIN BY CODE. Before the match: normal seat. During the match: ask the host for approval.
-  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin, frame, lvl, status }) => {
-    setProfile(socket, { avatar, color, skin, frame, lvl, status });
+  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin, rocket, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, rocket, frame, lvl, status });
     if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many join attempts. Please wait a minute.");
     const room = rooms.get(String(rawCode || "").toUpperCase().trim());
     playerId = String(playerId || "").trim();

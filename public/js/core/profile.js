@@ -18,7 +18,7 @@ function levelInfo() {
   const a = xpForLevel(L), b = xpForLevel(L + 1), rank = [...RANKS].reverse().find(r => L >= r[0]);
   return { xp, L, a, b, pct: Math.round((xp - a) / (b - a) * 100), rank: rank[1], icon: rank[2] };
 }
-const profilePayload = () => { const li = levelInfo(); return { avatar: profile.avatar, color: profile.color, frame: frameOk(profile.frame) ? profile.frame : "none", lvl: li.L, status: profile.status || "" }; };
+const profilePayload = () => { const li = levelInfo(); return { avatar: profile.avatar, color: profile.color, frame: frameOk(profile.frame) ? profile.frame : "none", lvl: li.L, status: profile.status || "", rocket: garageOk("rocket", profile.rocket || "classic") ? (profile.rocket || "classic") : "classic" }; };
 const frameOk = f => { const x = FRAMES.find(a => a[0] === f); return !!x && levelInfo().L >= x[2]; };
 const saveProfile = () => localStorage.setItem("gameZoneProfile", JSON.stringify(profile));
 // ---- points: 1st place earns the most, 2nd and 3rd less, the last place earns nothing ----
@@ -49,7 +49,7 @@ function recordResult(game, won, place, n, pointsOverride) {
 // Candy Crush: points for finishing a level (more for stars, a little for replays)
 function awardCandy(level, stars, firstTime) {
   const got = awardPoints(firstTime ? 30 + stars * 15 : 5 + stars * 3, "candy", "Level " + level + " · " + stars + "★");
-  if (got) setTimeout(() => toast("💎 +" + got + " points"), 900);
+  if (got) setTimeout(() => toast("💎 +" + got + " gems"), 900);
   renderProfileCard();
 }
 
@@ -67,8 +67,8 @@ const BADGES = [
   ["style", "🎨", "Stylish", "Set a status and a frame", () => !!profile.status && profile.frame !== "none"],
   ["daily7", "📅", "Loyal", "7-day daily streak", () => (profile.dayStreak || 0) >= 7],
   ["lvl5", "⭐", "Rising star", "Reach level 5", () => levelInfo().L >= 5],
-  ["pts500", "💎", "Point collector", "Earn 500 points", () => (profile.pts || 0) >= 500],
-  ["pts2500", "💠", "Point tycoon", "Earn 2500 points", () => (profile.pts || 0) >= 2500],
+  ["pts500", "💎", "Gem collector", "Earn 500 gems", () => (profile.pts || 0) >= 500],
+  ["pts2500", "💠", "Gem tycoon", "Earn 2500 gems", () => (profile.pts || 0) >= 2500],
   ["shop", "🛍️", "Shopper", "Buy a reward", () => (profile.owned || []).length >= 1]
 ];
 
@@ -88,19 +88,63 @@ function claimDaily() {
 // ---- rewards you can buy with points ----
 const BANNERS = [["", "Classic", 0, "linear-gradient(135deg,#3b2a8f,#1d6f9c)"], ["sunset", "Sunset", 150, "linear-gradient(135deg,#ff7a18,#e11d74 55%,#6a2cff)"], ["aurora", "Aurora", 250, "linear-gradient(135deg,#00e5a8,#1b8cff 50%,#9b5cff)"], ["midnight", "Midnight", 250, "linear-gradient(135deg,#050816,#1b1f5e 55%,#5b2a9c)"], ["lava", "Lava", 400, "linear-gradient(135deg,#2b0b0b,#ff3d00 55%,#ffd84a)"], ["galaxy", "Galaxy", 600, "radial-gradient(circle at 20% 20%,#ff5cf0,transparent 40%),radial-gradient(circle at 80% 70%,#22d3ee,transparent 45%),#0b0626"]];
 const TITLES = [["Rookie", 0], ["Speed Demon", 200], ["Cricket King", 200], ["Ludo Master", 200], ["Card Shark", 200], ["Space Ace", 200], ["Candy Crusher", 200], ["Zone Legend", 800]];
-const PREMIUM_AVATARS = ["🐉", "🦅", "💎", "🛸", "🧿", "🎩"];
+// ---- the garage: vehicles, colours, rockets and avatars. [id, name, emoji, level needed, gems (0 = free at that level)] ----
+const GARAGE = {
+  car: [["classic", "Classic", "🚗", 1, 0], ["bike", "Bike", "🏍️", 2, 0], ["jeep", "Jeep", "🚙", 3, 180], ["sport", "Sport", "🏎️", 4, 0], ["muscle", "Muscle", "🚘", 5, 320], ["truck", "Truck", "🚚", 6, 0], ["super", "Super", "🏁", 8, 600]],
+  rocket: [["classic", "Classic", "🚀", 1, 0], ["falcon", "Falcon", "🛩️", 3, 200], ["phoenix", "Phoenix", "🔥", 5, 350], ["stealth", "Stealth", "🥷", 7, 450], ["nova", "Nova", "🌟", 10, 800]],
+  color: [["#ffd700", "Gold", "", 3, 150], ["#e5e7eb", "Chrome", "", 4, 150], ["#39ff14", "Neon green", "", 5, 200], ["#ff2e93", "Hot pink", "", 5, 200], ["#00e5ff", "Cyan blaze", "", 6, 250], ["#111827", "Midnight", "", 7, 250], ["#ff3d00", "Lava", "", 8, 300]],
+  avatar: [["🦄", "Unicorn", "🦄", 3, 0], ["🧙", "Wizard", "🧙", 5, 0], ["🥷", "Ninja", "🥷", 7, 0], ["👽", "Alien", "👽", 9, 0], ["🤖", "Robot", "🤖", 11, 0], ["🦸", "Hero", "🦸", 13, 0], ["🐉", "Dragon", "🐉", 2, 120], ["🦅", "Eagle", "🦅", 2, 120], ["💎", "Gem", "💎", 2, 120], ["🛸", "UFO", "🛸", 2, 120], ["🧿", "Charm", "🧿", 2, 120], ["🎩", "Top hat", "🎩", 2, 120]]
+};
+const GKEY = { car: "car", rocket: "rk", color: "co", avatar: "av" };
+const garageItem = (kind, id) => (GARAGE[kind] || []).find(i => i[0] === id);
 const owns = id => (profile.owned || []).includes(id);
+function garageOk(kind, id) {
+  const it = garageItem(kind, id); if (!it) return true;
+  if (levelInfo().L < it[3]) return false;
+  return it[4] === 0 || owns(GKEY[kind] + ":" + id);
+}
+function garageHint(kind, id) {
+  const it = garageItem(kind, id); if (!it) return "";
+  if (levelInfo().L < it[3]) return "Reach level " + it[3] + " to unlock it.";
+  return it[4] ? "Buy it in Profile > Rewards for 💎 " + it[4] + "." : "";
+}
+const LEVEL_GEMS = L => 25 + L * 5;
+// Level up: gems + a list of what just unlocked.
+function checkLevelUp() {
+  const L = levelInfo().L, from = profile.lastLvl || 1;
+  if (L <= from) { if (!profile.lastLvl) { profile.lastLvl = L; saveProfile(); } return; }
+  profile.lastLvl = L;
+  let gems = 0, unlocked = [];
+  for (let l = from + 1; l <= L; l++) {
+    gems += LEVEL_GEMS(l);
+    Object.entries(GARAGE).forEach(([k, arr]) => arr.forEach(i => { if (i[3] === l && i[4] === 0) unlocked.push(i[2] ? i[2] + " " + i[1] : i[1]); }));
+  }
+  awardPoints(gems, "level", "Level " + L + " reward");
+  setTimeout(() => {
+    toast("🎉 Level " + L + "! +" + gems + " gems" + (unlocked.length ? " · Unlocked: " + unlocked.slice(0, 3).join(", ") + (unlocked.length > 3 ? " +" + (unlocked.length - 3) : "") : ""));
+    try { vfx.confetti(120); sfx.play("win"); } catch (e) {}
+  }, 600);
+}
+function buyGarage(kind, id) { const it = garageItem(kind, id); if (it) buyItem(GKEY[kind] + ":" + id, it[4]); }
+function equipGarage(kind, id) {
+  if (!garageOk(kind, id)) { toast("🔒 " + garageHint(kind, id)); return; }
+  if (kind === "car") { localStorage.setItem("gameZoneCarSkin", id); profile.carSkin = id; if (room && room.game === "car" && room.hostId === myId) socket.emit("car:skin", { skin: id }); toast("Vehicle set. It is used when you are the host of a race."); }
+  else if (kind === "rocket") profile.rocket = id;
+  else if (kind === "color") profile.color = id;
+  else if (kind === "avatar") profile.avatar = id;
+  saveProfile(); renderProfileCard(); paintProfile(); syncProfileToRoom();
+}
+function syncProfileToRoom() { try { if (room) socket.emit("profile:update", profilePayload()); } catch (e) {} }
 function buyItem(id, cost) {
   if (owns(id)) return;
-  if (balance() < cost) { toast("Not enough points. Win games to earn more!"); return; }
+  if (balance() < cost) { toast("Not enough gems. Win games to earn more!"); return; }
   profile.spent = (profile.spent || 0) + cost; (profile.owned = profile.owned || []).push(id); saveProfile();
   toast("🛍️ Unlocked! Tap Equip to use it."); try { vfx.confetti(70); sfx.play("coin"); } catch (e) {}
   renderProfileCard(); paintProfile();
 }
 function equipItem(kind, val) { profile[kind] = val; saveProfile(); renderProfileCard(); paintProfile(); }
 const bannerCss = id => (BANNERS.find(b => b[0] === id) || BANNERS[0])[3];
-const isPremiumAvatar = a => PREMIUM_AVATARS.includes(a);
-function avatarOk() { if (isPremiumAvatar(profile.avatar) && !owns("av:" + profile.avatar)) { profile.avatar = "😀"; saveProfile(); } }
+function avatarOk() { if (garageItem("avatar", profile.avatar) && !garageOk("avatar", profile.avatar)) { profile.avatar = "😀"; saveProfile(); } }
 
 function avFrameHtml(big) { const f = frameOk(profile.frame) && profile.frame !== "none" ? " fr-" + profile.frame : ""; return `<span class="avatar emo${f}${big ? " big" : ""}" style="--av:${profile.color}">${profile.avatar}</span>`; }
 const myTitle = () => (profile.title && owns("ti:" + profile.title)) || profile.title === "Rookie" ? profile.title : "";
@@ -111,17 +155,17 @@ function levelRing(li, size) {
 }
 function renderProfileCard() {
   const el = $("profileCard"); if (!el) return;
-  avatarOk();
+  avatarOk(); checkLevelUp();
   const li = levelInfo(), name = localStorage.getItem("gameZonePlayerName") || $("playerName")?.value || "New player", favInfo = GAME_INFO[profile.fav], bn = myBanner(), ti = myTitle();
   el.style.setProperty("--bn", bannerCss(bn));
   el.innerHTML = `<div class="pc-banner"></div><div class="pc-top">${avFrameHtml()}<div class="pc-id"><b>${escapeHtml(name)}</b><span class="pc-rank">${li.icon} ${li.rank} · Lv ${li.L}</span>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><button class="secondary" onclick="openProfile()">Profile</button></div>
     <div class="pc-xp" title="${li.xp} XP"><i style="width:${li.pct}%"></i><span>${li.xp - li.a} / ${li.b - li.a} XP to level ${li.L + 1}</span></div>
-    <div class="pc-chips"><span class="pts">💎 ${balance()}<small>points</small></span><span>🏆 ${sumObj(stats.wins)}<small>wins</small></span><span>🎮 ${sumObj(stats.played)}<small>played</small></span><span>⭐ ${candyStarsTotal()}<small>candy</small></span><span>🔥 ${stats.streak}<small>streak</small></span>${favInfo ? `<span>${favInfo.emoji}<small>favourite</small></span>` : ""}</div>
-    ${dailyReady() ? `<button class="pc-daily" onclick="claimDaily()">🎁 Claim daily reward <b>+${20 + Math.min((profile.dayStreak || 0) + 1, 7) * 5} XP & points</b></button>` : ""}`;
+    <div class="pc-chips"><span class="pts">💎 ${balance()}<small>gems</small></span><span>🏆 ${sumObj(stats.wins)}<small>wins</small></span><span>🎮 ${sumObj(stats.played)}<small>played</small></span><span>⭐ ${candyStarsTotal()}<small>candy</small></span><span>🔥 ${stats.streak}<small>streak</small></span>${favInfo ? `<span>${favInfo.emoji}<small>favourite</small></span>` : ""}</div>
+    ${dailyReady() ? `<button class="pc-daily" onclick="claimDaily()">🎁 Claim daily reward <b>+${20 + Math.min((profile.dayStreak || 0) + 1, 7) * 5} XP & gems</b></button>` : ""}`;
 }
 
 // ---- profile window (tabs) ----
-let profTab = "me";
+let profTab = "me", shopCat = "car";
 const PROF_TABS = [["me", "👤", "Me"], ["style", "🎨", "Style"], ["stats", "📊", "Stats"], ["badges", "🏅", "Badges"], ["shop", "🛍️", "Rewards"], ["set", "⚙️", "Settings"]];
 const switchRow = (icon, label, sub, on, fn) => `<div class="sw-row"><div class="sw-ic">${icon}</div><div class="sw-tx"><b>${label}</b><small>${sub}</small></div><button type="button" class="sw${on ? " on" : ""}" role="switch" aria-checked="${on}" onclick="${fn}"><i></i></button></div>`;
 function shopCard(kind, id, name, cost, preview, current) {
@@ -139,17 +183,17 @@ function profTabBody() {
     const hist = (profile.history || []).slice(0, 5).map(h => { const gi = GAME_INFO[h.g]; return `<div class="hs-row"><span class="e">${gi ? gi.emoji : h.g === "candy" ? "🍬" : "🎁"}</span><div><b>${gi ? gi.short : h.g === "candy" ? "Candy Crush" : "Bonus"}</b><small>${escapeHtml(h.t || "")}</small></div><em>+${h.p}</em></div>`; }).join("");
     return `<div class="pf-banner" style="--bn:${bannerCss(bn)}"><div class="pf-ava">${avFrameHtml(true)}</div><div class="pf-who"><h3>${escapeHtml(name || "Player")}</h3>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}<div class="pc-rank">${li.icon} ${li.rank}</div>${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><div class="lv-wrap">${levelRing(li, 86)}</div></div>
       <div class="pc-xp big"><i style="width:${li.pct}%"></i><span>${li.xp - li.a} / ${li.b - li.a} XP to level ${li.L + 1}</span></div>
-      <div class="pf-pts"><div><small>POINTS</small><b>💎 ${balance()}</b></div><div><small>EARNED</small><b>${profile.pts || 0}</b></div><button class="green" onclick="openProfile('shop')">Spend 🛍️</button></div>
+      <div class="pf-pts"><div><small>GEMS</small><b>💎 ${balance()}</b></div><div><small>EARNED</small><b>${profile.pts || 0}</b></div><button class="green" onclick="openProfile('shop')">Shop 🛍️</button></div>
       <div class="pf-grid"><div><i>🏆</i><b>${wins}</b><small>Wins</small></div><div><i>🎮</i><b>${played}</b><small>Games</small></div><div><i>📈</i><b>${rate}%</b><small>Win rate</small></div><div><i>🔥</i><b>${stats.best}</b><small>Best streak</small></div><div><i>🏅</i><b>${unlocked}/${BADGES.length}</b><small>Badges</small></div><div><i>📅</i><b>${days}d</b><small>Playing</small></div></div>
-      ${hist ? `<div class="m-label">Recent points</div><div class="hs-list">${hist}</div>` : `<p class="muted small pf-tip">Win games to earn points: 1st place earns the most, 2nd and 3rd less, last place earns none.</p>`}
+      ${hist ? `<div class="m-label">Recent gems</div><div class="hs-list">${hist}</div>` : `<p class="muted small pf-tip">Win games to earn gems: 1st place earns the most, 2nd and 3rd less, last place earns none.</p>`}
       <div class="pf-daily ${dailyReady() ? "ready" : ""}"><div><b>🎁 Daily reward</b><small>${dailyReady() ? "Ready to claim! Streak days give more." : "Come back tomorrow · " + (profile.dayStreak || 0) + "-day streak"}</small></div>${dailyReady() ? '<button class="green" onclick="claimDaily()">Claim</button>' : '<span class="pf-done">✓ Claimed</span>'}</div>
       <div class="m-actions"><button onclick="shareProfile()">📤 Share my card</button></div>`;
   }
   if (profTab === "style") {
-    const avs = AVATARS.concat(PREMIUM_AVATARS);
+    const avs = AVATARS.concat(GARAGE.avatar.map(i => i[0]));
     return `<div class="pf-preview" style="--bn:${bannerCss(myBanner())}">${avFrameHtml(true)}<div><b>${escapeHtml(localStorage.getItem("gameZonePlayerName") || "Player")}</b><small>${profile.status ? "“" + escapeHtml(profile.status) + "”" : "Your look, live preview"}</small></div></div>
-      <div class="m-label">Avatar <small>(💎 ones come from Rewards)</small></div><div class="av-grid">${avs.map(a => { const lock = isPremiumAvatar(a) && !owns("av:" + a); return `<button class="${a === profile.avatar ? "on" : ""}${lock ? " lk" : ""}" ${lock ? "disabled" : ""} onclick="pickAvatar('${a}')" aria-label="Avatar ${a}">${lock ? "🔒" : a}</button>`; }).join("")}</div>
-      <div class="m-label">Colour</div><div class="col-grid">${AV_COLORS.map(c => `<button class="${c === profile.color ? "on" : ""}" style="background:${c}" onclick="pickColor('${c}')" aria-label="Colour ${c}"></button>`).join("")}</div>
+      <div class="m-label">Avatar <small>(💎 ones come from Rewards)</small></div><div class="av-grid">${avs.map(a => { const lock = !garageOk("avatar", a); return `<button class="${a === profile.avatar ? "on" : ""}${lock ? " lk" : ""}" ${lock ? "disabled" : ""} onclick="equipGarage('avatar','${a}')" aria-label="Avatar ${a}">${lock ? "🔒" : a}</button>`; }).join("")}</div>
+      <div class="m-label">Colour <small>(also your car and rocket colour)</small></div><div class="col-grid">${AV_COLORS.concat(GARAGE.color.map(i => i[0])).map(c => { const lock = !garageOk("color", c); return `<button class="${c === profile.color ? "on" : ""}${lock ? " lk" : ""}" style="background:${lock ? "#334155" : c}" ${lock ? "disabled" : ""} onclick="equipGarage('color','${c}')" aria-label="Colour ${c}">${lock ? "🔒" : ""}</button>`; }).join("")}</div>
       <div class="m-label">Avatar frame <small>(unlock with levels)</small></div><div class="fr-row">${FRAMES.map(([k, n, lv]) => { const ok = li.L >= lv; return `<button class="fr-pick${k === profile.frame ? " on" : ""}" ${ok ? "" : "disabled"} onclick="pickFrame('${k}')"><span class="avatar emo ${k !== "none" ? "fr-" + k : ""}" style="--av:${profile.color}">${ok ? profile.avatar : "🔒"}</span><small>${ok ? n : "Lv " + lv}</small></button>`; }).join("")}</div>
       <div class="m-label">Status line</div><input id="profStatus" maxlength="30" placeholder="e.g. Ready for one more match" value="${escapeHtml(profile.status || "")}" oninput="setStatus(this.value)">
       <div class="m-label">Favourite game</div><div class="pick-row">${Object.entries(GAME_INFO).map(([g, x]) => `<button class="pick${g === profile.fav ? " on" : ""}" onclick="pickFav('${g}')"><span class="e">${x.emoji}</span>${x.short}</button>`).join("")}</div>`;
@@ -157,18 +201,35 @@ function profTabBody() {
   if (profTab === "stats") {
     const cards = Object.entries(GAME_INFO).map(([g, x]) => { const p = stats.played[g] || 0, w = stats.wins[g] || 0, r = p ? Math.round(w / p * 100) : 0, gp = (profile.gpts || {})[g] || 0; return `<div class="gs-card"><div class="gs-ring" style="--p:${r}"><span>${x.emoji}</span></div><b>${x.short}</b><small>${w} wins · ${p} played</small><em>${r}% · 💎 ${gp}</em></div>`; }).join("");
     const stars = candyStarsTotal(), lv = (() => { try { return candyLoad().unlocked; } catch (e) { return 1; } })(), cp = (profile.gpts || {}).candy || 0;
-    return `<div class="stat-hero"><div><b>${wins}</b><small>Total wins</small></div><div><b>${rate}%</b><small>Win rate</small></div><div><b>${profile.pts || 0}</b><small>Points earned</small></div></div>
-      <div class="gs-grid">${cards}<div class="gs-card candy"><div class="gs-ring" style="--p:${Math.min(100, Math.round(lv / 60 * 100))}"><span>🍬</span></div><b>Candy</b><small>⭐ ${stars} · level ${lv}/60</small><em>💎 ${cp}</em></div></div>`;
+    return `<div class="stat-hero"><div><b>${wins}</b><small>Total wins</small></div><div><b>${rate}%</b><small>Win rate</small></div><div><b>${profile.pts || 0}</b><small>Gems earned</small></div></div>
+      <div class="gs-grid">${cards}<div class="gs-card gs-candy"><div class="gs-ring" style="--p:${Math.min(100, Math.round(lv / 60 * 100))}"><span>🍬</span></div><b>Candy</b><small>⭐ ${stars} · level ${lv}/60</small><em>💎 ${cp}</em></div></div>`;
   }
   if (profTab === "badges") {
     const done = BADGES.filter(b => b[4]()).length;
     return `<div class="bd-head"><b>${done} / ${BADGES.length}</b><div class="st-bar"><i style="width:${Math.round(done / BADGES.length * 100)}%"></i></div></div><div class="bd-grid">${BADGES.map(b => { const ok = b[4](); return `<div class="bd${ok ? " on" : ""}"><span>${ok ? b[1] : "🔒"}</span><b>${b[2]}</b><small>${b[3]}</small></div>`; }).join("")}</div>`;
   }
   if (profTab === "shop") {
-    return `<div class="shop-bal"><div><small>YOUR POINTS</small><b>💎 ${balance()}</b></div><p>Earn points by winning. 1st place earns the most, 2nd and 3rd less, last place earns none.</p></div>
-      <div class="m-label">Profile banners</div><div class="shop-grid">${BANNERS.map(b => shopCard("banner", b[0], b[1], b[2], `<div class="shop-prev" style="background:${b[3]}"></div>`, profile.banner || "")).join("")}</div>
-      <div class="m-label">Titles</div><div class="shop-grid">${TITLES.map(t => shopCard("title", t[0], t[0], t[1], `<div class="shop-prev title">🏷️</div>`, profile.title || "")).join("")}</div>
-      <div class="m-label">Premium avatars</div><div class="shop-grid">${PREMIUM_AVATARS.map(a => shopCard("avatar", a, "Avatar", 120, `<div class="shop-prev emo">${a}</div>`, profile.avatar)).join("")}</div>`;
+    const cats = [["car", "🚗", "Vehicles"], ["color", "🎨", "Colours"], ["rocket", "🚀", "Rockets"], ["avatar", "😀", "Avatars"], ["banner", "🖼️", "Banners"], ["title", "🏷️", "Titles"]];
+    const chips = `<div class="shop-cats">${cats.map(c => `<button class="${c[0] === shopCat ? "on" : ""}" onclick="shopCat='${c[0]}';paintProfile()"><span>${c[1]}</span>${c[2]}</button>`).join("")}</div>`;
+    const head = `<div class="shop-bal"><div><small>YOUR GEMS</small><b>💎 ${balance()}</b></div><p>Win games to earn gems: 1st place the most, 2nd and 3rd less, last place none. Level up for bonus gems and free unlocks.</p></div>${chips}`;
+    let grid = "";
+    if (shopCat === "banner") grid = BANNERS.map(b => shopCard("banner", b[0], b[1], b[2], `<div class="shop-prev" style="background:${b[3]}"></div>`, profile.banner || "")).join("");
+    else if (shopCat === "title") grid = TITLES.map(t => shopCard("title", t[0], t[0], t[1], `<div class="shop-prev title">🏷️</div>`, profile.title || "")).join("");
+    else {
+      const cur = { car: localStorage.getItem("gameZoneCarSkin") || "classic", rocket: profile.rocket || "classic", color: profile.color, avatar: profile.avatar }[shopCat];
+      grid = GARAGE[shopCat].map(([id, name, emo, lvl, cost]) => {
+        const lockedLvl = li.L < lvl, have = !lockedLvl && (cost === 0 || owns(GKEY[shopCat] + ":" + id)), eq = have && cur === id;
+        const prev = shopCat === "color" ? `<div class="shop-prev sw" style="background:${id}"></div>` : `<div class="shop-prev emo g-${shopCat}">${emo}</div>`;
+        let act;
+        if (lockedLvl) act = `<span class="shop-lock">🔒 Level ${lvl}</span>`;
+        else if (eq) act = `<span class="shop-eq">✓ Equipped</span>`;
+        else if (have) act = `<button class="green" onclick="equipGarage('${shopCat}','${id}')">${cost ? "Equip" : "Use"}</button>`;
+        else act = `<button class="${balance() >= cost ? "buy" : "secondary"}" onclick="buyGarage('${shopCat}','${id}')">💎 ${cost}</button>`;
+        return `<div class="shop-card${eq ? " eq" : ""}${have ? " own" : ""}${lockedLvl ? " locked" : ""}">${prev}<b>${escapeHtml(name)}</b>${act}</div>`;
+      }).join("");
+    }
+    const note = shopCat === "car" ? "The host's vehicle is used by everyone in a race. Level-unlocked vehicles are free." : shopCat === "rocket" ? "Your rocket shows in the Space Shooter for everyone." : shopCat === "color" ? "Your colour paints your car and rocket." : "";
+    return head + `<div class="shop-grid">${grid}</div>` + (note ? `<p class="muted small pf-tip">${note}</p>` : "");
   }
   return `<div class="sw-list">${switchRow("🔊", "Sound effects", "Game sounds and music cues", !sfx.muted, "sfx.toggle();paintProfile()")}${switchRow("🌙", "Calm mode", "Fewer animations, smoother on slow phones", calm, "toggleCalm()")}${switchRow("🏏", "Cricket light graphics", "Applies the next time Cricket opens", lite, "toggleLite()")}${switchRow("🎨", "Light theme", "Switch between light and dark", document.documentElement.dataset.theme === "light", "toggleTheme();openProfile('set')")}</div>
     <div class="prof-row"><span>🌐 Language</span><select onchange="setLang(this.value)"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="hi"${lang === "hi" ? " selected" : ""}>हिन्दी</option><option value="te"${lang === "te" ? " selected" : ""}>తెలుగు</option></select></div>
@@ -194,20 +255,18 @@ function openProfile(tab) {
   $("modalBox").classList.add("pf-modal");
   $("modalBox").scrollTop = 0;
 }
-function pickAvatar(a) { if (isPremiumAvatar(a) && !owns("av:" + a)) return; profile.avatar = a; saveProfile(); paintProfile(); }
-function pickColor(c) { profile.color = c; saveProfile(); paintProfile(); }
 function pickFrame(f) { if (!FRAMES.find(x => x[0] === f) || !frameOk(f)) return; profile.frame = f; saveProfile(); paintProfile(); }
 function pickFav(g) { profile.fav = profile.fav === g ? "" : g; saveProfile(); paintProfile(); }
 function setStatus(v) { profile.status = v.replace(/[<>]/g, "").slice(0, 30); saveProfile(); }
 function toggleCalm() { const on = document.body.classList.toggle("calm"); localStorage.setItem("gameZoneCalm", on ? "1" : "0"); paintProfile(); }
 function toggleLite() { localStorage.setItem("gameZoneLite", localStorage.getItem("gameZoneLite") === "1" ? "0" : "1"); toast("Applies the next time Cricket opens."); paintProfile(); }
 function askResetStats() {
-  openModal("reset", `<div class="m-emoji">🗑️</div><h3>Reset stats?</h3><p>Wins, games played and streaks go back to zero. Points, rewards, Candy progress and daily bonus XP stay.</p><div class="m-actions"><button class="red" onclick="resetStats()">Yes, reset</button><button class="ghost" onclick="openProfile('set')">Cancel</button></div>`);
+  openModal("reset", `<div class="m-emoji">🗑️</div><h3>Reset stats?</h3><p>Wins, games played and streaks go back to zero. Gems, rewards, Candy progress and daily bonus XP stay.</p><div class="m-actions"><button class="red" onclick="resetStats()">Yes, reset</button><button class="ghost" onclick="openProfile('set')">Cancel</button></div>`);
 }
 function resetStats() { stats = { played: {}, wins: {}, streak: 0, best: 0 }; localStorage.setItem("gameZoneStats", JSON.stringify(stats)); renderProfileCard(); toast("Stats reset."); openProfile("me"); }
 function shareProfile() {
   const li = levelInfo(), name = localStorage.getItem("gameZonePlayerName") || "Player";
-  const text = `${profile.avatar} ${name} · ${li.icon} ${li.rank} Lv ${li.L} · 🏆 ${sumObj(stats.wins)} wins · 💎 ${profile.pts || 0} points · 🎮 ${sumObj(stats.played)} played · ⭐ ${candyStarsTotal()} candy stars. Play with me on Nandan Game Zone! ${location.origin}`;
+  const text = `${profile.avatar} ${name} · ${li.icon} ${li.rank} Lv ${li.L} · 🏆 ${sumObj(stats.wins)} wins · 💎 ${profile.pts || 0} gems · 🎮 ${sumObj(stats.played)} played · ⭐ ${candyStarsTotal()} candy stars. Play with me on Nandan Game Zone! ${location.origin}`;
   if (navigator.share) navigator.share({ title: "My Nandan Game Zone card", text }).catch(() => {});
   else navigator.clipboard?.writeText(text).then(() => toast("Profile card copied!")).catch(() => toast(text));
 }
