@@ -196,3 +196,5 @@ Server logic was tested with simulated sockets (solo games, computers, rematch, 
   vehicles (Jeep, Muscle, Super), car/rocket colours, rocket skins (Falcon, Phoenix, Stealth, Nova), avatars, banners and titles.
   Levels also unlock vehicles, rockets and avatars for free, and every level-up pays bonus gems.
 - **Profile** redesigned again (hero banner, level ring, stat rings, shop categories).
+
+- **Car performance**: picture quality matches the screen and lowers itself on slow devices, far-away detail is simplified, cars glide between server updates instead of jumping, page effects pause during games, and Settings has a "Car smooth mode" switch.

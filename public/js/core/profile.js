@@ -239,7 +239,7 @@ function profTabBody() {
     const note = shopCat === "car" ? "The host's vehicle is used by everyone in a race. Level-unlocked vehicles are free." : shopCat === "rocket" ? "Your rocket shows in the Space Shooter for everyone." : shopCat === "color" ? "Your colour paints your car and rocket." : "";
     return head + `<div class="shop-grid">${grid}</div>` + (note ? `<p class="muted small pf-tip">${note}</p>` : "");
   }
-  return `<div class="sw-list">${switchRow("🔊", "Sound effects", "Game sounds and music cues", !sfx.muted, "sfx.toggle();paintProfile()")}${switchRow("🌙", "Calm mode", "Fewer animations, smoother on slow phones", calm, "toggleCalm()")}${switchRow("🏏", "Cricket light graphics", "Applies the next time Cricket opens", lite, "toggleLite()")}${switchRow("🎨", "Light theme", "Switch between light and dark", document.documentElement.dataset.theme === "light", "toggleTheme();openProfile('set')")}</div>
+  return `<div class="sw-list">${switchRow("🔊", "Sound effects", "Game sounds and music cues", !sfx.muted, "sfx.toggle();paintProfile()")}${switchRow("🌙", "Calm mode", "Fewer animations, smoother on slow phones", calm, "toggleCalm()")}${switchRow("🏎️", "Car smooth mode", "Lower graphics for a faster, smoother race", localStorage.getItem("gameZoneCarLite") === "1", "toggleCarLite()")}${switchRow("🏏", "Cricket light graphics", "Applies the next time Cricket opens", lite, "toggleLite()")}${switchRow("🎨", "Light theme", "Switch between light and dark", document.documentElement.dataset.theme === "light", "toggleTheme();openProfile('set')")}</div>
     <div class="prof-row"><span>🌐 Language</span><select onchange="setLang(this.value)"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="hi"${lang === "hi" ? " selected" : ""}>हिन्दी</option><option value="te"${lang === "te" ? " selected" : ""}>తెలుగు</option></select></div>
     <div class="m-actions">${canInstall() ? '<button onclick="installApp()">📲 Install app</button>' : ""}<button class="ghost" onclick="askResetStats()">Reset my stats</button></div>`;
 }
@@ -267,6 +267,7 @@ function pickFrame(f) { if (!FRAMES.find(x => x[0] === f) || !frameOk(f)) return
 function pickFav(g) { profile.fav = profile.fav === g ? "" : g; saveProfile(); paintProfile(); }
 function setStatus(v) { profile.status = v.replace(/[<>]/g, "").slice(0, 30); saveProfile(); }
 function toggleCalm() { const on = document.body.classList.toggle("calm"); localStorage.setItem("gameZoneCalm", on ? "1" : "0"); paintProfile(); }
+function toggleCarLite() { const on = localStorage.getItem("gameZoneCarLite") !== "1"; localStorage.setItem("gameZoneCarLite", on ? "1" : "0"); if (typeof carQ !== "undefined") { carQ.lite = on; if (on) carQ.scale = 1; } paintProfile(); }
 function toggleLite() { localStorage.setItem("gameZoneLite", localStorage.getItem("gameZoneLite") === "1" ? "0" : "1"); toast("Applies the next time Cricket opens."); paintProfile(); }
 function askResetStats() {
   openModal("reset", `<div class="m-emoji">🗑️</div><h3>Reset stats?</h3><p>Wins, games played and streaks go back to zero. Gems, rewards, Candy progress and daily bonus XP stay.</p><div class="m-actions"><button class="red" onclick="resetStats()">Yes, reset</button><button class="ghost" onclick="openProfile('set')">Cancel</button></div>`);

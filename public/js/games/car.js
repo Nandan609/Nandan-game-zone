@@ -92,6 +92,8 @@ const CAR_THEMES = [
 ];
 const CAR_TRACKS = CAR_THEMES.map(t => [t.name]);      // names (used by the garage level picker)
 
+// Picture quality: matches the screen (1x on normal monitors, up to 2x on phones) and drops by itself if the device is slow.
+const carQ = { scale: Math.max(1, Math.min(2, window.devicePixelRatio || 1)), acc: 0, n: 0, lite: localStorage.getItem("gameZoneCarLite") === "1" };
 const CW = 360, CH = 470, HZ = 176, SEGU = 200, ROAD = 880, LANEW = 440, CAMH = 1000, CAMD = 0.84, PZ = 700, DRAWN = 105;
 const CU = SEGU / CarTrack.SEG;                         // world units per metre
 const carAnim = { t: 0, bg: 0, shake: 0, flash: 0, parts: [], lastCol: -1, lastSkid: 0, key: "", out: null, last: null, raf: 0, hint: 0 };
@@ -152,15 +154,15 @@ function carProp(x, kind, sx, sy, u, v, T) {
     const w = (520 + (v % 4) * 120) * u, h = (1500 + (v % 5) * 520) * u, c = pal[v % pal.length], neon = kind === "neon";
     x.fillStyle = neon ? "#12123a" : c; x.fillRect(sx - w / 2, sy - h, w, h);
     if (!neon) { x.fillStyle = "#0002"; x.fillRect(sx + w * .15, sy - h, w * .35, h); }
-    if (w > 6) {
-      const rows = 7, cols = 3;
+    if (w > (carQ.lite ? 26 : 15)) {
+      const rows = w > 40 ? 7 : 4, cols = 3;
       for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
         const on = (carHash(v + r * 7 + q * 13) % 3) !== 0;
         x.fillStyle = neon ? (on ? pal[(r + q + v) % pal.length] : "#1d1d4f") : (on ? "#fff7c2" : "#ffffff55");
         x.fillRect(sx - w * .38 + q * w * .27, sy - h + (r + .6) * h / (rows + .6), w * .17, h / (rows * 2.1));
       }
     }
-    if (neon) { x.fillStyle = pal[v % pal.length]; x.fillRect(sx - w / 2, sy - h, w, Math.max(2, 14 * u)); x.shadowColor = pal[v % pal.length]; x.shadowBlur = Math.min(24, 600 * u); x.fillRect(sx - w / 2, sy - h, w, Math.max(1, 6 * u)); x.shadowBlur = 0; }
+    if (neon) { x.fillStyle = pal[v % pal.length]; x.fillRect(sx - w / 2, sy - h, w, Math.max(2, 14 * u)); if (!carQ.lite && w > 30) { x.shadowColor = pal[v % pal.length]; x.shadowBlur = Math.min(24, 600 * u); x.fillRect(sx - w / 2, sy - h, w, Math.max(1, 6 * u)); x.shadowBlur = 0; } }
   } else if (kind === "tree") {
     const h = (1000 + (v % 4) * 160) * u, w = 520 * u, c = L[v % L.length];
     x.fillStyle = "#5a3b1e"; x.fillRect(sx - 40 * u, sy - h * .45, 80 * u, h * .45);
@@ -292,10 +294,17 @@ function carFrame(now) {
   carAnim.raf = requestAnimationFrame(carFrame);
   const dt = Math.min(.05, (now - (carAnim.t || now)) / 1000); carAnim.t = now;
   const s = L.s, pdt = Math.min(.14, (now - L.t) / 1000);
-  if (!carAnim.cx || carAnim.cv !== c) { c.width = CW * 2; c.height = CH * 2; carAnim.cx = c.getContext("2d"); carAnim.cv = c; }
-  const x = carAnim.cx; x.setTransform(2, 0, 0, 2, 0, 0);
+  if (!carAnim.cx || carAnim.cv !== c || carAnim.sc !== carQ.scale) { c.width = Math.round(CW * carQ.scale); c.height = Math.round(CH * carQ.scale); carAnim.cx = c.getContext("2d", { alpha: false }); carAnim.cv = c; carAnim.sc = carQ.scale; }
+  const x = carAnim.cx; x.setTransform(carQ.scale, 0, 0, carQ.scale, 0, 0);
+  // slow device? measure real frame gaps and step the quality down (never up, so it does not flicker)
+  if (carAnim.t && !document.hidden) { const gap = now - carAnim.t; if (gap < 250) { carQ.acc += gap; if (++carQ.n >= 60) { const avg = carQ.acc / carQ.n; carQ.acc = 0; carQ.n = 0; if (avg > 24) { if (carQ.scale > 1) carQ.scale = Math.max(1, carQ.scale - .5); else carQ.lite = true; } } } }
+  const DRW = carQ.lite ? 72 : DRAWN;
   const lvl = s.level || 0, FIN = s.finishDistance, T = CAR_THEMES[lvl] || CAR_THEMES[0], running = !s.over && !s.garage && !(s.countdown > 0);
   const ents = Object.entries(s.players).map(([id, p]) => ({ id, p, d: p.distance + (running && !p.finished && !p.eliminated ? p.speed / 3.6 * pdt : 0) }));
+  // Smooth every car between server updates (updates arrive ~20 times a second and not perfectly evenly):
+  // the picture glides towards the latest position instead of jumping, which removes the "lagging vehicles" look.
+  const vd = carAnim.vd || (carAnim.vd = {});
+  for (const e of ents) { let v = vd[e.id]; if (v === undefined || !running || Math.abs(e.d - v) > 60) v = e.d; else v += (e.d - v) * (1 - Math.exp(-dt * 16)); vd[e.id] = v; e.d = v; }
   const mineE = ents.find(e => e.id === myId) || ents.slice().sort((a, b) => b.d - a.d)[0];
   if (!mineE) return;
   const mine = mineE.p, myD = mineE.d;
@@ -331,7 +340,7 @@ function carFrame(now) {
   // build the visible road, near -> far
   const segs = []; let off = 0, dx = -(cv(base) * pct), maxY = CH + 2;
   const proj = (z, wy) => { const sc = CAMD / z; return { sc, y: HZ + sc * (camY - wy) * (CH / 2) }; };
-  for (let n = 0; n < DRAWN; n++) {
+  for (let n = 0; n < DRW; n++) {
     const i = base + n, c0 = cv(i), z1 = Math.max(70, n * SEGU - pct * SEGU), z2 = (n + 1) * SEGU - pct * SEGU;
     const o1 = off, o2 = off + dx, a = proj(z1, hl(i)), b = proj(z2, hl(i + 1));
     off += dx; dx += c0;
@@ -342,24 +351,25 @@ function carFrame(now) {
   }
   // sprites bucketed by segment
   const buckets = {};
-  const put = (z, f) => { const n = Math.floor(z / SEGU) - base; if (n >= 0 && n < DRAWN && segs[n]) (buckets[n] ||= []).push([z, f]); };
+  const put = (z, f) => { const n = Math.floor(z / SEGU) - base; if (n >= 0 && n < DRW && segs[n]) (buckets[n] ||= []).push([z, f]); };
   for (const o of s.obstacles || []) put(o.distance * CU, () => ({ kind: "obs", o }));
   for (const e of ents) put(e.d * CU, () => ({ kind: "car", e }));
   const finI = Math.floor(FIN * CU / SEGU);
   const info = id => { const q = s.players[id]; return (q && q.name) || (room.players.find(p => p.id === id) || {}).name || "Player"; };
 
-  for (let n = DRAWN - 1; n >= 0; n--) {
+  for (let n = DRW - 1; n >= 0; n--) {
     const sg = segs[n]; if (!sg) continue;
-    const alt = (Math.floor(sg.i / 3) & 1), fog = 1 - Math.exp(-Math.pow(n / DRAWN, 2) * T.fogD * 2.2), h = sg.sy1 - sg.sy2 + 1.2;
+    const alt = (Math.floor(sg.i / 3) & 1), fog = 1 - Math.exp(-Math.pow(n / DRW, 2) * T.fogD * 2.2), h = sg.sy1 - sg.sy2 + 1.2;
     x.fillStyle = T.g[alt]; x.fillRect(0, sg.sy2 - .4, CW, h);
     if (T.lava) { carQuad(x, alt ? "#ff5a1f" : "#c93a10", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -2.1, -1.35); carQuad(x, alt ? "#ff5a1f" : "#c93a10", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, 1.35, 2.1); }
     if (T.sea && n < 80) { carQuad(x, alt ? "#2eb5c9" : "#28a6bb", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -9, -2.4); }
     const kb = Math.floor(sg.i / 2) & 1;
     carQuad(x, T.rum[kb], sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -1.14, 1.14);
     carQuad(x, T.road[alt], sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -1, 1);
-    if (T.glow) { carQuad(x, T.rum[0] + "bb", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -1.0, -.965); carQuad(x, T.rum[1] + "bb", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, .965, 1.0); }
+    if (n >= 70 && !T.glow) { /* far away: the white edge lines are too thin to see */ }
+    else if (T.glow) { carQuad(x, T.rum[0] + "bb", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -1.0, -.965); carQuad(x, T.rum[1] + "bb", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, .965, 1.0); }
     else { carQuad(x, "#ffffffcc", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -.97, -.935); carQuad(x, "#ffffffcc", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, .935, .97); }
-    if ((sg.i & 3) < 2) for (const lx of [-.5, 0, .5]) carQuad(x, T.lane, sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, lx - .012, lx + .012);
+    if (n < 70 && (sg.i & 3) < 2) for (const lx of [-.5, 0, .5]) carQuad(x, T.lane, sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, lx - .012, lx + .012);
     if (sg.i === finI || sg.i === finI + 1 || sg.i === 1 || sg.i === 2) for (let q = 0; q < 8; q++) carQuad(x, ((q + sg.i) & 1) ? "#fff" : "#111", sg.sx1, sg.sy1 + .6, sg.sw1, sg.sx2, sg.sy2 - .4, sg.sw2, -1 + q * .25, -.75 + q * .25);
     if (Math.abs(sg.c) >= 4 && n < 70) {   // guard rails on real corners (outer side)
       const sd = sg.c > 0 ? -1 : 1, lo = sd * 1.3, hi = sd * 1.34, rh1 = 110 * sg.sw1 / ROAD, rh2 = 110 * sg.sw2 / ROAD;
@@ -369,7 +379,7 @@ function carFrame(now) {
     }
     // roadside objects
     const u = (CAMD / Math.max(70, n * SEGU - pct * SEGU + SEGU * .5)) * CW / 2;
-    if (u * 900 > 1.6 && n < DRAWN - 3) for (const pr of carPropsAt(T, sg.i, lvl, FIN)) {
+    if (u * 900 > (carQ.lite ? 3.4 : 2.2) && n < DRW - 3) for (const pr of carPropsAt(T, sg.i, lvl, FIN)) {
       const px = sg.sx1 + (pr.s * (pr.o)) * sg.sw1, py = sg.sy1;
       if (px < -140 * u * 3 - 40 || px > CW + 140 * u * 3 + 40) continue;
       if (pr.k === "chev") carSign(x, px, py, u, pr.v, 0, true);
@@ -402,7 +412,7 @@ function carFrame(now) {
   // finish gantry banner
   // (the checkered road strip already marks the line; add a banner when it is close)
   const toFin = FIN - myD;
-  if (toFin > 8 && toFin < 520 && segs[Math.min(DRAWN - 1, finI - base)]) {
+  if (toFin > 8 && toFin < 520 && segs[Math.min(DRW - 1, finI - base)]) {
     const sg = segs[finI - base];
     if (sg) { const w = sg.sw1 * 1.25, top = sg.sy1 - w * .62; x.fillStyle = "#222"; x.fillRect(sg.sx1 - w - 4, top, 8, sg.sy1 - top); x.fillRect(sg.sx1 + w - 4, top, 8, sg.sy1 - top); const bw = w * 2; for (let q = 0; q < 16; q++) { x.fillStyle = q & 1 ? "#fff" : "#111"; x.fillRect(sg.sx1 - w + q * bw / 16, top - w * .12, bw / 16, w * .09); x.fillStyle = q & 1 ? "#111" : "#fff"; x.fillRect(sg.sx1 - w + q * bw / 16, top - w * .03, bw / 16, w * .09); } x.fillStyle = "#e63946"; x.fillRect(sg.sx1 - w, top - w * .34, bw, w * .22); if (w > 40) { x.fillStyle = "#fff"; x.font = "bold " + Math.round(w * .16) + "px Arial"; x.textAlign = "center"; x.fillText("FINISH", sg.sx1, top - w * .17); x.textAlign = "left"; } }
   }
