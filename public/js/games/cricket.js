@@ -52,6 +52,31 @@ function cricketMove(key,down){
   if(indicator) indicator.textContent=Object.keys(cricketHeld).filter(k=>cricketHeld[k]).join(" + ").toUpperCase()||"READY";
 }
 // RUN / DIVE: the batters run by hand. With two human batters both must press RUN.
+// ---------- live commentary ----------
+const CRIC_COMM = { lines: [], seq: -1 };
+const cPick = a => a[Math.floor(Math.random() * a.length)];
+function cricketComment(o, s) {
+  const nm = id => { const p = room.players.find(x => x.id === id); return p ? p.name : "The batter"; };
+  const b = nm(o.batter), w = nm(o.bowler), ball = Math.max(0, s.balls - (o.extra ? 0 : 1)), ov = Math.floor(ball / 6) + "." + ((ball % 6) + 1);
+  let t;
+  if (o.missed) t = cPick([`${w} beats the bat! Dot ball.`, `Swing and a miss! ${w} is on target.`, `Nothing doing, it zips past. Dot.`]);
+  else if (o.wicket) t = o.dismissal === "run-out" ? cPick([`RUN OUT! Brilliant fielding and the batter is short!`, `Direct hit! That is a run out!`]) : cPick([`WICKET! ${w} strikes and ${b} has to walk back.`, `Gone! ${b} is ${o.dismissal || "out"}. Big moment!`, `${w} gets the breakthrough!`]);
+  else if (o.runs === 6) t = cPick([`SIX! ${b} launches it into the stands!`, `That is huge! ${b} clears the rope with ease.`, `Maximum! The crowd is on its feet.`]);
+  else if (o.runs === 4) t = cPick([`FOUR! ${b} finds the gap beautifully.`, `Cracking shot from ${b}, races to the boundary.`, `Timed to perfection. Four runs!`]);
+  else if (o.extra === "wide") t = `Wide ball from ${w}. Extra run.`;
+  else if (o.extra === "no-ball") t = `NO BALL! Free hit coming up.`;
+  else if (o.runs >= 2) t = `${b} runs hard for ${o.runs}. Good running between the wickets.`;
+  else if (o.runs === 1) t = cPick([`Pushed for a quick single.`, `${b} nudges it and takes one.`]);
+  else t = cPick([`Dot ball. ${w} keeps it tight.`, `Defended solidly by ${b}.`, `No run. Good fielding.`]);
+  return { ov, t, big: !!(o.wicket || o.runs >= 4) };
+}
+function cricketCommentTick(s) {
+  const o = s.lastOutcome; if (!o) return;
+  if (o.seq < CRIC_COMM.seq) CRIC_COMM.lines = [];
+  if (o.seq === CRIC_COMM.seq || o.inPlay) return;
+  CRIC_COMM.seq = o.seq;
+  CRIC_COMM.lines.unshift(cricketComment(o, s)); if (CRIC_COMM.lines.length > 4) CRIC_COMM.lines.pop();
+}
 function cricketRun(dive){
   const st=room&&room.state;if(!st||!st.run||st.run.auto)return;
   if(!st.teams[st.battingTeam].includes(myId)){toast("Only the batting team can run.");return;}
@@ -608,6 +633,8 @@ function renderCricket(s){
       <div class="run-strip"><i class="crease l"></i><i class="crease r"></i><b class="rdot s" style="${dotA}${run}"></b><b class="rdot n" style="${dotB}${run}"></b></div>
       <div class="run-throw"><i style="animation-duration:${total}ms;animation-delay:-${elT}ms"></i><span>FIELDER'S THROW</span></div>${btns}</div>`;
   })();
+  try{cricketCommentTick(s);}catch(e){}
+  const commBox=CRIC_COMM.lines.length?`<div class="comm-box">${CRIC_COMM.lines.slice(0,3).map((l,i)=>`<div class="${i?"old":"new"}${l.big?" big":""}"><i>${l.ov}</i>${escapeHtml(l.t)}</div>`).join("")}</div>`:"";
   const tossOpen=!!(s.toss&&s.toss.stage!=="done");
   const showShots=!tossOpen&&isBat&&s.pendingDelivery&&!s.result,showBowl=!tossOpen&&isBowl&&!s.pendingDelivery&&!s.result&&!(s.review&&s.review.open);
   const rv=s.review&&s.review.open?s.review:null,left=(s.reviewsLeft||[0,0])[batting];
@@ -623,7 +650,7 @@ function renderCricket(s){
         <div class="seg">${[["bowling","TV"],["batting","BATTER"],["stadium","STADIUM"]].map(([k,v])=>`<button class="${cricketView===k?"active":""}" onclick="setCricketView('${k}')">${v}</button>`).join("")}</div>
         <div style="display:flex;gap:8px;align-items:center"><span class="live-dot">LIVE</span><button class="icon-btn" onclick="cricketFullscreen()" aria-label="Full screen">⛶</button></div>
       </div>
-      ${meter}${drsBar}${shotPad}${runPad}${bowlPad}${tvbar}
+      ${meter}${drsBar}${shotPad}${runPad}${bowlPad}${commBox}${tvbar}
     </div>
     ${tossOpen?"":`<div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>`}
     ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:""}

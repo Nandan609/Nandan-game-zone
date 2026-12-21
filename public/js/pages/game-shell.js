@@ -36,7 +36,7 @@ function renderGame() {
 
   document.body.dataset.gameNow = currentGame;
   ensureReactBar(); fxHooks();
-  const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricketLazy, uno: renderUno };
+  const drawers = { rps: renderRps, tic: renderTic, space: renderSpace, car: renderCar, ludo: renderLudo, cricket: renderCricketLazy, uno: renderUno, quiz: renderQuiz };
   if (drawers[currentGame]) {
     // Ludo and Tic-Tac-Toe: if nothing in the game changed (chat, presence...), do not rebuild the whole board
     const memo = currentGame === "ludo" || currentGame === "tic";

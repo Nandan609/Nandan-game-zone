@@ -107,6 +107,7 @@ const LIB_TAGS = {
   space: ["Co-op", "Solo OK"],
   tic: ["Quick", "Vs bot"],
   uno: ["Cards", "Vs bots"],
+  quiz: ["Brain game", "Solo OK"],
   rps: ["10 seconds", "Vs bot"]
 };
 function playersLabel(i) { const a = Math.min(...i.sizes), b = Math.max(...i.sizes); return a === b ? a + " players" : a + "–" + b + " players"; }

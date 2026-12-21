@@ -33,29 +33,33 @@
 
 
 <!-- Styles: shared first, then one file per page / game -->
-<link rel="stylesheet" href="/css/base.css?v=6">
-<link rel="stylesheet" href="/css/home.css?v=6">
-<link rel="stylesheet" href="/css/lobby.css?v=6">
-<link rel="stylesheet" href="/css/chat.css?v=6">
-<link rel="stylesheet" href="/css/games/rps.css?v=6">
-<link rel="stylesheet" href="/css/games/tic.css?v=6">
-<link rel="stylesheet" href="/css/games/spacecar.css?v=6">
-<link rel="stylesheet" href="/css/games/ludo.css?v=6">
-<link rel="stylesheet" href="/css/games/cricket.css?v=6">
-<link rel="stylesheet" href="/css/games/uno.css?v=6">
-<link rel="stylesheet" href="/css/games/candy.css?v=6">
-<link rel="stylesheet" href="/css/extras.css?v=6">
-<link rel="stylesheet" href="/css/vfx.css?v=6">
-<link rel="stylesheet" href="/css/theme.css?v=6">
-<link rel="stylesheet" href="/css/games/space.css?v=6">
-<link rel="stylesheet" href="/css/profile.css?v=6">
-<link rel="stylesheet" href="/css/mobile.css?v=6">
+<link rel="stylesheet" href="/css/base.css?v=13">
+<link rel="stylesheet" href="/css/home.css?v=13">
+<link rel="stylesheet" href="/css/lobby.css?v=13">
+<link rel="stylesheet" href="/css/chat.css?v=13">
+<link rel="stylesheet" href="/css/games/rps.css?v=13">
+<link rel="stylesheet" href="/css/games/quiz.css?v=13">
+<link rel="stylesheet" href="/css/games/tic.css?v=13">
+<link rel="stylesheet" href="/css/games/spacecar.css?v=13">
+<link rel="stylesheet" href="/css/games/ludo.css?v=13">
+<link rel="stylesheet" href="/css/games/cricket.css?v=13">
+<link rel="stylesheet" href="/css/games/uno.css?v=13">
+<link rel="stylesheet" href="/css/games/candy.css?v=13">
+<link rel="stylesheet" href="/css/extras.css?v=13">
+<link rel="stylesheet" href="/css/vfx.css?v=13">
+<link rel="stylesheet" href="/css/theme.css?v=13">
+<link rel="stylesheet" href="/css/games/space.css?v=13">
+<link rel="stylesheet" href="/css/profile.css?v=13">
+<link rel="stylesheet" href="/css/engage.css?v=13">
+<link rel="stylesheet" href="/css/social.css?v=13">
+<link rel="stylesheet" href="/css/mobile.css?v=13">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 
 <body>
+<div class="splash" id="splash" aria-hidden="true"><div class="splash-box"><div class="splash-logo">N</div><h1><span style="animation-delay:.1s">Nandan</span> <span style="animation-delay:.25s">Game</span> <span style="animation-delay:.4s">Zone</span></h1><p>Play together</p><div class="splash-bar"><i></i></div></div></div>
 <a class="skip-link" href="#main">Skip to content</a>
 
 <header class="topbar">
@@ -78,6 +82,7 @@
       <h1 data-i18n="hero_title">Game night, <em>wherever</em> your friends are.</h1>
       <p class="lead" data-i18n="hero_lead">Start a private room, share the code and play together. Cricket, Ludo, racing and more, right in your browser.</p>
       <div class="pills"><span data-i18n="pill1">1–6 players</span><span data-i18n="pill2">No sign-up</span><span data-i18n="pill3">Works on phones</span></div>
+      <div class="live-strip" id="liveStrip" aria-live="polite"></div>
       <div class="hero-links"><a href="#library">🎮 Browse games</a><a href="#how">⚡ How it works</a></div>
     </div>
     <div class="hero-side">
@@ -87,6 +92,7 @@
         <div id="joinForm">
           <div class="jc-tag"><span>▶ Press start</span><span>Player 1</span></div>
           <div id="profileCard" class="profile-card"></div>
+          <div id="hubBar" class="hub-bar"></div>
           <div class="field"><label for="playerName" data-i18n="name_label">Your name</label><input id="playerName" maxlength="18" placeholder="e.g. Nandan" autocomplete="nickname"></div>
           <button class="block" onclick="openCreate()" data-i18n="create_room">Create a room</button>
           <div class="or" data-i18n="or_join">or join a friend</div>
@@ -151,6 +157,7 @@
   <div class="game-bar">
     <button class="ghost" onclick="backToLobby()" data-i18n="lobby_btn">← Lobby</button>
     <h2 id="gameTitle"></h2>
+    <button class="ghost hidden" id="tourBtn" onclick="openTournament()" aria-label="Tournament mode" title="Tournament mode">🏆</button>
     <button class="ghost fs-btn" id="fsBtn" onclick="toggleFullscreen('gamePanel')" aria-label="Full screen" title="Full screen">⛶</button>
     <button class="secondary hidden" id="changeGameBtn" onclick="openChangeGame()">⇄ Change game</button>
   </div>
@@ -206,34 +213,40 @@
 <script src="/socket.io/socket.io.js"></script>
 
 <!-- Core -->
-<script src="/js/core/state.js?v=6"></script>
-<script src="/js/core/sfx.js?v=6"></script>
-<script src="/js/core/vfx.js?v=6"></script>
-<script src="/js/core/net.js?v=6"></script>
-<script src="/js/core/timers.js?v=6"></script>
-<script src="/js/core/theme.js?v=6"></script>
-<script src="/js/core/chat.js?v=6"></script>
+<script src="/js/core/state.js?v=13"></script>
+<script src="/js/core/sfx.js?v=13"></script>
+<script src="/js/core/vfx.js?v=13"></script>
+<script src="/js/core/net.js?v=13"></script>
+<script src="/js/core/timers.js?v=13"></script>
+<script src="/js/core/theme.js?v=13"></script>
+<script src="/js/core/chat.js?v=13"></script>
 <!-- Candy Crush -->
-<script src="/js/games/candy/engine.js?v=6"></script>
-<script src="/js/games/candy/levels.js?v=6"></script>
-<script src="/js/games/candy/ui.js?v=6"></script>
-<script src="/js/games/candy/extras.js?v=6"></script>
+<script src="/js/games/candy/engine.js?v=13"></script>
+<script src="/js/games/candy/levels.js?v=13"></script>
+<script src="/js/games/candy/ui.js?v=13"></script>
+<script src="/js/games/candy/extras.js?v=13"></script>
 <!-- Pages -->
-<script src="/js/pages/home.js?v=6"></script>
-<script src="/js/pages/lobby.js?v=6"></script>
-<script src="/js/pages/game-shell.js?v=6"></script>
-<script src="/js/core/profile.js?v=6"></script>
-<script src="/js/pages/features.js?v=6"></script>
+<script src="/js/pages/home.js?v=13"></script>
+<script src="/js/pages/lobby.js?v=13"></script>
+<script src="/js/pages/game-shell.js?v=13"></script>
+<script src="/js/core/profile.js?v=13"></script>
+<script src="/js/pages/features.js?v=13"></script>
+<script src="/js/pages/engage.js?v=13"></script>
+<script src="/js/vendor/qrcode.js?v=13"></script>
+<script src="/js/pages/social.js?v=13"></script>
+<script src="/js/pages/polish.js?v=13"></script>
+<script src="/js/pages/personalize.js?v=13"></script>
 <!-- One file per game -->
-<script src="/js/games/rps.js?v=6"></script>
-<script src="/js/games/tic.js?v=6"></script>
-<script src="/js/games/space.js?v=6"></script>
-<script src="/js/games/car-track.js?v=6"></script>
-<script src="/js/games/car.js?v=6"></script>
-<script src="/js/games/ludo.js?v=6"></script>
-<script src="/js/games/uno.js?v=6"></script>
+<script src="/js/games/rps.js?v=13"></script>
+<script src="/js/games/quiz.js?v=13"></script>
+<script src="/js/games/tic.js?v=13"></script>
+<script src="/js/games/space.js?v=13"></script>
+<script src="/js/games/car-track.js?v=13"></script>
+<script src="/js/games/car.js?v=13"></script>
+<script src="/js/games/ludo.js?v=13"></script>
+<script src="/js/games/uno.js?v=13"></script>
 <!-- Wire server events last -->
-<script src="/js/core/socket-events.js?v=6"></script>
+<script src="/js/core/socket-events.js?v=13"></script>
 <script>candyPromo(); document.body.dataset.screen = "home";</script>
 
 </body>

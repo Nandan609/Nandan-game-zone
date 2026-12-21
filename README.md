@@ -198,3 +198,15 @@ Server logic was tested with simulated sockets (solo games, computers, rematch, 
 - **Profile** redesigned again (hero banner, level ring, stat rings, shop categories).
 
 - **Car performance**: picture quality matches the screen and lowers itself on slow devices, far-away detail is simplified, cars glide between server updates instead of jumping, page effects pause during games, and Settings has a "Car smooth mode" switch.
+
+## Update 4: the big feature drop
+
+1. **First impression:** intro splash with tips, live "players online" strip, trending game, game of the day (2x gems), player of the day, seasonal themes (Christmas, New Year, Republic Day, Holi, IPL, Independence Day, Halloween, Diwali).
+2. **Fun and return:** daily and weekly missions, daily lucky spin wheel (bonus spin for finishing all missions), free monthly season pass (20 tiers), achievements with pop-ups, leaderboards (today / week / all time, per game, no login), win-streak gem bonus.
+3. **Friends:** tournament mode (3 / 5 / 7 rounds with a champion), quick-chat phrases, WhatsApp invite and offline QR code, match rating.
+4. **Games:** cricket live commentary and Man of the Match, car nitro boost, new Quick Quiz game (5 topics, solo or multiplayer).
+5. **Polish:** volume slider, background music, vibration switch, loading screens with tips, smooth screen changes, large text, colour-blind and high-contrast modes, more Hindi and Telugu.
+6. **Personalisation:** avatar hats, glasses and effects, name colours, win effects, emote packs, profile showcase, shareable result and profile card pictures.
+7. **Trust and reliability:** report and block players, stronger profanity filter (also names), reconnect screen that keeps your seat, "waking up the server" page that keeps trying.
+
+Server data (leaderboard, reports) is stored in `data/` (set `DATA_DIR` to change). On hosts with a temporary disk the leaderboard resets when the server restarts.

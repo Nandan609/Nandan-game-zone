@@ -1,6 +1,7 @@
 // Abuse protection: profanity filter and simple rate limits.
-const WORDS = ["fuck", "shit", "bitch", "asshole", "bastard", "dick", "cunt", "slut", "whore", "nigger", "madarchod", "bhenchod", "chutiya", "gandu", "randi", "harami"];
-const PATTERNS = WORDS.map(w => new RegExp(w.split("").join("[\\W_]*"), "gi"));
+const WORDS = ["fuck", "shit", "bitch", "asshole", "bastard", "dick", "cunt", "slut", "whore", "nigger", "madarchod", "bhenchod", "behenchod", "chutiya", "gandu", "randi", "harami", "pussy", "motherfucker", "wanker", "twat", "bollocks", "bhosdike", "bhosdi", "lauda", "bsdk"];
+const LEET = { a: "@4", e: "3", i: "1!", o: "0", s: "$5", t: "7" };   // f*ck, sh1t, b!tch ...
+const PATTERNS = WORDS.map(w => new RegExp(w.split("").map(ch => LEET[ch] ? "[" + ch + LEET[ch].replace(/[\\\]\^-]/g, "\\$&") + "]" : ch).join("[\\W_]*"), "gi"));
 
 function censor(text) {
   let out = String(text ?? "");

@@ -139,6 +139,8 @@ module.exports = {
     };
     outcome.seq = (s.shotSeq = (s.shotSeq || 0) + 1);
     s.balls++;
+    if (s.lastBowler) { const w = ((s.pstats ||= {})[s.lastBowler] ||= { runs: 0, balls: 0, fours: 0, sixes: 0, wkts: 0, conc: 0, bowled: 0, team: s.teams[0].includes(s.lastBowler) ? 0 : 1 }); w.bowled++; }
+    outcome.bowler = s.lastBowler || null;
     s.lastShotAt = Date.now();
     s.overHistory[s.battingTeam].push("0");
     s.pendingDelivery = false;
@@ -221,6 +223,7 @@ module.exports = {
       s.bowlerStyle === "yorker" ? "yorker" :
       s.bowlerStyle === "bouncer" ? "bouncer" : "good"
     );
+    s.lastBowler = getPlayerId(socket);
     s.pendingDelivery = true;
     const flightMs = Math.round(3200 - s.pace * 9);   // same flight time the browsers animate
     s.lastDelivery = {
@@ -325,6 +328,11 @@ module.exports = {
       outcome.seq = (s.shotSeq = (s.shotSeq || 0) + 1);   // lets clients tell a new ball from a re-send of the same state
       outcome.umpire = outcome.wicket ? "out" : outcome.runs === 6 ? "six" : outcome.runs === 4 ? "four" :
         outcome.extra === "wide" ? "wide" : outcome.extra === "no-ball" ? "no-ball" : null;
+      // player stats (for commentary and Man of the Match)
+      outcome.batter = batterId; outcome.bowler = s.lastBowler || null;
+      { const ps = id => (s.pstats ||= {})[id] || (s.pstats[id] = { runs: 0, balls: 0, fours: 0, sixes: 0, wkts: 0, conc: 0, bowled: 0, team: s.teams[0].includes(id) ? 0 : 1 });
+        if (batterId) { const b = ps(batterId); b.runs += outcome.runs; if (!outcome.extra) b.balls++; if (outcome.runs === 4) b.fours++; if (outcome.runs === 6) b.sixes++; }
+        if (s.lastBowler) { const w = ps(s.lastBowler); w.conc += outcome.runs; if (!outcome.extra) w.bowled++; if (outcome.wicket && outcome.dismissal !== "run-out") w.wkts++; } }
       if (!outcome.extra) s.balls++;
       s.lastShotAt = Date.now();
       if (outcome.wicket) s.wickets[s.battingTeam]++;

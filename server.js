@@ -10,6 +10,7 @@ const chat = require("./server/core/chat");
 const loop = require("./server/core/loop");
 const admin = require("./server/core/admin");
 const persist = require("./server/core/persist");
+const community = require("./server/core/community");
 const { list: gameList } = require("./server/games");
 
 const app = express();
@@ -18,6 +19,7 @@ const io = new Server(server);
 R.init(io);
 
 admin.mount(app);
+community.mount(app, io);
 app.use(express.static(path.join(__dirname, "public")));
 
 io.on("connection", socket => {
@@ -28,6 +30,7 @@ io.on("connection", socket => {
   };
   lobby.register(socket);   // create / join / start / change game / late-join approval
   chat.register(socket);
+  community.register(socket);
   for (const game of gameList) game.register(socket, ctx);  // one module per game
 });
 

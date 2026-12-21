@@ -60,7 +60,7 @@ function registerVoice(socket) {
     if (t && t.socketId && room.voice.has(t.id)) io().to(t.socketId).emit("voice:signal", { from: pid, data });
   });
 }
-const REACTIONS = ["👍","😂","😮","😡","🔥","👏","🎉","😭","❤️","🤯","GG","😎"];
+const REACTIONS = ["👍","😂","😮","😡","🔥","👏","🎉","😭","❤️","🤯","GG","😎","🥳","🤩","🙌","💃","🏏","🏆","💥","🎯","🌶️","😈","💀","🥵"];
 function registerReactions(socket) {
   socket.on("room:react", emoji => {
     const room = getRoom(socket), pid = getPlayerId(socket);

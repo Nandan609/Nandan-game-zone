@@ -72,9 +72,10 @@ function publicRoom(room, viewerId) {
     invite: room.invite ? { by: room.invite.by, accepted: [...room.invite.accepted] } : null,
     pending: [...room.pending.values()].map(p => ({ id: p.id, name: p.name, status: p.status })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color, skin: p.skin, rocket: p.rocket,
+      id: p.id, name: p.name, ready: p.ready, connected: p.connected, muted: !!p.muted, bot: !!p.bot, avatar: p.avatar, color: p.color, skin: p.skin, rocket: p.rocket, acc: p.acc, ncol: p.ncol,
       frame: p.frame, lvl: p.lvl, status: p.status
     })),
+    series: room.series || null,
     state
   };
 }
@@ -94,15 +95,19 @@ function emitRoom(room) {
 function sendError(socket, message) { socket.emit("app:error", message); }
 function getRoom(socket) { return socket.data.roomCode ? rooms.get(socket.data.roomCode) : null; }
 function getPlayerId(socket) { return socket.data.playerId; }
+// avatar accessories (hats, glasses, effects) and name colours that can be unlocked in the shop
+const ACCS = ["crown", "cap", "grad", "santa", "tophat", "cowboy", "shades", "goggles", "sparkle", "fire", "snow", "hearts"];
+const NCOLS = ["gold", "aqua", "pink", "lime", "fire", "rainbow"];
 const AVATARS = ["😀","😎","🤠","🥳","🤖","👾","🦊","🐯","🐼","🦁","🐸","🐵","🦄","🐙","🔥","⚡","🌟","🍀","🚀","🎮","🏏","🎲","🏆","👑","🦄","🧙","🥷","👽","🤖","🦸","🐉","🦅","💎","🛸","🧿","🎩"];
 const FRAMES = ["none", "gold", "neon", "fire", "rainbow", "galaxy"];
 function profileOf(sock) {
   const p = (sock && sock.data && sock.data.profile) || {};
   const lvl = Math.max(1, Math.min(99, Math.floor(Number(p.lvl)) || 1));
   const status = String(p.status || "").replace(/[<>]/g, "").slice(0, 30);
-  return { frame: FRAMES.includes(p.frame) ? p.frame : "none", lvl, status: mod.censor(status), skin: ["classic", "sport", "truck", "bike", "jeep", "muscle", "super"].includes(p.skin) ? p.skin : "classic", rocket: ["classic", "falcon", "phoenix", "stealth", "nova"].includes(p.rocket) ? p.rocket : "classic", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
+  return { frame: FRAMES.includes(p.frame) ? p.frame : "none", lvl, status: mod.censor(status), skin: ["classic", "sport", "truck", "bike", "jeep", "muscle", "super"].includes(p.skin) ? p.skin : "classic", rocket: ["classic", "falcon", "phoenix", "stealth", "nova"].includes(p.rocket) ? p.rocket : "classic",
+    acc: String(p.acc || "").split(",").filter(t => ACCS.includes(t)).slice(0, 3).join(","), ncol: NCOLS.includes(p.ncol) ? p.ncol : "", avatar: AVATARS.includes(p.avatar) ? p.avatar : "😀", color: /^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : "#5b7cff" };
 }
-function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin, rocket: d && d.rocket, frame: d && d.frame, lvl: d && d.lvl, status: d && d.status }; }
+function setProfile(sock, d) { sock.data.profile = { avatar: d && d.avatar, color: d && d.color, skin: d && d.skin, rocket: d && d.rocket, acc: d && d.acc, ncol: d && d.ncol, frame: d && d.frame, lvl: d && d.lvl, status: d && d.status }; }
 function cleanName(name) { return mod.censor(String(name || "Player").trim().slice(0, 18)) || "Player"; }
 
 function resetRoomGame(room) {

@@ -22,3 +22,4 @@ html[data-theme=light] .car-row .car-pos{background:#e6e0ff;color:#17103a}
 html[data-theme=light] .car-row:first-child .car-pos{background:linear-gradient(135deg,#ffd23f,#ff9f1c);color:#2a1500}
 
 .pick .lk-lv{display:block;font:700 8px var(--disp);opacity:.8}
+.nitro-btn{background:linear-gradient(180deg,#22d3ee,#7c4dff)!important;color:#fff!important}

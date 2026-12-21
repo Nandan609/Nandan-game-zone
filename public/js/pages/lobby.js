@@ -21,7 +21,7 @@ function renderLobby() {
   for (let k = 0; k < t.size; k++) {
     const p = room.players[k];
     h += p
-      ? `<div class="seat">${avatarHtml(p, k)}<span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Not ready"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`
+      ? `<div class="seat">${avatarHtml(p, k)}<span class="p-name${ncl(p)}">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : p.ready ? "✓ Ready" : "Not ready"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`
       : `<div class="seat empty"><span class="avatar ghostav">?</span><span class="p-name">${k < room.minStart ? "Waiting for player" : "Open seat (optional)"}<span class="dots-anim"></span></span></div>`;
   }
   $("seats").innerHTML = h;
@@ -43,7 +43,7 @@ function renderLobby() {
 }
 
 function seatRow(p, k) {
-  return `<div class="seat">${avatarHtml(p, k)}<span class="p-name">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}${lvlChip(p)}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : "Joined"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`;
+  return `<div class="seat">${avatarHtml(p, k)}<span class="p-name${ncl(p)}">${escapeHtml(p.name)}${p.id === myId ? " (you)" : ""}${lvlChip(p)}</span>${p.connected === false ? '<span class="badge warn">Reconnecting</span>' : ""}<span class="badge${p.id === room.hostId ? " host" : ""}">${p.id === room.hostId ? "👑 Host" : "Joined"}</span>${p.muted ? '<span class="badge warn">muted</span>' : ""}${seatActions(p)}</div>`;
 }
 // No game yet: the host sees the game picker, everybody else sees who is here.
 function renderLobbyNoGame() {

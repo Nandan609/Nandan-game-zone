@@ -21,7 +21,7 @@ function levelInfo() {
   const a = xpForLevel(L), b = xpForLevel(L + 1), rank = [...RANKS].reverse().find(r => L >= r[0]);
   return { xp, L, a, b, pct: Math.round((xp - a) / (b - a) * 100), rank: rank[1], icon: rank[2] };
 }
-const profilePayload = () => { const li = levelInfo(); return { avatar: profile.avatar, color: profile.color, frame: frameOk(profile.frame) ? profile.frame : "none", lvl: li.L, status: profile.status || "", rocket: garageOk("rocket", profile.rocket || "classic") ? (profile.rocket || "classic") : "classic" }; };
+const profilePayload = () => { const li = levelInfo(); return { avatar: profile.avatar, color: profile.color, frame: frameOk(profile.frame) ? profile.frame : "none", lvl: li.L, status: profile.status || "", acc: accEquipped().join(","), ncol: (profile.ncol && owns("nc:" + profile.ncol)) ? profile.ncol : "", rocket: garageOk("rocket", profile.rocket || "classic") ? (profile.rocket || "classic") : "classic" }; };
 const frameOk = f => { const x = FRAMES.find(a => a[0] === f); return !!x && levelInfo().L >= x[2]; };
 const saveProfile = () => localStorage.setItem("gameZoneProfile", JSON.stringify(profile));
 // ---- points: 1st place earns the most, 2nd and 3rd less, the last place earns nothing ----
@@ -31,6 +31,7 @@ function placePoints(place, n) { if (n <= 1) return 50; if (place >= n) return 0
 const ORDW = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 function awardPoints(amount, game, label) {
   amount = Math.max(0, Math.round(amount)); if (!amount) return 0;
+  if (game !== "season" && typeof seasonXp === "function") seasonXp(amount);
   profile.pts = (profile.pts || 0) + amount;
   profile.gpts = profile.gpts || {}; profile.gpts[game] = (profile.gpts[game] || 0) + amount;
   profile.history = [{ g: game, t: label || "", p: amount, at: Date.now() }, ...(profile.history || [])].slice(0, 12);
@@ -41,9 +42,13 @@ function recordResult(game, won, place, n, pointsOverride) {
   stats.played[game] = (stats.played[game] || 0) + 1;
   if (won) { stats.wins[game] = (stats.wins[game] || 0) + 1; stats.streak++; stats.best = Math.max(stats.best, stats.streak); } else stats.streak = 0;
   localStorage.setItem("gameZoneStats", JSON.stringify(stats));
-  const pts = pointsOverride !== undefined ? pointsOverride : placePoints(place || (won ? 1 : n || 2), n || 2);
+  let pts = pointsOverride !== undefined ? pointsOverride : placePoints(place || (won ? 1 : n || 2), n || 2);
+  if (typeof isGotd === "function" && isGotd(game) && pts > 0) pts *= 2;   // game of the day: double gems
+  window.__streakBonus = 0;
+  if (won && pointsOverride === undefined && stats.streak >= 3 && pts > 0) { window.__streakBonus = Math.min(60, (stats.streak - 2) * 10); pts += window.__streakBonus; }   // win streak bonus
   const label = pointsOverride !== undefined ? "" : (n > 1 ? ORDW[(place || 1) - 1] + " of " + n : "Solo");
   const got = awardPoints(pts, game, label);
+  try { engTrack({ game, won, gems: got }); submitScore(game, got, won); } catch (e) {}
   renderProfileCard();
   const after = levelInfo();
   if (after.L > before) { toast("🎉 Level up! You are now level " + after.L + " · " + after.rank); try { vfx.confetti(120); sfx.play("win"); } catch (e) {} }
@@ -52,6 +57,7 @@ function recordResult(game, won, place, n, pointsOverride) {
 // Candy Crush: points for finishing a level (more for stars, a little for replays)
 function awardCandy(level, stars, firstTime) {
   const got = awardPoints(firstTime ? 30 + stars * 15 : 5 + stars * 3, "candy", "Level " + level + " · " + stars + "★");
+  try { engTrack({ game: "candy", candy: true, won: false, gems: got }); submitScore("candy", got, true); } catch (e) {}
   if (got) setTimeout(() => toast("💎 +" + got + " gems"), 900);
   renderProfileCard();
 }
@@ -98,6 +104,22 @@ const GARAGE = {
   color: [["#ffd700", "Gold", "", 3, 150], ["#e5e7eb", "Chrome", "", 4, 150], ["#39ff14", "Neon green", "", 5, 200], ["#ff2e93", "Hot pink", "", 5, 200], ["#00e5ff", "Cyan blaze", "", 6, 250], ["#111827", "Midnight", "", 7, 250], ["#ff3d00", "Lava", "", 8, 300]],
   avatar: [["🦄", "Unicorn", "🦄", 3, 0], ["🧙", "Wizard", "🧙", 5, 0], ["🥷", "Ninja", "🥷", 7, 0], ["👽", "Alien", "👽", 9, 0], ["🤖", "Robot", "🤖", 11, 0], ["🦸", "Hero", "🦸", 13, 0], ["🐉", "Dragon", "🐉", 2, 120], ["🦅", "Eagle", "🦅", 2, 120], ["💎", "Gem", "💎", 2, 120], ["🛸", "UFO", "🛸", 2, 120], ["🧿", "Charm", "🧿", 2, 120], ["🎩", "Top hat", "🎩", 2, 120]]
 };
+// ---- style items: accessories (hat / glasses / effect), name colours, win effects, emote packs. [id, name, emoji, level, gems, slot] ----
+const ACC_ITEMS = [
+  ["santa", "Santa hat", "🎅", 1, 120, "hat"], ["cap", "Cap", "🧢", 1, 60, "hat"], ["grad", "Graduate cap", "🎓", 2, 80, "hat"], ["cowboy", "Cowboy hat", "🤠", 3, 100, "hat"], ["tophat", "Top hat", "🎩", 4, 160, "hat"], ["crown", "Crown", "👑", 3, 150, "hat"],
+  ["shades", "Sunglasses", "🕶️", 2, 90, "glass"], ["goggles", "Goggles", "🥽", 3, 110, "glass"],
+  ["sparkle", "Sparkles", "✨", 3, 140, "fx"], ["fire", "Flames", "🔥", 5, 200, "fx"], ["snow", "Snowflake", "❄️", 2, 100, "fx"], ["hearts", "Hearts", "💖", 2, 100, "fx"]
+].map(a => ({ id: a[0], name: a[1], emoji: a[2], lvl: a[3], cost: a[4], slot: a[5] }));
+const NAME_COLORS = [["gold", "Gold", 2, 100], ["aqua", "Aqua", 2, 100], ["pink", "Pink", 3, 120], ["lime", "Lime", 3, 120], ["fire", "Fire", 5, 200], ["rainbow", "Rainbow", 8, 350]];
+const WIN_FX = [["confetti", "Confetti", "🎉", 1, 0], ["coins", "Gold coins", "🪙", 2, 150], ["stars", "Stars", "⭐", 3, 180], ["fireworks", "Fireworks", "🎆", 4, 220]];
+const EMOTE_PACKS = [["party", "Party pack", "🥳", 1, 100, ["🥳", "🤩", "🙌", "💃"]], ["cricket", "Cricket pack", "🏏", 2, 120, ["🏏", "🏆", "💥", "🎯"]], ["spicy", "Spicy pack", "🌶️", 3, 150, ["🌶️", "😈", "💀", "🥵"]]];
+const accOwned = id => owns("ac:" + id) || (typeof seasonFree === "function" && seasonFree(id));
+const accEquipped = () => (profile.acc || []).filter(id => ACC_ITEMS.some(a => a.id === id) && accOwned(id));
+// the little pictures drawn over an avatar
+function accHtml(str) {
+  return String(str || "").split(",").map(id => ACC_ITEMS.find(a => a.id === id)).filter(Boolean).map(a => `<i class="acc acc-${a.slot}">${a.emoji}</i>`).join("");
+}
+const ncl = p => (p && p.ncol ? " nc-" + String(p.ncol).replace(/[^a-z]/g, "") : "");
 const GKEY = { car: "car", rocket: "rk", color: "co", avatar: "av" };
 const garageItem = (kind, id) => (GARAGE[kind] || []).find(i => i[0] === id);
 const owns = id => (profile.owned || []).includes(id);
@@ -154,7 +176,7 @@ function equipItem(kind, val) { profile[kind] = val; saveProfile(); renderProfil
 const bannerCss = id => (BANNERS.find(b => b[0] === id) || BANNERS[0])[3];
 function avatarOk() { if (garageItem("avatar", profile.avatar) && !garageOk("avatar", profile.avatar)) { profile.avatar = "😀"; saveProfile(); } }
 
-function avFrameHtml(big) { const f = frameOk(profile.frame) && profile.frame !== "none" ? " fr-" + profile.frame : ""; return `<span class="avatar emo${f}${big ? " big" : ""}" style="--av:${profile.color}">${profile.avatar}</span>`; }
+function avFrameHtml(big) { const f = frameOk(profile.frame) && profile.frame !== "none" ? " fr-" + profile.frame : ""; return `<span class="avatar emo${f}${big ? " big" : ""}" style="--av:${profile.color}">${profile.avatar}${accHtml(accEquipped().join(","))}</span>`; }
 const myTitle = () => (profile.title && owns("ti:" + profile.title)) || profile.title === "Rookie" ? profile.title : "";
 const myBanner = () => (profile.banner && owns("bn:" + profile.banner) ? profile.banner : "");
 function levelRing(li, size) {
@@ -166,7 +188,7 @@ function renderProfileCard() {
   avatarOk(); checkLevelUp();
   const li = levelInfo(), name = localStorage.getItem("gameZonePlayerName") || $("playerName")?.value || "New player", favInfo = GAME_INFO[profile.fav], bn = myBanner(), ti = myTitle();
   el.style.setProperty("--bn", bannerCss(bn));
-  el.innerHTML = `<div class="pc-banner"></div><div class="pc-top">${avFrameHtml()}<div class="pc-id"><b>${escapeHtml(name)}</b><span class="pc-rank">${li.icon} ${li.rank} · Lv ${li.L}</span>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><button class="secondary" onclick="openProfile()">Profile</button></div>
+  el.innerHTML = `<div class="pc-banner"></div><div class="pc-top">${avFrameHtml()}<div class="pc-id"><b class="${(profile.ncol && owns("nc:" + profile.ncol)) ? "nc-" + profile.ncol : ""}">${escapeHtml(name)}</b><span class="pc-rank">${li.icon} ${li.rank} · Lv ${li.L}</span>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><button class="secondary" onclick="openProfile()">Profile</button></div>
     <div class="pc-xp" title="${li.xp} XP"><i style="width:${li.pct}%"></i><span>${li.xp - li.a} / ${li.b - li.a} XP to level ${li.L + 1}</span></div>
     <div class="pc-chips"><span class="pts">💎 ${balance()}<small>gems</small></span><span>🏆 ${sumObj(stats.wins)}<small>wins</small></span><span>🎮 ${sumObj(stats.played)}<small>played</small></span><span>⭐ ${candyStarsTotal()}<small>candy</small></span><span>🔥 ${stats.streak}<small>streak</small></span>${favInfo ? `<span>${favInfo.emoji}<small>favourite</small></span>` : ""}</div>
     ${dailyReady() ? `<button class="pc-daily" onclick="claimDaily()">🎁 Claim daily reward <b>+${20 + Math.min((profile.dayStreak || 0) + 1, 7) * 5} XP & gems</b></button>` : ""}`;
@@ -189,11 +211,12 @@ function profTabBody() {
     const unlocked = BADGES.filter(b => b[4]()).length, days = Math.max(1, Math.round((Date.now() - profile.since) / 864e5));
     const bn = myBanner(), ti = myTitle();
     const hist = (profile.history || []).slice(0, 5).map(h => { const gi = GAME_INFO[h.g]; return `<div class="hs-row"><span class="e">${gi ? gi.emoji : h.g === "candy" ? "🍬" : "🎁"}</span><div><b>${gi ? gi.short : h.g === "candy" ? "Candy Crush" : "Bonus"}</b><small>${escapeHtml(h.t || "")}</small></div><em>+${h.p}</em></div>`; }).join("");
-    return `<div class="pf-banner" style="--bn:${bannerCss(bn)}"><div class="pf-ava">${avFrameHtml(true)}</div><div class="pf-who"><h3>${escapeHtml(name || "Player")}</h3>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}<div class="pc-rank">${li.icon} ${li.rank}</div>${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><div class="lv-wrap">${levelRing(li, 86)}</div></div>
+    return `<div class="pf-banner" style="--bn:${bannerCss(bn)}"><div class="pf-ava">${avFrameHtml(true)}</div><div class="pf-who"><h3 class="${(profile.ncol && owns("nc:" + profile.ncol)) ? "nc-" + profile.ncol : ""}">${escapeHtml(name || "Player")}</h3>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}<div class="pc-rank">${li.icon} ${li.rank}</div>${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><div class="lv-wrap">${levelRing(li, 86)}</div></div>
       <div class="pc-xp big"><i style="width:${li.pct}%"></i><span>${li.xp - li.a} / ${li.b - li.a} XP to level ${li.L + 1}</span></div>
       <div class="pf-pts"><div><small>GEMS</small><b>💎 ${balance()}</b></div><div><small>EARNED</small><b>${profile.pts || 0}</b></div><button class="green" onclick="openProfile('shop')">Shop 🛍️</button></div>
       <div class="pf-grid"><div><i>🏆</i><b>${wins}</b><small>Wins</small></div><div><i>🎮</i><b>${played}</b><small>Games</small></div><div><i>📈</i><b>${rate}%</b><small>Win rate</small></div><div><i>🔥</i><b>${stats.best}</b><small>Best streak</small></div><div><i>🏅</i><b>${unlocked}/${BADGES.length}</b><small>Badges</small></div><div><i>📅</i><b>${days}d</b><small>Playing</small></div></div>
       ${hist ? `<div class="m-label">Recent gems</div><div class="hs-list">${hist}</div>` : `<p class="muted small pf-tip">Win games to earn gems: 1st place earns the most, 2nd and 3rd less, last place earns none.</p>`}
+      ${typeof showcaseHtml === "function" ? showcaseHtml() : ""}
       <div class="pf-daily ${dailyReady() ? "ready" : ""}"><div><b>🎁 Daily reward</b><small>${dailyReady() ? "Ready to claim! Streak days give more." : "Come back tomorrow · " + (profile.dayStreak || 0) + "-day streak"}</small></div>${dailyReady() ? '<button class="green" onclick="claimDaily()">Claim</button>' : '<span class="pf-done">✓ Claimed</span>'}</div>
       <div class="m-actions"><button onclick="shareProfile()">📤 Share my card</button></div>`;
   }
@@ -214,14 +237,15 @@ function profTabBody() {
   }
   if (profTab === "badges") {
     const done = BADGES.filter(b => b[4]()).length;
-    return `<div class="bd-head"><b>${done} / ${BADGES.length}</b><div class="st-bar"><i style="width:${Math.round(done / BADGES.length * 100)}%"></i></div></div><div class="bd-grid">${BADGES.map(b => { const ok = b[4](); return `<div class="bd${ok ? " on" : ""}"><span>${ok ? b[1] : "🔒"}</span><b>${b[2]}</b><small>${b[3]}</small></div>`; }).join("")}</div>`;
+    return `<div class="bd-head"><b>${done} / ${BADGES.length}</b><div class="st-bar"><i style="width:${Math.round(done / BADGES.length * 100)}%"></i></div></div><div class="bd-grid">${BADGES.map(b => { const ok = b[4](); return `<div class="bd${ok ? " on" : ""} rar-${b[5] || "common"}"><span>${ok ? b[1] : "🔒"}</span><b>${b[2]}</b><small>${b[3]}</small></div>`; }).join("")}</div>`;
   }
   if (profTab === "shop") {
-    const cats = [["car", "🚗", "Vehicles"], ["color", "🎨", "Colours"], ["rocket", "🚀", "Rockets"], ["avatar", "😀", "Avatars"], ["banner", "🖼️", "Banners"], ["title", "🏷️", "Titles"]];
+    const cats = [["car", "🚗", "Vehicles"], ["color", "🎨", "Colours"], ["rocket", "🚀", "Rockets"], ["avatar", "😀", "Avatars"], ["banner", "🖼️", "Banners"], ["title", "🏷️", "Titles"], ["acc", "🎩", "Style"], ["ncol", "🌈", "Names"], ["winfx", "🎆", "Win FX"], ["emote", "😎", "Emotes"]];
     const chips = `<div class="shop-cats">${cats.map(c => `<button class="${c[0] === shopCat ? "on" : ""}" onclick="shopCat='${c[0]}';paintProfile()"><span>${c[1]}</span>${c[2]}</button>`).join("")}</div>`;
     const head = `<div class="shop-bal"><div><small>YOUR GEMS</small><b>💎 ${balance()}</b></div><p>Win games to earn gems: 1st place the most, 2nd and 3rd less, last place none. Level up for bonus gems and free unlocks.</p></div>${chips}`;
     let grid = "";
     if (shopCat === "banner") grid = BANNERS.map(b => shopCard("banner", b[0], b[1], b[2], `<div class="shop-prev" style="background:${b[3]}"></div>`, profile.banner || "")).join("");
+    else if (typeof extraShopGrid === "function" && ["acc", "ncol", "winfx", "emote"].includes(shopCat)) grid = extraShopGrid(shopCat, li);
     else if (shopCat === "title") grid = TITLES.map(t => shopCard("title", t[0], t[0], t[1], `<div class="shop-prev title">🏷️</div>`, profile.title || "")).join("");
     else {
       const cur = { car: localStorage.getItem("gameZoneCarSkin") || "classic", rocket: profile.rocket || "classic", color: profile.color, avatar: profile.avatar }[shopCat];
@@ -236,10 +260,10 @@ function profTabBody() {
         return `<div class="shop-card${eq ? " eq" : ""}${have ? " own" : ""}${lockedLvl ? " locked" : ""}">${prev}<b>${escapeHtml(name)}</b>${act}</div>`;
       }).join("");
     }
-    const note = shopCat === "car" ? "The host's vehicle is used by everyone in a race. Level-unlocked vehicles are free." : shopCat === "rocket" ? "Your rocket shows in the Space Shooter for everyone." : shopCat === "color" ? "Your colour paints your car and rocket." : "";
+    const note = shopCat === "acc" ? "Hats, glasses and effects show on your avatar for everyone in the room." : shopCat === "ncol" ? "Your name colour shows in lobbies and rooms." : shopCat === "winfx" ? "Plays when you win a game." : shopCat === "emote" ? "Extra reaction emojis for the reaction bar." : shopCat === "car" ? "The host's vehicle is used by everyone in a race. Level-unlocked vehicles are free." : shopCat === "rocket" ? "Your rocket shows in the Space Shooter for everyone." : shopCat === "color" ? "Your colour paints your car and rocket." : "";
     return head + `<div class="shop-grid">${grid}</div>` + (note ? `<p class="muted small pf-tip">${note}</p>` : "");
   }
-  return `<div class="sw-list">${switchRow("🔊", "Sound effects", "Game sounds and music cues", !sfx.muted, "sfx.toggle();paintProfile()")}${switchRow("🌙", "Calm mode", "Fewer animations, smoother on slow phones", calm, "toggleCalm()")}${switchRow("🏎️", "Car smooth mode", "Lower graphics for a faster, smoother race", localStorage.getItem("gameZoneCarLite") === "1", "toggleCarLite()")}${switchRow("🏏", "Cricket light graphics", "Applies the next time Cricket opens", lite, "toggleLite()")}${switchRow("🎨", "Light theme", "Switch between light and dark", document.documentElement.dataset.theme === "light", "toggleTheme();openProfile('set')")}</div>
+  return `<div class="sw-list">${switchRow("🔊", tt("set_sound"), "Game sounds and cues", !sfx.muted, "sfx.toggle();paintProfile()")}<div class="sw-row"><div class="sw-ic">🎚️</div><div class="sw-tx"><b>${tt("set_volume")}</b><input type="range" class="vol" min="0" max="100" value="${Math.round(sfx.volume * 100)}" oninput="sfx.setVolume(this.value/100)" onchange="sfx.play('coin')" aria-label="Volume"></div></div>${switchRow("🎵", tt("set_music"), "Soft background music", sfx.music, "sfx.setMusic(!sfx.music);paintProfile()")}${switchRow("📳", tt("set_haptics"), "Phone vibrates on wins, crashes and big moments", sfx.haptics, "sfx.setHaptics(!sfx.haptics);paintProfile()")}${switchRow("🔠", tt("set_large"), "Makes everything a little bigger", a11y("Large"), "toggleA11y('Large')")}${switchRow("🎨", tt("set_cb"), "Blue and orange instead of green and red", a11y("Cb"), "toggleA11y('Cb')")}${switchRow("◐", tt("set_hc"), "Stronger borders and clearer text", a11y("Hc"), "toggleA11y('Hc')")}${switchRow("🌙", "Calm mode", "Fewer animations, smoother on slow phones", calm, "toggleCalm()")}${switchRow("🎄", "Seasonal themes", "Festival colours and falling decorations on the home page", seasonOn(), "toggleSeason()")}${switchRow("🏎️", "Car smooth mode", "Lower graphics for a faster, smoother race", localStorage.getItem("gameZoneCarLite") === "1", "toggleCarLite()")}${switchRow("🏏", "Cricket light graphics", "Applies the next time Cricket opens", lite, "toggleLite()")}${switchRow("🎨", "Light theme", "Switch between light and dark", document.documentElement.dataset.theme === "light", "toggleTheme();openProfile('set')")}</div>
     <div class="prof-row"><span>🌐 Language</span><select onchange="setLang(this.value)"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="hi"${lang === "hi" ? " selected" : ""}>हिन्दी</option><option value="te"${lang === "te" ? " selected" : ""}>తెలుగు</option></select></div>
     <div class="m-actions">${canInstall() ? '<button onclick="installApp()">📲 Install app</button>' : ""}<button class="ghost" onclick="askResetStats()">Reset my stats</button></div>`;
 }
@@ -267,6 +291,7 @@ function pickFrame(f) { if (!FRAMES.find(x => x[0] === f) || !frameOk(f)) return
 function pickFav(g) { profile.fav = profile.fav === g ? "" : g; saveProfile(); paintProfile(); }
 function setStatus(v) { profile.status = v.replace(/[<>]/g, "").slice(0, 30); saveProfile(); }
 function toggleCalm() { const on = document.body.classList.toggle("calm"); localStorage.setItem("gameZoneCalm", on ? "1" : "0"); paintProfile(); }
+function toggleSeason() { localStorage.setItem("gameZoneSeason", seasonOn() ? "0" : "1"); applySeason(); renderLive(); paintProfile(); }
 function toggleCarLite() { const on = localStorage.getItem("gameZoneCarLite") !== "1"; localStorage.setItem("gameZoneCarLite", on ? "1" : "0"); if (typeof carQ !== "undefined") { carQ.lite = on; if (on) carQ.scale = 1; } paintProfile(); }
 function toggleLite() { localStorage.setItem("gameZoneLite", localStorage.getItem("gameZoneLite") === "1" ? "0" : "1"); toast("Applies the next time Cricket opens."); paintProfile(); }
 function askResetStats() {
@@ -286,6 +311,46 @@ const I18N = {
   hi: { hero_title: "गेम नाइट, <em>जहाँ भी</em> आपके दोस्त हों।", hero_lead: "प्राइवेट रूम बनाएँ, कोड शेयर करें और साथ खेलें। क्रिकेट, लूडो, UNO, रेसिंग और बहुत कुछ, सीधे आपके ब्राउज़र में।", name_label: "आपका नाम", create_room: "रूम बनाएँ", or_join: "या दोस्त के रूम में जुड़ें", join: "जुड़ें", pill1: "1–6 खिलाड़ी", pill2: "साइन-अप नहीं", pill3: "फ़ोन पर चलता है", leave: "छोड़ें", lobby_btn: "← लॉबी", restart: "गेम फिर शुरू करें", privacy: "गोपनीयता", terms: "शर्तें", report: "समस्या बताएँ", down_title: "गेम सर्वर से संपर्क नहीं हो पा रहा", down_text: "हो सकता है वह जाग रहा हो (मुफ़्त होस्टिंग खाली होने पर सो जाती है)। आपका रूम सुरक्षित है, हम कोशिश करते रहेंगे।" },
   te: { hero_title: "గేమ్ నైట్, మీ స్నేహితులు <em>ఎక్కడ ఉన్నా</em>.", hero_lead: "ప్రైవేట్ రూమ్ సృష్టించండి, కోడ్ షేర్ చేయండి, కలిసి ఆడండి. క్రికెట్, లూడో, UNO, రేసింగ్ మరియు మరిన్ని, నేరుగా మీ బ్రౌజర్‌లో.", name_label: "మీ పేరు", create_room: "రూమ్ సృష్టించండి", or_join: "లేదా స్నేహితుని రూమ్‌లో చేరండి", join: "చేరండి", pill1: "1–6 ఆటగాళ్లు", pill2: "సైన్-అప్ అవసరం లేదు", pill3: "ఫోన్లలో పనిచేస్తుంది", leave: "వదిలి వెళ్ళండి", lobby_btn: "← లాబీ", restart: "గేమ్ మళ్లీ ప్రారంభించండి", privacy: "గోప్యత", terms: "నిబంధనలు", report: "సమస్యను నివేదించండి", down_title: "గేమ్ సర్వర్‌ను చేరుకోలేకపోతున్నాం", down_text: "ఇది నిద్ర నుండి లేస్తుండవచ్చు (ఉచిత హోస్టింగ్ ఎవరూ ఆడకపోతే నిద్రపోతుంది). మీ రూమ్ సురక్షితం, మేము ప్రయత్నిస్తూనే ఉంటాము." }
 };
+const I18N_EXTRA = {
+  hub_missions: ["Missions", "मिशन", "మిషన్లు"],
+  hub_spin: ["Spin", "स्पिन", "స్పిన్"],
+  hub_season: ["Season", "सीज़न", "సీజన్"],
+  hub_ranks: ["Ranks", "रैंक", "ర్యాంకులు"],
+  live_online: ["online", "ऑनलाइन", "ఆన్\u200cలైన్"],
+  live_playing: ["playing", "खेल रहे", "ఆడుతున్నారు"],
+  live_gotd: ["Game of the day", "आज का गेम", "ఈ రోజు గేమ్"],
+  live_gems2x: ["2× gems", "2× जेम्स", "2× జెమ్స్"],
+  live_trending: ["Trending", "ट्रेंडिंग", "ట్రెండింగ్"],
+  live_pod: ["Player of the day", "आज का खिलाड़ी", "ఈ రోజు ఆటగాడు"],
+  hub_title: ["Daily hub", "डेली हब", "డైలీ హబ్"],
+  lb_title: ["Leaderboard", "लीडरबोर्ड", "లీడర్\u200cబోర్డ్"],
+  lb_day: ["Today", "आज", "ఈ రోజు"],
+  lb_week: ["This week", "इस हफ़्ते", "ఈ వారం"],
+  lb_all: ["All time", "अब तक", "అన్ని కాలాల"],
+  spin_now: ["SPIN NOW", "अभी स्पिन करें", "ఇప్పుడు స్పిన్ చేయండి"],
+  claim: ["Claim", "लें", "తీసుకోండి"],
+  daily_missions: ["Daily missions", "दैनिक मिशन", "రోజువారీ మిషన్లు"],
+  weekly_missions: ["Weekly missions", "साप्ताहिक मिशन", "వారపు మిషన్లు"],
+  tournament: ["Tournament", "टूर्नामेंट", "టోర్నమెంట్"],
+  rate_match: ["How was this match?", "यह मैच कैसा रहा?", "ఈ మ్యాచ్ ఎలా ఉంది?"],
+  start_quiz: ["START QUIZ", "क्विज़ शुरू करें", "క్విజ్ ప్రారంభించండి"],
+  play_again: ["PLAY AGAIN", "फिर खेलें", "మళ్లీ ఆడండి"],
+  quiz_topic: ["Topic", "विषय", "అంశం"],
+  mom: ["MAN OF THE MATCH", "मैन ऑफ़ द मैच", "మ్యాన్ ఆఫ్ ద మ్యాచ్"],
+  set_sound: ["Sound effects", "साउंड इफ़ेक्ट", "సౌండ్ ఎఫెక్ట్స్"],
+  set_volume: ["Volume", "आवाज़", "వాల్యూమ్"],
+  set_music: ["Background music", "बैकग्राउंड म्यूज़िक", "బ్యాక్\u200cగ్రౌండ్ సంగీతం"],
+  set_haptics: ["Vibration", "वाइब्रेशन", "వైబ్రేషన్"],
+  set_large: ["Large text", "बड़े अक्षर", "పెద్ద అక్షరాలు"],
+  set_cb: ["Colour-blind friendly", "रंग-अंधता अनुकूल", "రంగు అంధత్వ అనుకూలం"],
+  set_hc: ["High contrast", "हाई कॉन्ट्रास्ट", "హై కాంట్రాస్ట్"],
+  wake_title: ["Waking up the server…", "सर्वर जाग रहा है…", "సర్వర్ మేల్కొంటోంది…"],
+  reconnecting: ["Reconnecting… your seat is safe", "दोबारा जुड़ रहे हैं… आपकी सीट सुरक्षित है", "మళ్లీ కనెక్ట్ అవుతోంది… మీ సీటు సురక్షితం"],
+  block: ["Block", "ब्लॉक करें", "బ్లాక్ చేయండి"],
+  report_player: ["Report", "रिपोर्ट करें", "రిపోర్ట్ చేయండి"]
+};
+Object.entries(I18N_EXTRA).forEach(([k, v]) => { I18N.en[k] = v[0]; I18N.hi[k] = v[1]; I18N.te[k] = v[2]; });
+const tt = (k, f) => { const l = localStorage.getItem("gameZoneLang") || "en"; return (I18N[l] && I18N[l][k]) || I18N.en[k] || f || k; };
 function applyLang() {
   const l = localStorage.getItem("gameZoneLang") || "en", d = I18N[l] || I18N.en;
   document.documentElement.lang = l;

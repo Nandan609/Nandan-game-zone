@@ -1,7 +1,7 @@
 // Car Racing
 // Client code for this game only. Shared helpers ($, socket, room, myId, toast, escapeHtml) come from js/core.
 
-let held = { gas: false, brake: false };
+let held = { gas: false, brake: false, nitro: false };
 // CAR RACING
 function renderCar(s) {
   if (!$("raceCanvas")) {
@@ -10,9 +10,10 @@ function renderCar(s) {
       <canvas id="raceCanvas" width="720" height="940"></canvas>
       <p>Distance: <b id="myDistance">0 m</b> / <span id="carTotal"></span> m · Collisions: <b id="myCollisions">0 / 5</b></p>
       <p id="myCarStatus" class="muted">Avoid other cars and traffic. Five collisions eliminate you!</p>
-      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Swipe on the road or press the lane buttons to change lanes yourself. Keyboard: <b>W</b> / ↑ gas, <b>S</b> / ↓ brake, <b>A</b> / ← left, <b>D</b> / → right.</p>
+      <p>Hold GAS to accelerate. Hold BRAKE to slow down. Swipe on the road or press the lane buttons to change lanes yourself. Keyboard: <b>W</b> / ↑ gas, <b>S</b> / ↓ brake, <b>A</b> / ← left, <b>D</b> / → right, <b>N</b> or <b>Shift</b> nitro boost.</p>
       <div class="row" style="justify-content:center">
         <button id="gasToggle" onpointerdown="setCarControl('gas',true)" onpointerup="setCarControl('gas',false)" onpointerleave="setCarControl('gas',false)" ontouchcancel="setCarControl('gas',false)">⬆ HOLD GAS</button>
+        <button class="nitro-btn" id="nitroBtn" onpointerdown="setCarControl('nitro',true)" onpointerup="setCarControl('nitro',false)" onpointerleave="setCarControl('nitro',false)" ontouchcancel="setCarControl('nitro',false)">🔥 NITRO</button>
         <button class="red" id="brakeToggle" onpointerdown="setCarControl('brake',true)" onpointerup="setCarControl('brake',false)" onpointerleave="setCarControl('brake',false)" ontouchcancel="setCarControl('brake',false)">BRAKE</button>
         <button class="lane-btn" onpointerdown="carLane('left')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();carLane('left')}">⬅ LANE</button>
         <button class="lane-btn" onpointerdown="carLane('right')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();carLane('right')}">LANE ➡</button>
@@ -326,6 +327,7 @@ function carFrame(now) {
   if (carAnim.lastCol >= 0 && col > carAnim.lastCol) { carAnim.shake = .45; carAnim.flash = 1; for (let i = 0; i < 18; i++) carAnim.parts.push({ x: CW / 2, y: CH - 60, vx: (Math.random() - .5) * 260, vy: -Math.random() * 220 - 40, life: .7, c: ["#ffd23f", "#ff8a3d", "#fff"][i % 3], sz: 2.5 }); try { sfx.play("crash"); navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
   carAnim.lastCol = col;
   carAnim.shake = Math.max(0, carAnim.shake - dt); carAnim.flash = Math.max(0, carAnim.flash - dt * 2.2);
+  if (mine.boost && running) { for (let k = 0; k < 2; k++) { const side = k ? 20 : -20; carAnim.parts.push({ x: CW / 2 + side, y: CH - 34, vx: side * .5 + (Math.random() - .5) * 20, vy: 70 + Math.random() * 60, life: .45, c: Math.random() < .5 ? "#22d3ee" : "#ffffff", sz: 3 + Math.random() * 3 }); } carAnim.shake = Math.max(carAnim.shake || 0, .08); }
   if (mine.skid && running) { for (let k = 0; k < 2; k++) { const side = k ? 24 : -24; carAnim.parts.push({ x: CW / 2 + side, y: CH - 30, vx: side * .6 + (Math.random() - .5) * 30, vy: -20 - Math.random() * 40, life: .8, c: "#e8e8e8", sz: 5 + Math.random() * 5, smoke: 1 }); } }
   carAnim.parts = carAnim.parts.filter(p => (p.life -= dt) > 0);
 
@@ -479,6 +481,10 @@ function carHud(x, T, s, ents, mineE, mine, myD, FIN, lvl, base, now, running) {
   const fr = Math.min(1, spd / 240), gcol = fr > .8 ? "#ff3b5c" : fr > .55 ? "#ffd23f" : "#2cf5a6";
   x.strokeStyle = gcol; x.beginPath(); x.arc(cx, cy, r - 4, Math.PI * 1.05, Math.PI * (1.05 + .9 * fr)); x.stroke(); x.lineCap = "butt";
   x.fillStyle = "#fff"; x.font = "bold 22px Arial"; x.textAlign = "center"; x.fillText(String(Math.floor(spd)), cx, cy - 4); x.font = "bold 9px Arial"; x.fillStyle = "#ffffffaa"; x.fillText("KM/H", cx, cy + 8); x.textAlign = "left";
+  // nitro charge
+  { const nit = mine.nitro == null ? 60 : mine.nitro; carBox(x, "#000a", 236, CH - 66, 118, 22, 10); x.fillStyle = "#ffffff26"; x.fillRect(246, CH - 58, 98, 7);
+    const g = x.createLinearGradient(246, 0, 344, 0); g.addColorStop(0, "#22d3ee"); g.addColorStop(1, mine.boost ? "#fff" : "#7c4dff"); x.fillStyle = g; x.fillRect(246, CH - 58, 98 * nit / 100, 7);
+    x.font = "bold 8px Arial"; x.fillStyle = "#ffffffaa"; x.fillText(mine.boost ? "NITRO!" : "NITRO (N)", 246, CH - 48 + 1); }
   // damage
   carBox(x, "#000a", 236, CH - 40, 118, 34, 12); x.font = "bold 11px Arial"; x.fillStyle = "#ffffffaa"; x.fillText("DAMAGE", 246, CH - 19);
   for (let i = 0; i < 5; i++) { x.fillStyle = i < (mine.collisions || 0) ? "#ff3b5c" : "#ffffff30"; x.fillRect(306 + i * 8, CH - 31, 6, 15); }
@@ -537,8 +543,8 @@ function sendCarInput() {
 }
 
 // Keyboard controls (desktop): W / ↑ gas · S / ↓ brake · A / ← left lane · D / → right lane
-const carKeyDown = { gas: new Set(), brake: new Set() };
-const CAR_KEYS = { KeyW: ["gas"], ArrowUp: ["gas"], KeyS: ["brake"], ArrowDown: ["brake"], KeyA: ["lane", "left"], ArrowLeft: ["lane", "left"], KeyD: ["lane", "right"], ArrowRight: ["lane", "right"] };
+const carKeyDown = { gas: new Set(), brake: new Set(), nitro: new Set() };
+const CAR_KEYS = { KeyW: ["gas"], ArrowUp: ["gas"], KeyS: ["brake"], KeyN: ["nitro"], ShiftLeft: ["nitro"], ShiftRight: ["nitro"], ArrowDown: ["brake"], KeyA: ["lane", "left"], ArrowLeft: ["lane", "left"], KeyD: ["lane", "right"], ArrowRight: ["lane", "right"] };
 function carTyping(e) { const t = e.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable); }
 window.addEventListener("keydown", e => {
   if (currentGame !== "car" || carTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -553,5 +559,5 @@ window.addEventListener("keyup", e => {
   carKeyDown[m[0]].delete(e.code);
   if (currentGame === "car" && !carKeyDown[m[0]].size && held[m[0]]) { held[m[0]] = false; sendCarInput(); }
 });
-window.addEventListener("blur", () => { carKeyDown.gas.clear(); carKeyDown.brake.clear(); if (held.gas || held.brake) { held = { gas: false, brake: false }; if (currentGame === "car") sendCarInput(); } });
-function carReset() { held = { gas: false, brake: false }; carKeyDown.gas.clear(); carKeyDown.brake.clear(); }
+window.addEventListener("blur", () => { carKeyDown.gas.clear(); carKeyDown.brake.clear(); carKeyDown.nitro.clear(); if (held.gas || held.brake || held.nitro) { held = { gas: false, brake: false, nitro: false }; if (currentGame === "car") sendCarInput(); } });
+function carReset() { held = { gas: false, brake: false, nitro: false }; carKeyDown.gas.clear(); carKeyDown.brake.clear(); carKeyDown.nitro.clear(); }

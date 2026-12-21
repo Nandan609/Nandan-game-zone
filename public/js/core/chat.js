@@ -22,6 +22,7 @@ function chatSync(){
 }
 socket.on("chat:msg", m => {
   if (!room || chat.seen.has(m.id)) return;
+  if (typeof isBlocked === "function" && isBlocked(m.pid)) return;   // blocked players are hidden
   chat.seen.add(m.id); chat.msgs.push(m); if (chat.msgs.length > 100) chat.msgs.shift();
   if (!chat.open && m.pid !== myId) { chat.unread++; chatBadge(); }
   chatRender();
@@ -35,7 +36,7 @@ function chatBadge(){
 function chatRender(){
   const list = $("chatList"); if (!list) return;
   const near = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
-  list.innerHTML = chat.msgs.length ? chat.msgs.map(m => `<div class="cm${m.pid === myId ? " me" : ""}">${m.pid === myId ? "" : "<b>" + escapeHtml(m.name) + "</b>"}<p>${escapeHtml(m.text)}</p><time>${new Date(m.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>`).join("") : '<div class="chat-empty">No messages yet.<br>Say hi to your team! 👋</div>';
+  list.innerHTML = chat.msgs.length ? chat.msgs.filter(m => !(typeof isBlocked === "function" && isBlocked(m.pid))).map(m => `<div class="cm${m.pid === myId ? " me" : ""}">${m.pid === myId ? "" : "<b>" + escapeHtml(m.name) + "</b>"}<p>${escapeHtml(m.text)}</p><time>${new Date(m.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>`).join("") : '<div class="chat-empty">No messages yet.<br>Say hi to your team! 👋</div>';
   if (near || chat.open) list.scrollTop = list.scrollHeight;
 }
 function toggleChat(){

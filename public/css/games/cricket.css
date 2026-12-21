@@ -250,3 +250,11 @@ html[data-theme=light] .cricket-control-panel{background:#fff;border-color:#d6dc
 .run-dive{background:linear-gradient(180deg,#f59e0b,#b45309);color:#fff}
 @keyframes runCall{to{transform:scale(1.07);box-shadow:0 0 0 4px #facc1599}}
 @media(max-width:560px){.runpad{bottom:66px}}
+
+/* ---- live commentary + man of the match ---- */
+.comm-box{position:absolute;left:10px;top:54px;z-index:5;max-width:min(330px,62%);display:grid;gap:4px;pointer-events:none}
+.comm-box div{padding:6px 10px;border-radius:12px;background:#050b1ccc;border:1px solid #ffffff2a;color:#fff;font:600 11px/1.3 system-ui,sans-serif}
+.comm-box div i{font-style:normal;font-weight:800;color:#7dd3fc;margin-right:6px}
+.comm-box .new{border-color:#38bdf8;animation:commIn .45s}.comm-box .big{border-color:#facc15;color:#fde68a}.comm-box .old{opacity:.65}
+@keyframes commIn{from{transform:translateX(-18px);opacity:0}}
+@media(max-width:560px){.comm-box{top:48px;max-width:70%}.comm-box .old{display:none}}

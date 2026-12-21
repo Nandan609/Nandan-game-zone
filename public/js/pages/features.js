@@ -48,6 +48,11 @@ function computeResult() {
     const order = s.order.slice().sort((a, b) => (a.id === s.winner ? -1 : b.id === s.winner ? 1 : a.count - b.count));
     return { key: "uno" + s.winner + JSON.stringify(s.order.map(p => p.score)), title: pname(s.winner) + " wins the round!", winners: [s.winner], quiet: true, rows: order.map(p => ({ id: p.id, name: p.name, text: p.count + " cards left" })) };
   }
+  if (g === "quiz" && s.over) {
+    const rows = room.players.map(p => ({ id: p.id, name: p.name, v: (s.scores || {})[p.id] || 0 })).sort((a, b) => b.v - a.v).map(x => ({ id: x.id, name: x.name, text: x.v + " pts" }));
+    if (rows.length === 1) return { key: "quiz" + JSON.stringify(s.scores), title: rows[0].text.replace(" pts", "") >= 1000 ? "Brilliant quiz!" : "Quiz complete!", winners: [rows[0].id], coop: true, rows };
+    return { key: "quiz" + JSON.stringify(s.scores), title: rows[0].name + " wins the quiz!", winners: [rows[0].id], rows };
+  }
   if (g === "cricket" && s.result) {
     const rows = [0, 1].map(i => ({ id: "t" + i, name: s.teamNames[i], text: s.runs[i] + "/" + s.wickets[i] }));
     const w = [0, 1].find(i => s.result.indexOf(s.teamNames[i] + " win") === 0);
@@ -74,7 +79,10 @@ function showResult(r) {
     else if (r.winners.length > 1 || room.game === "cricket") { earned = recordResult(room.game, mine, mine ? 1 : 2, 2); placeTxt = mine ? "Winning team" : "Losing team"; }
     else if (nPl) { const place = idx + 1; earned = recordResult(room.game, mine, place, nPl); placeTxt = ORDW[place - 1] + " of " + nPl; }
     else { earned = recordResult(room.game, mine, mine ? 1 : 2, 2); placeTxt = mine ? "Winner" : "Runner-up"; }
+    if (amIn && typeof isGotd === "function" && isGotd(room.game) && earned) placeTxt += " · ⭐ 2× game of the day";
+    if (amIn && window.__streakBonus) placeTxt += " · 🔥 " + stats.streak + "-win streak +" + window.__streakBonus;
   }
+  window.__lastEarn = { earned, placeTxt };
   if (r.quiet) { if (earned) toast("💎 +" + earned + " gems · " + placeTxt); return; }
   const sk = room.code + ":" + room.game, sr = series[sk] || (series[sk] = { wins: {}, games: 0 });
   sr.games++; r.winners.forEach(w => { sr.wins[w] = (sr.wins[w] || 0) + 1; });
@@ -174,13 +182,14 @@ function ensureReactBar() {
   const seats = $("gameOpenSeats"); seats.parentNode.insertBefore(bar, seats);
 }
 function sendReact(e) { socket.emit("room:react", e); }
-socket.on("room:react", d => { vfx.floatEmoji(d.emoji, escapeHtml(d.name)); sfx.play("pop"); });
+socket.on("room:react", d => { if (typeof isBlocked === "function" && isBlocked(d.pid)) return; vfx.floatEmoji(d.emoji, escapeHtml(d.name)); sfx.play("pop"); });
 
 // ---------- how to play ----------
 const HOWTO = {
   ludo: ["🎲|Roll the dice when it is your turn.", "6️⃣|You need a 6 to bring a token out of the yard.", "⚔️|Land on another player's token to send it home (safe squares ⭐ protect you).", "🏠|Get all four tokens home with the exact roll to win."],
   uno: ["🃏|Play a card that matches the colour or the number/symbol on the pile.", "🚫|Skip, Reverse, +2 and Wild +4 change the game. Wild +4 only when you have no card of the colour.", "📣|With one card left press UNO! before someone catches you.", "🏆|Empty your hand first to win the round."],
   tic: ["❌|Take turns placing X and O.", "➖|Get three in a row, a column or a diagonal.", "🤖|Playing alone? The host can add a computer player in the lobby."],
+  quiz: ["🧠|The host picks a topic and starts the quiz.", "⏱️|Each question has 15 seconds. Answer fast: quicker correct answers earn more points.", "🔥|Answer correctly in a row for a streak bonus.", "🏆|After 10 questions the highest score wins. You can play alone too."],
   rps: ["✊|Everyone picks Rock, Paper or Scissors in secret.", "👀|Moves are revealed together. Rock beats Scissors, Scissors beats Paper, Paper beats Rock.", "➡️|The host starts the next round."],
   car: ["🚗|The host picks the vehicle for everyone and the level, then starts. Unlock more vehicles by levelling up or with gems.", "⬅️➡️|Swipe on the road, press the lane buttons, or press A / D (or ← / →) to change lanes yourself.", "⛽|Hold W (or ↑) for gas and S (or ↓) to brake. On phones use the buttons.", "🚧|Avoid traffic and other cars. Five crashes and you are out.", "🏁|First to the finish line wins. You can race alone too."],
   space: ["👈👉|Move left and right.", "🔫|Fire with the big red button (or space bar).", "❤️|You have 3 lives. Don't let enemies reach you.", "🤝|Play together for a team score, or fly solo."],
@@ -212,7 +221,7 @@ function copyRoomCode() {
 function avatarHtml(p, k) {
   const col = p.color || AV_COLORS[k % 6];
   const fr = p.frame && p.frame !== "none" ? " fr-" + String(p.frame).replace(/[^a-z]/g, "") : "";
-  return `<span class="avatar emo${fr}" style="--av:${col}">${p.avatar || escapeHtml((p.name || "?").trim().charAt(0).toUpperCase())}</span>`;
+  return `<span class="avatar emo${fr}" style="--av:${col}">${p.avatar || escapeHtml((p.name || "?").trim().charAt(0).toUpperCase())}${typeof accHtml === "function" ? accHtml(p.acc) : ""}</span>`;
 }
 function seatActions(p) {
   if (!room || room.hostId !== myId || p.id === myId) return "";

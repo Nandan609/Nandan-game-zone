@@ -172,6 +172,7 @@ module.exports = {
 
     p.gas = !!input.gas;
     p.brake = !!input.brake;
+    p.nitroOn = !!input.nitro;
 
     const tryLane = ln => moveLane(room.state, playerId, ln);
     if (input.left) tryLane(p.lane - 1);
@@ -203,7 +204,13 @@ module.exports = {
 
         const dt = 0.05;
         if (p.ai) driveComputer(s, id, p);
-        if (p.gas) p.speed = Math.min(240, p.speed + 115 * dt);
+        // NITRO: a charge that fills while you drive and burns fast when used. Boost = more top speed and a harder push.
+        if (p.nitro == null) p.nitro = 60;
+        if (p.ai) p.nitroOn = p.nitroOn ? p.nitro > 8 : (p.nitro > 70 && !p.skid && Math.random() < 0.025);
+        const nOn = !!p.nitroOn && p.nitro > 0 && p.speed > 20;
+        if (nOn) p.nitro = Math.max(0, p.nitro - 1.6); else if (p.gas) p.nitro = Math.min(100, p.nitro + 0.22);
+        p.boost = nOn;
+        if (p.gas || nOn) p.speed = Math.min(nOn ? 285 : 240, p.speed + (nOn ? 230 : 115) * dt);
         else p.speed = Math.max(0, p.speed - 18 * dt);
         if (p.brake) p.speed = Math.max(0, p.speed - 190 * dt);
 

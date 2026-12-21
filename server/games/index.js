@@ -7,7 +7,8 @@ const list = [
   require("./car"),
   require("./ludo"),
   require("./cricket"),
-  require("./uno")
+  require("./uno"),
+  require("./quiz")
 ];
 
 const GAMES = Object.fromEntries(list.map(g => [g.id, g]));

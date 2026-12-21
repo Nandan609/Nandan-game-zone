@@ -10,7 +10,7 @@ const {
 } = R;
 
 const io = () => R.io();
-const gameName = id => ({ rps: "Rock Paper Scissors", tic: "Tic Tac Toe", space: "Space Shooter", car: "Car Racing", ludo: "Ludo", cricket: "Cricket" }[id] || id);
+const gameName = id => ({ rps: "Rock Paper Scissors", tic: "Tic Tac Toe", space: "Space Shooter", car: "Car Racing", ludo: "Ludo", cricket: "Cricket", uno: "UNO", quiz: "Quick Quiz" }[id] || id);
 
 function joinPlayer(socket, room, playerId, name) {
   const player = { id: playerId, name, ready: false, connected: true, socketId: socket.id, ...profileOf(socket) };
@@ -144,8 +144,8 @@ function register(socket) {
     emitRoom(room);
   });
 
-  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin, rocket, frame, lvl, status }) => {
-    setProfile(socket, { avatar, color, skin, rocket, frame, lvl, status });
+  socket.on("room:create", ({ name, playerId, game, size, avatar, color, skin, rocket, acc, ncol, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, rocket, acc, ncol, frame, lvl, status });
     if (!mod.ipRateOk(socket, "create", 8, 60000)) return sendError(socket, "Too many rooms created. Please wait a minute.");
     playerId = String(playerId || "").trim();
     if (!playerId) return sendError(socket, "Player identity is missing. Refresh the page.");
@@ -159,8 +159,8 @@ function register(socket) {
   });
 
   // JOIN BY CODE. Before the match: normal seat. During the match: ask the host for approval.
-  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin, rocket, frame, lvl, status }) => {
-    setProfile(socket, { avatar, color, skin, rocket, frame, lvl, status });
+  socket.on("room:join", ({ code: rawCode, name, playerId, avatar, color, skin, rocket, acc, ncol, frame, lvl, status }) => {
+    setProfile(socket, { avatar, color, skin, rocket, acc, ncol, frame, lvl, status });
     if (!mod.ipRateOk(socket, "join", 25, 60000)) return sendError(socket, "Too many join attempts. Please wait a minute.");
     const room = rooms.get(String(rawCode || "").toUpperCase().trim());
     playerId = String(playerId || "").trim();
