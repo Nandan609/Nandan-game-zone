@@ -87,11 +87,11 @@ renderLudo = function (s) {
 };
 
 // ---- UNO: played card flies to the pile, action cards announce themselves ----
-const unoBase = renderUno; let unoSeen = null, unoWon = false;
+const unoBase = renderUno; let unoFxSeen = null, unoWon = false;
 renderUno = function (s) {
   unoBase(s);
   const lp = s.lastPlay, pile = document.querySelector("#gameContent .uno-center"), n = lp ? lp.n : 0;
-  if (pile && lp && unoSeen !== null && n > unoSeen && !calm()) {
+  if (pile && lp && unoFxSeen !== null && n > unoFxSeen && !calm()) {
     const [x, y] = mid(pile), from = lp.id === myId ? innerHeight - y : -y;
     const f = fxEl(document.body, unoCard(lp.card), `position:fixed;left:${x}px;top:${y}px;z-index:999;pointer-events:none`);
     f.animate([{ transform: `translate(-50%,-50%) translateY(${from}px) rotate(-200deg) scale(1.3)` }, { transform: "translate(-50%,-50%) rotate(8deg)" }], { duration: 550, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => f.remove();
@@ -102,5 +102,5 @@ renderUno = function (s) {
     }
   }
   if (s.winner && !unoWon && pile) burst(...mid(pile), ["🎉", "🏆", "✨"], 28);
-  unoSeen = n; unoWon = !!s.winner;
+  unoFxSeen = n; unoWon = !!s.winner;
 };
