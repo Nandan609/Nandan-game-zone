@@ -16,6 +16,7 @@ function bossDown(s) {
   s.drops.push({ x: s.boss.x - 20, y: s.boss.y, type: "heart" }, { x: s.boss.x + 20, y: s.boss.y, type: "shield" });
   s.fx.push({ k: "boom", x: s.boss.x, y: s.boss.y, big: 1 });
   s.boss = null; s.ebullets = []; s.wave++;
+  for (const q of Object.values(s.players)) if (q.alive) q.pick = true;
   s.message = "🏆 Boss defeated! Team bonus +15 each.";
 }
 
@@ -52,7 +53,8 @@ module.exports = {
       if (input.up) p.y = clampY(p.y - 16);
       if (input.down) p.y = clampY(p.y + 16);
       const rapid = p.rapid > s.frame;
-      if (input.shoot && p.bullets.length < (rapid ? 12 : 5)) {
+      if (input.shoot && p.bullets.length < (rapid ? 12 : 5) + 3 * (p.up?.cannon || 0)) {
+        for (let i = 1; i <= Math.min(3, p.up?.cannon || 0); i++) p.bullets.push({ x: p.x + (i % 2 ? -10 : 10) * i, y: p.y - 8, vx: (i % 2 ? -.7 : .7) * i });
         p.bullets.push({ x: p.x, y: p.y - 12, vx: 0 });
         if (rapid) { p.bullets.push({ x: p.x - 8, y: p.y - 8, vx: -2.2 }); p.bullets.push({ x: p.x + 8, y: p.y - 8, vx: 2.2 }); }
       }
@@ -63,6 +65,11 @@ module.exports = {
       const tx = Number(d && d.x); if (!Number.isFinite(tx)) return;
       p.x = Math.max(22, Math.min(338, p.x + Math.max(-30, Math.min(30, tx - p.x))));
       const ty = Number(d && d.y); if (Number.isFinite(ty)) p.y = clampY(p.y + Math.max(-30, Math.min(30, ty - p.y)));
+    });
+    socket.on("space:upgrade", k => {
+      const { p } = pilot(); if (!p || !p.pick || !["cannon", "hull", "reactor"].includes(k)) return;
+      p.pick = false; p.up = p.up || {}; p.up[k] = (p.up[k] || 0) + 1;
+      if (k === "hull") { p.health = Math.min(5, p.health + 2); p.shield = true; }
     });
     // NOVA BOMB: needs a full charge. Wipes enemy ships and shots from the screen and hurts the boss.
     socket.on("space:bomb", () => {
@@ -103,15 +110,18 @@ module.exports = {
     // boss waves
     if (!s.boss && BOSS_FRAMES.includes(s.frame)) {
       const max = 18 + 8 * Math.max(1, alive.length) + s.wave * 8;
-      s.boss = { x: 180, y: 46, hp: max, max, dir: 1 };
-      s.message = "⚠️ BOSS INCOMING! Everybody fire!";
+      s.boss = { x: 180, y: 46, hp: max, max, dir: 1, kind: s.wave % 3 };
+      s.message = "⚠️ " + ["MOTHERSHIP", "HYDRA", "DREADNOUGHT"][s.wave % 3] + " incoming!";
     }
     if (s.boss) {
       const b = s.boss;
       b.x += 2.2 * b.dir; if (b.x > 320 || b.x < 40) b.dir *= -1;
-      if (s.frame % 36 === 0) {
-        s.ebullets.push({ x: b.x, y: b.y + 24, vx: 0 });
-        if (s.wave >= 1) { s.ebullets.push({ x: b.x - 14, y: b.y + 24, vx: -1.2 }); s.ebullets.push({ x: b.x + 14, y: b.y + 24, vx: 1.2 }); }
+      const rage = b.hp < b.max / 2;   // below half health every boss fires faster
+      if (s.frame % (rage ? 24 : 38) === 0) {
+        const shot = (dx, vx) => s.ebullets.push({ x: b.x + dx, y: b.y + 24, vx });
+        if (b.kind === 1) for (let v = -2; v <= 2; v++) shot(v * 6, v * (rage ? 1.3 : 1));
+        else if (b.kind === 2) { const q = alive[s.frame % alive.length || 0]; const vx = q ? Math.max(-3, Math.min(3, (q.x - b.x) / ((q.y - b.y) / 5))) : 0; shot(-30, vx); shot(30, vx); }
+        else { shot(0, 0); if (rage) { shot(-14, -1.2); shot(14, 1.2); } }
       }
     }
     for (const e of s.ebullets) { e.y += 5; e.x += e.vx || 0; }
@@ -121,6 +131,7 @@ module.exports = {
 
     for (const p of Object.values(s.players)) {
       if (!p.alive) continue;
+      if (p.up?.reactor && s.frame % 10 === 0) p.charge = Math.min(100, p.charge + p.up.reactor);
       p.bullets.forEach(b => { b.y -= 9; b.x += b.vx || 0; });
       for (const b of p.bullets) {
         if (s.boss && Math.abs(b.x - s.boss.x) < 34 && Math.abs(b.y - s.boss.y) < 26) {

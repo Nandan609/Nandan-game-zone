@@ -354,6 +354,8 @@ function carFrame(now) {
   // sprites bucketed by segment
   const buckets = {};
   const put = (z, f) => { const n = Math.floor(z / SEGU) - base; if (n >= 0 && n < DRW && segs[n]) (buckets[n] ||= []).push([z, f]); };
+  const gh = carGhost(s, myD, carVis[mineE.id], now);
+  if (gh) put(gh.d * CU, () => ({ kind: "ghost", g: gh }));
   for (const o of s.obstacles || []) put(o.distance * CU, () => ({ kind: "obs", o }));
   for (const e of ents) put(e.d * CU, () => ({ kind: "car", e }));
   const finI = Math.floor(FIN * CU / SEGU);
@@ -397,6 +399,7 @@ function carFrame(now) {
         const oy = sg.h1 + (sg.h2 - sg.h1) * pc, ox = sg.o1 + (sg.o2 - sg.o1) * pc, sy = HZ + sc * (camY - oy) * (CH / 2), pu = sc * CW / 2;
         let lat, color, skin, label = null, alpha = 1, brk = false;
         if (it.kind === "obs") { lat = (it.o.lane - 1.5) * LANEW; const hh = carHash(it.o.id); color = ["#8b8f98", "#c9b037", "#4a6fa5", "#9b4d4d", "#5c8a5c"][hh % 5]; skin = hh % 3 === 0 ? "truck" : "classic"; }
+        else if (it.kind === "ghost") { lat = (it.g.lane - 1.5) * LANEW; color = "#7df9ff"; skin = mine.skin; alpha = .4; label = "👻 Best " + it.g.time + "s"; }
         else { const e = it.e; if (e.id === mineE.id) continue; lat = (carVis[e.id] - 1.5) * LANEW; color = e.p.color; skin = e.p.skin; alpha = e.p.eliminated ? .35 : 1; label = (e.p.pos ? e.p.pos + " · " : "") + info(e.id); brk = e.p.brake; }
         const sx = CW / 2 + sc * (ox + lat - camX) * CW / 2, k = 4 * pu;
         if (sx < -80 || sx > CW + 80) continue;

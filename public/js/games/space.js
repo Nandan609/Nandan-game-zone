@@ -50,6 +50,7 @@ function renderSpace(s) {
   const me = s.players[myId], ready = me && me.alive && me.charge >= 100;
   const nb = $("spN"); if (nb) { nb.classList.toggle("ready", !!ready); nb.disabled = !ready; $("spRing").style.strokeDashoffset = 94.2 * (1 - (me ? me.charge : 0) / 100); $("spNovaT").textContent = ready ? "NOVA!" : Math.floor(me ? me.charge : 0) + "%"; }
   $("spaceOver").textContent = s.over ? (Object.values(s.players).some(p => p.alive) ? "🏆 Mission complete! The squad survived." : "💥 Mission failed. The squad was destroyed.") : "";
+  spaceUpgradeUI(me, s);
   spaceFx.last = { s, t: performance.now() };
   if (!spaceFx.raf) spaceFx.raf = requestAnimationFrame(spaceFrame);
   if (!spaceFx.timer) spaceFx.timer = setInterval(spaceSend, 45);
@@ -115,7 +116,7 @@ function spaceEvents(s) {
   }
   const z = Math.min(2, Math.floor(s.frame / SP_END * 3));
   if (F.lastZone !== z) { if (F.lastZone >= 0) F.ann = { text: "ZONE " + (z + 1) + " · " + SP_ZONES[z].name.toUpperCase(), t: 2.6, c: SP_ZONES[z].b }; F.lastZone = z; }
-  if (s.boss && !F.lastBoss) { F.ann = { text: "⚠ WARNING · MOTHERSHIP", t: 3, c: "#ff3b5c" }; sfx.play("warn"); }
+  if (s.boss && !F.lastBoss) { F.ann = { text: "⚠ WARNING · " + ["MOTHERSHIP", "HYDRA", "DREADNOUGHT"][s.boss.kind || 0], t: 3, c: "#ff3b5c" }; sfx.play("warn"); }
   F.lastBoss = !!s.boss;
 }
 
@@ -202,7 +203,7 @@ function spEnemy(x, e, now, flash) {
   x.restore();
 }
 function spBoss(x, b, now) {
-  x.save(); x.translate(b.x, b.y);
+  x.save(); x.translate(b.x, b.y); if (b.kind) x.filter = `hue-rotate(${b.kind * 120}deg)`;
   const hover = Math.sin(now / 400) * 2; x.translate(0, hover);
   const gl = x.createRadialGradient(0, 8, 10, 0, 10, 90); gl.addColorStop(0, "#ff3b5c55"); gl.addColorStop(1, "#ff3b5c00"); x.fillStyle = gl; x.fillRect(-100, -50, 200, 130);
   const hg = x.createLinearGradient(0, -22, 0, 26); hg.addColorStop(0, "#8b95ad"); hg.addColorStop(.5, "#3c455c"); hg.addColorStop(1, "#181d2b");

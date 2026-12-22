@@ -39,6 +39,9 @@ const BRAINS = {
   cricket(room, bot) {
     const s = room.state;
     if (!s || s.result) return false;
+    const o = s.lastOutcome;   // hold the next ball while the slow-motion replay plays
+    if (o && o.seq !== s.seenSeq) { s.seenSeq = o.seq; if (o.wicket || o.runs >= 4) s.holdUntil = Date.now() + 12500; }
+    if (Date.now() < (s.holdUntil || 0)) return false;
     if (s.review && s.review.open) return false;   // umpire is checking a decision
     if (s.toss && s.toss.stage !== "done") return false;   // the toss comes first
     const humansOn = team => s.teams[team].some(id => { const p = room.players.get(id); return p && !p.bot && p.connected; });

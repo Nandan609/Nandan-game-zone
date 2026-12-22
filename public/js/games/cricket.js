@@ -287,7 +287,8 @@ function initCricket3D(state,cameraView,action){
   const outcome=state.lastOutcome||{},anim=outcome.animation||{},ld=state.lastDelivery||{};
   const replay=action==="shot"&&!!outcome.drs,notOutReplay=replay&&!!outcome.overturnedFrom;
   const runs=Number(outcome.runs)||0,dis=outcome.wicket?(outcome.dismissal||anim.dismissal||"out"):(replay&&outcome.overturnedFrom?outcome.overturnedFrom:null);
-  const SLOW=replay?1.7:1;
+  const slo=action==="shot"&&!replay?window.__slow:null;
+  const SLOW=slo?2.8:replay?1.7:1;
   const style=ld.style||"fast",pace=Number(ld.pace||state.pace)||70,len=ld.length||"good";
   const dxEnd=ld.line==="leg"?-.5:ld.line==="off"?.5:0;
   const zb=len==="yorker"||style==="yorker"?6.3:len==="full"?5.1:(len==="bouncer"||len==="short"||style==="bouncer")?1.0:3.3;
@@ -330,7 +331,7 @@ function initCricket3D(state,cameraView,action){
   const liveRun=state.run||null,resultMode=action==="result";
   const liveLegs=liveRun?(liveRun.auto?Array.from({length:liveRun.available},(_,i)=>({start:liveRun.startAt+500+i*1100,end:liveRun.startAt+500+(i+1)*1100,dive:false})):(liveRun.legs||[])):[];
   let umpCam=false,umpAt=0,fielderSet=false;
-  const dur=action==="result"?2800:action==="delivery"?3200-pace*9:action==="shot"?(hitStumps?1900:nRun?2900+nRun*700:3000):0,start=performance.now();
+  const dur=action==="result"?2800:action==="delivery"?3200-pace*9:action==="shot"?(hitStumps?1900:nRun?2900+nRun*700:3000):0,start=slo?slo.start:performance.now();
   if(action==="delivery")window.__cricketMeter={start,dur};else if(state.pendingDelivery&&!window.__cricketMeter&&ld.releaseAt){const fl=ld.flightMs||(3200-pace*9);window.__cricketMeter={start:performance.now()-((Date.now()+(typeof clockSkew==="number"?clockSkew:0))-ld.releaseAt),dur:fl};}else if(action==="shot"||!state.pendingDelivery)window.__cricketMeter=null;
   // Cameras
   const VIEWS={bowling:{p:[0,7.2,-22],l:[0,.8,5],f:38},batting:{p:[0,4.3,17.5],l:[0,1,-6],f:46},stadium:{p:[0,30,50],l:[0,0,2],f:50}};
@@ -655,7 +656,9 @@ function renderCricket(s){
     ${tossOpen?"":`<div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>`}
     ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:""}
     <details class="cricket-adv" ${cricketAdvOpen?"open":""} ontoggle="cricketAdvOpen=this.open"><summary>More controls: pace, line, length, power, footwork</summary><div class="cricket-controls">${bowlingControls}${battingControls}</div></details>`;
-  initCricket3D(s,cricketView,action);
+  action=slowReplay(s,action);
+  initCricket3D(s,window.__slow?"batting":cricketView,action);
+  slowUI(s);
   cricketDrsOverlay(s);
   cricketTossSync(s);
 }
