@@ -1,3 +1,4 @@
+const PZ_ICONS = {"cricket": "<path d=\"M14 4l6 6-9 9-6-6zM8 16l-5 5\"/><circle cx=\"18\" cy=\"18\" r=\"3\"/>", "ludo": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"/><path d=\"M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01\"/>", "uno": "<rect x=\"9\" y=\"4\" width=\"10\" height=\"15\" rx=\"2\" transform=\"rotate(12 14 12)\"/><rect x=\"4\" y=\"5\" width=\"10\" height=\"15\" rx=\"2\"/>", "car": "<path d=\"M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3\"/>", "space": "<path d=\"M12 3c4 3 5 8 3 13H9C7 11 8 6 12 3zM9 13l-4 5h4M15 13l4 5h-4M11 19v2M13 19v2\"/>", "tic": "<path d=\"M9 3v18M15 3v18M3 9h18M3 15h18\"/>", "rps": "<circle cx=\"6\" cy=\"7\" r=\"3\"/><path d=\"M14 4h6v8h-6zM8 14l5 7H3z\"/>", "quiz": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01\"/>"};
 // Home page: hero (create / join), Candy Crush card, animated playground, gallery.
 let homeView = false;
 
@@ -116,7 +117,7 @@ function renderLibrary() {
   box.innerHTML = Object.entries(GAME_INFO).map(([g, i], k) =>
     `<div class="lib-card${""}" data-game="${g}" role="button" tabindex="0" style="--g1:${i.g1};--g2:${i.g2}" onclick="quickCreate('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickCreate('${g}')}" aria-label="Create a ${i.name} room">
       <span class="lib-go">PLAY ▶</span>
-      <div class="lib-art"><span class="lib-emoji" aria-hidden="true">${i.emoji}</span></div>
+      <div class="lib-art"><span class="lib-emoji" aria-hidden="true">${PZ_ICONS[g] ? `<svg class="gi" viewBox="0 0 24 24">${PZ_ICONS[g]}</svg>` : i.emoji}</span></div>
       <div class="lib-body"><h3>${i.name}</h3><p>${i.desc}</p><div class="lib-tags"><i>👥 ${playersLabel(i)}</i>${(LIB_TAGS[g] || []).map(t => `<i>${t}</i>`).join("")}</div></div>
     </div>`).join("");
   const solo = $("soloLibrary"); if (solo) solo.innerHTML = candyLibCard() + soloLibCards();
