@@ -258,3 +258,12 @@ html[data-theme=light] .cricket-control-panel{background:#fff;border-color:#d6dc
 .comm-box .new{border-color:#38bdf8;animation:commIn .45s}.comm-box .big{border-color:#facc15;color:#fde68a}.comm-box .old{opacity:.65}
 @keyframes commIn{from{transform:translateX(-18px);opacity:0}}
 @media(max-width:560px){.comm-box{top:48px;max-width:70%}.comm-box .old{display:none}}
+
+/* controls kept on the field */
+.cricket-3d-wrap .pad-extra{width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;color:#fff;font-size:11px}
+.cricket-3d-wrap .pad-extra select{min-height:32px}
+.cricket-3d-wrap .pad-extra input[type=range]{width:110px}
+.cricket-3d-wrap .shotpad .cricket-movement{width:100%;display:flex;justify-content:center;gap:6px}
+.cricket-3d-wrap .shotpad .cricket-movement button{min-width:44px;min-height:36px;touch-action:none}
+.cricket-3d-wrap .bowlpad{flex-wrap:wrap}
+.cricket-3d-wrap .shotpad .cricket-movement{grid-column:1/-1}

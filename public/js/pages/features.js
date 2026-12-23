@@ -7,7 +7,7 @@ function loadScript(src) {
   return _loaded[src] || (_loaded[src] = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete _loaded[src]; bad(new Error(src)); }; document.head.appendChild(s); }));
 }
 function ensureCricket() {
-  return loadScript("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js").then(() => loadScript("/js/games/cricket.js"));
+  return loadScript("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js").then(() => loadScript("/js/games/cricket-models.js")).then(() => loadScript("/js/games/cricket-stadium.js")).then(() => loadScript("/js/games/cricket.js"));
 }
 function renderCricketLazy(s) {
   if (typeof renderCricket === "function") return renderCricket(s);

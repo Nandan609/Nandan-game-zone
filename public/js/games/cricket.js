@@ -183,7 +183,8 @@ function cricketTextures(THREE,enc){
   return window.__cricketTex=T;
 }
 function cricketMakePlayer(THREE,kit,x,z,role="fielder",faceY=0,num=0){
-  const shirtColor=kit.shirt;
+  if(window.CricketRig)return window.CricketRig.make(THREE,kit,x,z,role,faceY,num);
+  const shirtColor=kit.shirt;   // simple fallback model
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=faceY;
   const M=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
   const shirt=M(shirtColor,.7),skin=M(0xa9714a,.9),white=M(0xf4f4f0,.7);
@@ -276,6 +277,7 @@ function initCricket3D(state,cameraView,action){
   const fpos=[[-4,15],[-6.2,13.8],[-17,6],[-21,-6],[-8,-17],[8,-18],[20,-4],[19,8],[7,22]],fielders=[];
   fpos.forEach(([x,z])=>{const f=cricketMakePlayer(THREE,KW,x,z,"fielder",Math.atan2(-x,7.9-z),[7,18,45,10,33,8,77,3,24][fpos.findIndex(q=>q[0]===x&&q[1]===z)]);f.scale.setScalar(.88);f.rotation.order="YXZ";f.userData.goal=null;f.userData.home=[x,z];scene.add(f);fielders.push(f);});
   [bowler,batter,runner].forEach(o=>{o.rotation.order="YXZ";});
+  const arena=window.CricketStadium?window.CricketStadium.build(THREE,scene,small||LITE,state):null;if(arena)stand.visible=false;
   const cheer=[];   // only the two teams and the umpire are on the field: no extra people in other colours
   // Ball, trail, shadow
   const ball=new THREE.Group();ball.add(new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),mat(0xc92532,.35)));
@@ -374,7 +376,7 @@ function initCricket3D(state,cameraView,action){
     // Bowler
     if(action==="delivery"){
       const run=clamp(t/.42,0,1),e=ease(run),cyc=Math.sin(now*.02);
-      bowler.position.set(-1.6+1.0*e+(t>.52?Math.min(.6,(t-.52)*2):0),Math.sin(clamp((t-.36)/.22,0,1)*Math.PI)*.3,t<.42?-22+13.6*e:Math.min(-7.4,-8.4+Math.max(0,t-.52)*3.4));
+      bowler.position.set(-1.6+1.0*e+(t>.52?Math.min(.6,(t-.52)*2):0),Math.sin(clamp((t-.36)/.22,0,1)*Math.PI)*.3,t<.42?-8.4-(/spin/.test(style)?5.5:style==="swing"||style==="good-length"?10:13.6)*(1-e):Math.min(-7.4,-8.4+Math.max(0,t-.52)*3.4));
       const au=clamp((t-.42)/.2,0,1);
       bu.leftLeg.rotation.x=t<.42?cyc*.9:.3;bu.rightLeg.rotation.x=t<.42?-cyc*.9:-.3;
       bu.rightArm.rotation.x=t<.42?-cyc*.7:-au*Math.PI*2;bu.leftArm.rotation.x=t<.42?cyc*.7:-1.2+au;
@@ -414,7 +416,7 @@ function initCricket3D(state,cameraView,action){
       if(t<tr){bx=bowler.position.x+.3;by=1.2+clamp((t-.42)/.1,0,1)*1.1;bz=bowler.position.z+.3;}
       else{
         const x0=-.6+.3,y0=2.3,z0=-8.0,s=clamp((t-tr)/(1-tr),0,1),tb=(zb-z0)/(7.35-z0);moving=true;
-        bz=z0+(7.35-z0)*s;bx=x0+(dxEnd-x0)*s+(style==="swing"?Math.sin(s*Math.PI)*.7:0);
+        bz=z0+(7.35-z0)*s;bx=x0+(dxEnd-x0)*s+(style==="swing"?Math.sin(s*s*Math.PI)*.8:0);
         if(s<tb){by=.2+(y0-.2)*(1-(s/tb)*(s/tb));}
         else{const u=(s-tb)/(1-tb);by=.2+(1.05-.2)*u+bh*4*u*(1-u);if(style.includes("spin"))bx+=sdir*.7*u;}
       }
@@ -428,7 +430,7 @@ function initCricket3D(state,cameraView,action){
         if(hitStumps){bx=from[0]*(1-b);by=1.05-.55*b;bz=from[2]+(SZ-from[2])*b;}
         else{
           bx=from[0]+(tx-from[0])*bb;bz=from[2]+(tz-from[2])*bb;
-          by=gnd?.17+Math.abs(Math.sin(b*Math.PI*(1.5+dist/10)))*Math.max(.5,hgt)*.5*(1-b)+(isCatch?(endY-.17)*b*b:0):Math.max(.18,1.05+(endY-1.05)*b+Math.max(hgt,5)*4*b*(1-b));
+          by=gnd?.17+Math.abs(Math.sin(b*Math.PI*(1.5+dist/10)))*Math.max(.5,hgt)*.5*(1-b)*(1-b)+(isCatch?(endY-.17)*b*b:0):Math.max(.18,1.05+(endY-1.05)*b+Math.max(hgt,5)*4*b*(1-b));
         }
         if(b>=1&&hitStumps&&knock<0){knock=now;cricketSfx("stump");cricketSfx("four");shake=.5;cheerAmt=1;callout("BOWLED!","#ef4444");called=true;}
         if(outcome.inPlay){if(b>.5)tag("rn","🏃 Hit into the gap! Press RUN",true);}
@@ -489,6 +491,14 @@ function initCricket3D(state,cameraView,action){
     else if(action!=="shot"){keeper.position.x+=(.3+dxEnd*.9-keeper.position.x)*.08;}
     runner.position.set(1.3,0,rz);runner.userData.leftLeg.rotation.x=legs;runner.userData.rightLeg.rotation.x=-legs;
     if(legs){btu.leftLeg.rotation.x=-legs;btu.rightLeg.rotation.x=legs;}
+    const R=window.CricketRig;
+    if(R){
+      const all=[bowler,batter,runner,keeper,ump,...fielders];all.forEach(p=>{R.reset(p);R.knees(p);});
+      R.batter(batter,{action,t,shot:anim.direction,high:bh>=1.2,pending:state.pendingDelivery,running:!!legs||batter.rotation.x>0,celebrate:action==="shot"&&!replay&&!dis&&runs>=4&&t>.72});
+      R.bowler(bowler,{action,t,style});
+      if(!(nRun&&kThrow>0)&&action!=="shot"&&(action==="delivery"||state.pendingDelivery))R.crouch(keeper,action==="delivery"?1-ease(clamp((t-.7)/.25,0,1))*.6:1);
+      if(chaser&&action==="shot"&&!isCatch&&!(nRun&&kThrow>0)&&chaser.userData.spine&&Math.hypot(chaser.position.x-bx,chaser.position.z-bz)<1.4&&by<.6)R.crouch(chaser,.9);
+    }
     ball.position.set(bx,by,bz);ball.rotation.x+=moving?.5:0;ball.rotation.z+=moving?.3:0;bshadow.position.set(bx,.06,bz);bshadow.scale.setScalar(clamp(1.4-by*.12,.5,1.3));
     if(action==="delivery"){ringM.visible=t<.85;ringM.position.set(dxEnd*.7,.07,zb);ringM.material.opacity=.9*(1-t);}
     if(moving){hist.unshift([bx,by,bz]);if(hist.length>10)hist.pop();}else hist.length=0;
@@ -554,6 +564,7 @@ function initCricket3D(state,cameraView,action){
     // Crowd and cheer squad
     cheerAmt=Math.max(0,cheerAmt-dt*.5);crowdTex.offset.y=Math.sin(now*.02)*.012*cheerAmt;
     cheer.forEach((c,i)=>{const p=now*.006+i*1.8,k=.4+cheerAmt*1.1;c.userData.leftArm.rotation.z=Math.sin(p)*1.45*k;c.userData.rightArm.rotation.z=-Math.sin(p)*1.45*k;c.position.y=Math.abs(Math.sin(p))*(.12+.5*cheerAmt);});
+    if(arena){arena.tick(now,cheerAmt);window.CricketStadium.lod([bowler,batter,runner,keeper,ump,...fielders],camera);}
     // Camera
     dPos.set(...V.p);dLook.set(...V.l);
     const follow=(action==="shot"&&t>.2)||(action==="delivery"&&t>.52);
@@ -563,9 +574,13 @@ function initCricket3D(state,cameraView,action){
       dLook.copy(ball.position);
     }else if(follow)dLook.set(ball.position.x*.6,1.2,ball.position.z*.8+1);
     if(umpCam){dPos.set(ump.position.x+5.2,2.9,ump.position.z+6.2);dLook.set(ump.position.x,1.8,ump.position.z);}
+    // run-up (TV view only), wicket orbit and boundary celebration cameras
+    if(cameraView==="bowling"&&action==="delivery"&&t<.5){dPos.set(bowler.position.x+1.5,4.2,bowler.position.z-7);dLook.set(0,1.2,8);}
+    if(!umpCam&&knock>=0&&now-knock<1800){const a=(now-knock)/1400,wz=nRun&&outEnd<0?-SZ:SZ;dPos.set(Math.sin(a)*5,2.2,wz+Math.cos(a)*5);dLook.set(0,.7,wz);}
+    else if(!umpCam&&action==="shot"&&!replay&&!dis&&runs>=4&&t>.88){dPos.set(batter.position.x-4.5,2.4,batter.position.z-3);dLook.set(batter.position.x,1.6,batter.position.z);}
     {const fk=k=>1-Math.pow(1-k,Math.min(.25,dt)*60);camPos.lerp(dPos,fk(umpCam?.2:.06));look.lerp(dLook,fk(umpCam?.25:.1));}
     shake=Math.max(0,shake-dt*1.2);
-    camera.position.copy(camPos);if(shake)camera.position.add(new THREE.Vector3((Math.random()-.5)*shake,(Math.random()-.5)*shake,0));
+    camera.position.copy(camPos);if(shake&&!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)camera.position.add(new THREE.Vector3((Math.random()-.5)*shake,(Math.random()-.5)*shake,0));
     camera.lookAt(look);renderer.render(scene,camera);cricket3DFrame=requestAnimationFrame(animate);
   }
   cricket3DFrame=requestAnimationFrame(animate);
@@ -656,7 +671,12 @@ function renderCricket(s){
     ${tossOpen?"":`<div class="cricket-event">${escapeHtml(s.lastEvent||"Ready for the next ball")}</div>`}
     ${s.result?`<div class="cricket-result">🏆 ${escapeHtml(s.result)}</div>`:""}
     <details class="cricket-adv" ${cricketAdvOpen?"open":""} ontoggle="cricketAdvOpen=this.open"><summary>More controls: pace, line, length, power, footwork</summary><div class="cricket-controls">${bowlingControls}${battingControls}</div></details>`;
+  {const wrap=$("cricket3D"),move=(el,to)=>{if(el&&to)to.appendChild(el);},q=x=>$("gameContent").querySelector(x);
+    const bp=wrap.querySelector(".bowlpad");if(bp){const box=document.createElement("div");box.className="pad-extra";bp.insertBefore(box,bp.firstChild);
+      move(q(".cricket-select-row"),box);const pace=$("cricketPace");if(pace){move(pace.previousElementSibling,box);move(pace,box);}}
+    const sp=wrap.querySelector(".shotpad");if(sp)move(q(".cricket-movement"),sp);}
   action=slowReplay(s,action);
+
   initCricket3D(s,window.__slow?"batting":cricketView,action);
   slowUI(s);
   cricketDrsOverlay(s);

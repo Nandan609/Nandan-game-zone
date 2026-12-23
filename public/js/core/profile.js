@@ -71,6 +71,8 @@ const BADGES = [
   ["play25", "🎯", "Regular", "Play 25 games", () => sumObj(stats.played) >= 25],
   ["win10", "🏆", "Champion", "Win 10 games", () => sumObj(stats.wins) >= 10],
   ["explore", "🧭", "Explorer", "Play 5 different games", () => Object.keys(stats.played).length >= 5],
+  ["sudoku1", "🔢", "Grid solver", "Solve a Sudoku", () => (stats.wins.sudoku || 0) >= 1],
+  ["blocks500", "🧱", "Line clearer", "Score 500 in Block Puzzle", () => +localStorage.getItem("gameZoneBlockBest") >= 500],
   ["candy15", "🍬", "Sweet tooth", "Earn 15 Candy stars", () => candyStarsTotal() >= 15],
   ["candy60", "🍭", "Candy master", "Earn 60 Candy stars", () => candyStarsTotal() >= 60],
   ["style", "🎨", "Stylish", "Set a status and a frame", () => !!profile.status && profile.frame !== "none"],
@@ -210,7 +212,7 @@ function profTabBody() {
     const name = localStorage.getItem("gameZonePlayerName") || $("playerName")?.value || "";
     const unlocked = BADGES.filter(b => b[4]()).length, days = Math.max(1, Math.round((Date.now() - profile.since) / 864e5));
     const bn = myBanner(), ti = myTitle();
-    const hist = (profile.history || []).slice(0, 5).map(h => { const gi = GAME_INFO[h.g]; return `<div class="hs-row"><span class="e">${gi ? gi.emoji : h.g === "candy" ? "🍬" : "🎁"}</span><div><b>${gi ? gi.short : h.g === "candy" ? "Candy Crush" : "Bonus"}</b><small>${escapeHtml(h.t || "")}</small></div><em>+${h.p}</em></div>`; }).join("");
+    const hist = (profile.history || []).slice(0, 5).map(h => { const gi = GAME_INFO[h.g]; return `<div class="hs-row"><span class="e">${gi ? gi.emoji : h.g === "candy" ? "🍬" : h.g === "sudoku" ? "🔢" : h.g === "blocks" ? "🧱" : "🎁"}</span><div><b>${gi ? gi.short : h.g === "candy" ? "Candy Crush" : h.g === "sudoku" ? "Sudoku" : h.g === "blocks" ? "Block Puzzle" : "Bonus"}</b><small>${escapeHtml(h.t || "")}</small></div><em>+${h.p}</em></div>`; }).join("");
     return `<div class="pf-banner" style="--bn:${bannerCss(bn)}"><div class="pf-ava">${avFrameHtml(true)}</div><div class="pf-who"><h3 class="${(profile.ncol && owns("nc:" + profile.ncol)) ? "nc-" + profile.ncol : ""}">${escapeHtml(name || "Player")}</h3>${ti ? `<span class="pc-title">${escapeHtml(ti)}</span>` : ""}<div class="pc-rank">${li.icon} ${li.rank}</div>${profile.status ? `<em>“${escapeHtml(profile.status)}”</em>` : ""}</div><div class="lv-wrap">${levelRing(li, 86)}</div></div>
       <div class="pc-xp big"><i style="width:${li.pct}%"></i><span>${li.xp - li.a} / ${li.b - li.a} XP to level ${li.L + 1}</span></div>
       <div class="pf-pts"><div><small>GEMS</small><b>💎 ${balance()}</b></div><div><small>EARNED</small><b>${profile.pts || 0}</b></div><button class="green" onclick="openProfile('shop')">Shop 🛍️</button></div>

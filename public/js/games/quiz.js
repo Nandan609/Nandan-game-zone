@@ -9,7 +9,7 @@ function renderQuiz(s) {
   if (s.phase === "ready") {
     quizPicked = -1;
     box.innerHTML = `<div class="qz-ready"><div class="qz-hero">🧠</div><h3>Quick Quiz</h3><p class="muted">${s.total} questions · 15 seconds each · faster answers and streaks earn more points.</p>
-      <div class="m-label">${tt("quiz_topic")}</div><div class="qz-cats">${QUIZ_CATS.map(([k, e, n]) => `<button class="${k === s.cat ? "on" : ""}" ${host ? "" : "disabled"} onclick="socket.emit('quiz:cat',{cat:'${k}'})"><span>${e}</span>${n}</button>`).join("")}</div>
+      <button class="block" onclick="openTfi()">🎬 TFI / Tollywood Fan Quiz (solo)</button><div class="m-label">${tt("quiz_topic")}</div><div class="qz-cats">${QUIZ_CATS.map(([k, e, n]) => `<button class="${k === s.cat ? "on" : ""}" ${host ? "" : "disabled"} onclick="socket.emit('quiz:cat',{cat:'${k}'})"><span>${e}</span>${n}</button>`).join("")}</div>
       <div class="qz-players">${room.players.map(p => `<span class="chip">${escapeHtml(p.name)}</span>`).join("")}</div>
       ${host ? `<button class="green block" onclick="socket.emit('quiz:start',{cat:'${s.cat}'})">▶ ${tt("start_quiz")}${room.players.length < 2 ? " (solo)" : ""}</button>` : `<p class="muted">Waiting for the host to start…</p>`}</div>`;
     return;

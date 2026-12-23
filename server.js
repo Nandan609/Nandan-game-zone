@@ -32,6 +32,7 @@ io.on("connection", socket => {
   chat.register(socket);
   community.register(socket);
   for (const game of gameList) game.register(socket, ctx);  // one module per game
+  require("./server/games/tfi").register(socket, ctx);
 });
 
 persist.start();

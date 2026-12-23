@@ -21,3 +21,21 @@
 .qz-board div{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}.qz-board .me{border-color:#22d3ee}
 .qz-board span{width:26px;text-align:center;font-weight:800}.qz-board b{flex:1;font:700 13px var(--disp,system-ui)}.qz-board b em{font-style:normal;color:#22c55e;font-size:12px;margin-left:4px}.qz-board i{font:800 14px var(--disp,system-ui);font-style:normal;color:#fbbf24}
 .qz-opt:disabled{opacity:1;cursor:default}.qz-opt.dim:disabled{opacity:.45}
+
+/* TFI quiz: marquee bulbs on deep maroon */
+.tfi{position:fixed;inset:0;z-index:999;overflow:auto;padding:16px;background:radial-gradient(circle at 50% 0,#6d1233,#1c0612 70%);color:#fff5de;font-family:system-ui,"Noto Sans Telugu",sans-serif}
+.tfi-card{max-width:640px;margin:auto;position:relative;text-align:center}
+.tfi h2{font:700 2rem Georgia,serif;color:#ffcc4d;border-bottom:6px dotted #ffcc4d;padding-bottom:12px;margin:40px 0 12px}
+.tfi button{background:#ffffff14;color:inherit;border:1px solid #ffcc4d66;border-radius:10px;padding:12px;cursor:pointer;margin:0}
+.tfi button small{display:block;opacity:.75}
+.tfi button.on,.tfi .tfi-go{background:#ffcc4d;color:#2a0815;font-weight:700}
+.tfi button.right{background:#177a45}.tfi button.wrong{background:#b3261e}
+.tfi button:focus-visible{outline:3px solid #fff}
+.tfi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.tfi-opts{display:grid;gap:10px}
+.tfi .tfi-go,.tfi .tfi-back{width:100%;margin-top:14px}
+.tfi .tfi-x{position:absolute;right:0;top:0;padding:6px 12px}
+.tfi-card>p:first-of-type{margin-top:48px}.tfi h2+p{margin-top:0}
+.tfi-bar{height:6px;background:#ffffff22}.tfi-bar i{display:block;height:100%;background:#ffcc4d;animation:tfibar linear forwards}
+@keyframes tfibar{to{width:0}}
+.tfi-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ffffff22}

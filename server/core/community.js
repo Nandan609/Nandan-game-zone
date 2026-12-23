@@ -7,7 +7,7 @@ const mod = require("./moderation");
 const DATA = process.env.DATA_DIR || path.join(__dirname, "../../data");
 const LB_FILE = path.join(DATA, "leaderboard.json");
 const REPORTS = path.join(DATA, "reports.jsonl");
-const GAMES = ["cricket", "ludo", "car", "space", "tic", "uno", "rps", "candy", "quiz"];
+const GAMES = ["cricket", "ludo", "car", "space", "tic", "uno", "rps", "candy", "quiz", "sudoku", "blocks"];
 
 // ---------- leaderboard storage ----------
 let lb = { players: {} };
