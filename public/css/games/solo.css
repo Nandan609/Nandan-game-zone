@@ -24,3 +24,24 @@
 @media (prefers-reduced-motion:reduce){.solo *{animation:none!important}}
 .lib-card .solo-art{width:84px;height:84px;margin:auto;background:repeating-linear-gradient(90deg,#fff9 0 2px,transparent 2px 28px),repeating-linear-gradient(#fff9 0 2px,#fff2 2px 28px)}
 .lib-card .solo-art.b{background:conic-gradient(#e8a13a 75%,transparent 0) 0 0/42px 42px;border-radius:6px}
+
+/* neon arcade look to match the other games */
+.solo,.solo.blocks{--bg:#0b1026;--ink:#eef2ff;--key:#1b2350;--hi:#7c5cff;background:radial-gradient(900px 500px at 15% -10%,#3b2a8c99,transparent),radial-gradient(700px 500px at 100% 100%,#0e7490aa,transparent),#0b1026}
+.solo h2{font-weight:900;letter-spacing:.02em}
+.solo button{border:1px solid #ffffff2e;border-radius:12px;font-weight:800}
+.solo button.on{background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#fff;border-color:transparent}
+.solo .hud span{flex:1;padding:8px;border-radius:12px;background:#ffffff12;border:1px solid #ffffff1f;text-align:center;font-size:.75rem}
+.solo .hud b{display:block;font-size:1.15rem;color:#ffd23f}
+.solo .wrap{border-radius:16px;box-shadow:0 18px 45px #0008,0 0 0 1px #7c5cff66}
+.solo .grid{border:3px solid #7c5cff;border-radius:14px;overflow:hidden;background:#121a3d}
+.solo .grid .c{background:#121a3d;border-color:#ffffff1c;color:#67e8f9;font-family:inherit}
+.solo .grid .given{color:#fff}.solo .grid .peer{background:#1d2856}.solo .grid .same{background:#33458f}.solo .grid .sel{background:#6d4df2;color:#fff}.solo .grid .bad{color:#ff6b81;background:#4a1830}
+.solo .grid .br{border-right:2px solid #7c5cff}.solo .grid .bb{border-bottom:2px solid #7c5cff}.solo .grid small{color:#a5b4fc}
+.solo .pad button{background:linear-gradient(#2b367a,#1b2350);border-bottom:4px solid #0007}
+.solo .board{background:#121a3d;border-radius:16px}.solo .board i{background:#222c60}
+.solo .tray>div{background:#ffffff0f;border-radius:14px;margin:0 3px}
+.solo .veil{background:#0b1026ee;border-radius:16px}
+.solo .rec{margin-top:16px;padding:12px;border-radius:14px;background:#ffffff0f;overflow-x:auto}
+.solo .rec h3{margin:0 0 8px;font-size:1rem}
+.solo .rec table{width:100%;border-collapse:collapse;font-size:.75rem;text-align:left}
+.solo .rec th,.solo .rec td{padding:6px 4px;border-bottom:1px solid #ffffff1a}.solo .rec th{color:#a5b4fc}

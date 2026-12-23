@@ -13,6 +13,21 @@
     if (!bl && b && b.g?.length === 64 && b.tray?.length === 3) bl = b;
   }
   const best = () => +localStorage.getItem(BEST) || 0;
+  const records = () => { const r = read("gameZoneSoloRecords") || {}; r.sudoku ||= {}; r.blocks ||= []; return r; };
+  const today = () => new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  function recordSudoku(s) {
+    const r = records(), k = s.b + "-" + s.level, o = r.sudoku[k];
+    s.record = !o || s.t < o.best;
+    r.sudoku[k] = { solved: (o?.solved || 0) + 1, total: (o?.total || 0) + s.t, best: s.record ? s.t : o.best, miss: s.record ? s.miss : o.miss, date: s.record ? today() : o.date };
+    keep("gameZoneSoloRecords", r);
+  }
+  function recordBlocks() {
+    if (!bl.score || bl.saved) return; bl.saved = true;
+    const r = records(); r.blocks = [...r.blocks, { score: bl.score, t: bl.t || 0, date: today() }].sort((a, b) => b.score - a.score).slice(0, 5); keep("gameZoneSoloRecords", r);
+  }
+  const table = (head, rows) => `<div class="rec"><h3>Your records</h3>${rows.length ? `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(c => `<tr>${c.map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}</table>` : "<p>Finish a game to set your first record.</p>"}</div>`;
+  const sudokuTable = () => table(["Level", "Best", "Average", "Mistakes", "Solved", "Date"], Object.entries(records().sudoku).sort().map(([k, o]) => { const [b, l] = k.split("-"); return [`${b}×${b} ${LV[l]}`, clock(o.best), clock(Math.round(o.total / o.solved)), o.miss, o.solved, o.date]; }));
+  const blocksTable = () => table(["Rank", "Score", "Time", "Date"], records().blocks.map((o, i) => [i + 1, o.score, clock(o.t), o.date]));
   function reward(game, won, gems) {   // no streak reset for solo games
     stats.played[game] = (stats.played[game] || 0) + 1; if (won) stats.wins[game] = (stats.wins[game] || 0) + 1;
     localStorage.setItem("gameZoneStats", JSON.stringify(stats));
@@ -36,10 +51,10 @@
       return `<button type="button" data-i="${i}" class="${c}" aria-label="Row ${(i / n | 0) + 1} column ${i % n + 1} ${v || "empty"}">${v || `<small>${s.notes[i].join(" ")}</small>`}</button>`;
     }).join("");
     shell("Sudoku", `<nav>${btn("b2", "2×2", s.b === 2)}${btn("b3", "3×3", s.b === 3)}<i></i>${LV.map((l, k) => btn("l" + k, l, s.level === k)).join("")}</nav>
-      <p class="hud"><span>Time <b id="suT">${clock(s.t)}</b></span><span>Mistakes <b>${s.miss}</b></span></p>
-      <div class="wrap"><div class="grid" style="--n:${n}">${cells}</div>${s.done ? over("Puzzle solved", `${clock(s.t)} with ${s.miss} mistakes`, "New puzzle", "new") : ""}</div>
+      <p class="hud"><span>Time <b id="suT">${clock(s.t)}</b></span><span>Mistakes <b>${s.miss}</b></span><span>Best <b>${records().sudoku[s.b + "-" + s.level] ? clock(records().sudoku[s.b + "-" + s.level].best) : "–"}</b></span></p>
+      <div class="wrap"><div class="grid" style="--n:${n}">${cells}</div>${s.done ? over(s.record ? "🏆 New best time!" : "Puzzle solved", `${clock(s.t)} with ${s.miss} mistakes`, "New puzzle", "new") : ""}</div>
       <div class="pad" style="--n:${n}">${[...Array(n).keys()].map(k => btn("v" + (k + 1), k + 1)).join("")}</div>
-      <nav>${btn("erase", "Erase")}${btn("notes", "Notes", s.pencil)}${btn("undo", "Undo")}${btn("hint", "Hint " + s.hints)}${btn("restart", "Restart")}${btn("new", "New puzzle")}</nav>`);
+      <nav>${btn("erase", "Erase")}${btn("notes", "Notes", s.pencil)}${btn("undo", "Undo")}${btn("hint", "Hint " + s.hints)}${btn("restart", "Restart")}${btn("new", "New puzzle")}</nav>${sudokuTable()}`);
   }
   function enter(v, hint) {
     const s = su, i = s.sel;
@@ -50,7 +65,7 @@
       s.vals[i] = v; s.notes[i] = [];
       if (v && v !== s.solution[i]) { s.miss++; snd("lose"); }
       else if (v) { s.P[i].forEach(j => s.notes[j] = s.notes[j].filter(x => x !== v)); snd("pop"); }
-      if (s.vals.every((x, k) => x === s.solution[k])) { s.done = true; snd("win"); reward("sudoku", true, (s.b === 2 ? 10 : 40) * (s.level + 1)); }
+      if (s.vals.every((x, k) => x === s.solution[k])) { s.done = true; recordSudoku(s); snd("win"); reward("sudoku", true, (s.b === 2 ? 10 : 40) * (s.level + 1)); }
     }
     drawSudoku();
   }
@@ -60,11 +75,11 @@
   const shapeHTML = p => { const w = Math.max(...p.s.map(c => c[0])) + 1; return `<span class="shape" style="--w:${w}">${p.s.map(([x, y]) => `<i class="t${p.c}" style="grid-area:${y + 1}/${x + 1}"></i>`).join("")}</span>`; };
   function drawBlocks(flash = []) {
     keep("gameZoneBlocks", bl);
-    shell("Block Puzzle", `<p class="hud"><span>Score <b>${bl.score}</b></span><span>Best <b>${best()}</b></span><span>${bl.msg}</span></p>
+    shell("Block Puzzle", `<p class="hud"><span>Score <b>${bl.score}</b></span><span>Time <b id="blT">${clock(bl.t || 0)}</b></span><span>Best <b>${best()}</b></span><span>${bl.msg}</span></p>
       <div class="wrap"><div class="board">${bl.g.map((v, i) => `<i class="${v ? "t" + v : ""}${flash.includes(i) ? " flash" : ""}"></i>`).join("")}</div>
       ${bl.over ? over("Game over", `No block fits. You scored ${bl.score}.`, "Play again", "restart") : paused ? over("Paused", "Your board is saved until you leave the page.", "Resume", "pause") : ""}</div>
       <div class="tray">${bl.tray.map((p, k) => `<div data-p="${k}">${p ? shapeHTML(p) : ""}</div>`).join("")}</div>
-      <nav>${btn("pause", paused ? "Resume" : "Pause")}${btn("restart", "Restart")}</nav>`);
+      <nav>${btn("pause", paused ? "Resume" : "Pause")}${btn("restart", "Restart")}</nav>${blocksTable()}`);
   }
   function drop(k, x, y) {
     const p = bl.tray[k], r = Blocks.place(bl.g, p.s, x, y, p.c); if (!r) return drawBlocks();
@@ -74,7 +89,7 @@
     if (bl.score > best()) localStorage.setItem(BEST, bl.score);
     bl.tray[k] = null; if (bl.tray.every(v => !v)) bl.tray = [0, 1, 2].map(Blocks.piece);
     snd(r.lines ? "coin" : "pop");
-    if (!Blocks.canPlay(bl.g, bl.tray)) { bl.over = true; snd("lose"); reward("blocks", false, Math.min(100, bl.score / 20)); }
+    if (!Blocks.canPlay(bl.g, bl.tray)) { bl.over = true; recordBlocks(); snd("lose"); reward("blocks", false, Math.min(100, bl.score / 20)); }
     drawBlocks(r.cleared);
   }
   const unghost = () => root.querySelectorAll(".ghost-cell").forEach(c => c.classList.remove("ghost-cell"));
@@ -109,7 +124,7 @@
     const a = t.dataset.a;
     if (a === "back") return history.back();
     if (a === "sound") { sfx.toggle(); t.textContent = sfx.muted ? "Sound off" : "Sound on"; return; }
-    if (mode === "blocks") { if (a === "pause" && !bl.over) { paused = !paused; drawBlocks(); } if (a === "restart") newBlocks(); return; }
+    if (mode === "blocks") { if (a === "pause" && !bl.over) { paused = !paused; drawBlocks(); } if (a === "restart") { recordBlocks(); newBlocks(); } return; }
     if (a[0] === "v") enter(+a.slice(1));
     else if (a === "b2" || a === "b3") newSudoku(+a[1]);
     else if (a[0] === "l" && a.length === 2) newSudoku(su.b, +a[1]);
@@ -136,6 +151,7 @@
     mode = game; history.pushState({ solo: game }, ""); document.body.style.overflow = "hidden"; restore();
     if (game === "sudoku") su ? drawSudoku() : newSudoku(); else bl ? drawBlocks() : newBlocks();
   };
-  addEventListener("popstate", () => { if (!mode) return; cancel(); if (mode === "blocks") paused = true; mode = null; root.className = "solo hidden"; document.body.style.overflow = ""; });
+  addEventListener("popstate", () => { if (!mode) return; cancel(); if (mode === "blocks") paused = true; mode = null; root.className = "solo hidden"; document.body.style.overflow = ""; try { renderLibrary(); } catch (e) {} });
+  setInterval(() => { if (mode === "blocks" && !paused && !bl.over && !document.hidden) { bl.t = (bl.t || 0) + 1; const el = q("#blT"); if (el) el.textContent = clock(bl.t); } }, 1000);
   setInterval(() => { if (mode === "sudoku" && !su.done && !document.hidden) { su.t++; q("#suT").textContent = clock(su.t); saveSu(); } }, 1000);
 })();

@@ -118,11 +118,19 @@ function renderLibrary() {
       <span class="lib-go">PLAY ▶</span>
       <div class="lib-art"><span class="lib-emoji" aria-hidden="true">${i.emoji}</span></div>
       <div class="lib-body"><h3>${i.name}</h3><p>${i.desc}</p><div class="lib-tags"><i>👥 ${playersLabel(i)}</i>${(LIB_TAGS[g] || []).map(t => `<i>${t}</i>`).join("")}</div></div>
-    </div>`).join("") + candyLibCard() + soloLibCards();
+    </div>`).join("");
+  const solo = $("soloLibrary"); if (solo) solo.innerHTML = candyLibCard() + soloLibCards();
 }
+function soloRecordText(g) {
+  let r = {}; try { r = JSON.parse(localStorage.getItem("gameZoneSoloRecords")) || {}; } catch (e) {}
+  if (g === "blocks") { const hi = Math.max(+localStorage.getItem("gameZoneBlockBest") || 0, r.blocks?.[0]?.score || 0); return hi ? "🏆 High score " + hi : "No score yet"; }
+  const all = Object.values(r.sudoku || {}), n = all.reduce((a, x) => a + x.solved, 0);
+  return n ? "🏆 " + n + " solved · fastest " + soloClock(Math.min(...all.map(x => x.best))) : "No record yet";
+}
+function soloClock(t) { return (t / 60 | 0) + ":" + String(t % 60).padStart(2, "0"); }
 function soloLibCards() {
   return [["sudoku", "Sudoku", "4×4 and 9×9 puzzles with notes and hints.", "#1763a6", "#14263a", ""], ["blocks", "Block Puzzle", "Fit blocks and clear rows and columns.", "#8f7ae5", "#231b2e", "b"]].map(([g, name, desc, a, b, art]) =>
-    `<div class="lib-card" data-game="${g}" role="button" tabindex="0" style="--g1:${a};--g2:${b}" onclick="openSolo('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSolo('${g}')}" aria-label="Play ${name}"><span class="lib-go">PLAY ▶</span><div class="lib-art"><div class="solo-art ${art}" aria-hidden="true"></div></div><div class="lib-body"><h3>${name}</h3><p>${desc}</p><div class="lib-tags"><i>1 player</i><i>Puzzle</i></div></div></div>`).join("");
+    `<div class="lib-card" data-game="${g}" role="button" tabindex="0" style="--g1:${a};--g2:${b}" onclick="openSolo('${g}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSolo('${g}')}" aria-label="Play ${name}"><span class="lib-go">PLAY ▶</span><div class="lib-art"><div class="solo-art ${art}" aria-hidden="true"></div></div><div class="lib-body"><h3>${name}</h3><p>${desc}</p><p><b>${soloRecordText(g)}</b></p><div class="lib-tags"><i>1 player</i><i>Puzzle</i></div></div></div>`).join("");
 }
 // Candy Crush is a solo overlay (not a room game), so it gets its own card at the end of the library.
 function candyLibCard() {
