@@ -54,7 +54,6 @@
 <link rel="stylesheet" href="/css/engage.css?v=13">
 <link rel="stylesheet" href="/css/social.css?v=13">
 <link rel="stylesheet" href="/css/mobile.css?v=13">
-<link rel="stylesheet" href="/css/premium.css?v=2">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,7 +84,7 @@
       <p class="lead" data-i18n="hero_lead">Start a private room, share the code and play together. Cricket, Ludo, racing and more, right in your browser.</p>
       <div class="pills"><span data-i18n="pill1">1–6 players</span><span data-i18n="pill2">No sign-up</span><span data-i18n="pill3">Works on phones</span></div>
       <div class="live-strip" id="liveStrip" aria-live="polite"></div>
-      <div class="hero-links"><a href="#library">Browse games</a><a href="#how">How it works</a></div>
+      <div class="hero-links"><a href="#library">🎮 Browse games</a><a href="#how">⚡ How it works</a></div>
     </div>
     <div class="hero-side">
       <span class="orb o1" aria-hidden="true">🏏</span><span class="orb o2" aria-hidden="true">🎲</span><span class="orb o3" aria-hidden="true">🚀</span>
@@ -99,7 +98,7 @@
           <button class="block" onclick="openCreate()" data-i18n="create_room">Create a room</button>
           <div class="or" data-i18n="or_join">or join a friend</div>
           <div class="row"><input id="roomCode" maxlength="6" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" style="text-transform:uppercase" oninput="forceRoomCaps(this)"><button class="green" style="margin:0" onclick="joinRoom()" data-i18n="join">Join</button></div>
-          <button class="ghost block" style="margin-top:10px" onclick="spectateRoom()">Watch a room (spectate)</button>
+          <button class="ghost block" style="margin-top:10px" onclick="spectateRoom()">👀 Watch a room (spectate)</button>
         </div>
       </div>
     </div>
@@ -258,6 +257,5 @@
 <script src="/js/core/socket-events.js?v=13"></script>
 <script>candyPromo(); document.body.dataset.screen = "home";</script>
 
-<script src="/js/pages/premium.js?v=1"></script>
 </body>
 </html>

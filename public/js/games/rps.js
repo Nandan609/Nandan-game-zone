@@ -6,7 +6,6 @@ function renderRps(s) {
   const submitted = !!s.moves[myId];
 
   $("gameContent").innerHTML = `
-${room.players.length === 2 ? `<div class="vs">${room.players.map(p => `<div>${escapeHtml(p.name)}<b>${(s.wins || {})[p.id] || 0}</b></div>`).join("<i>VS</i>")}</div>` : ""}
     <h3>Round ${s.round} <small class="muted">· first to ${s.target || 2} wins</small></h3>
     <div class="result-series">${room.players.map(p => escapeHtml(p.name) + " " + ((s.wins || {})[p.id] || 0)).join(" – ")}</div>
     ${room.hostId === myId && !Object.keys(s.moves).length && !s.results && !Object.keys(s.wins || {}).length ? `<div class="row" style="justify-content:center;margin-bottom:8px"><small class="muted">Match length:</small>${[[1, "Single round"], [2, "Best of 3"], [3, "Best of 5"]].map(([n, l]) => `<button class="${(s.target || 2) === n ? "green" : "secondary"}" style="min-height:36px;padding:4px 12px;margin:2px" onclick="socket.emit('rps:series',${n})">${l}</button>`).join("")}</div>` : ""}
