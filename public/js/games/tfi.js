@@ -15,7 +15,7 @@
       ${pick.mode === "classic" || pick.mode === "speed" ? `<h4>Difficulty</h4><div class="tfi-grid">${["Mixed","Easy","Medium","Hard"].map((n, i) => btn("level", i, n)).join("")}</div>` : ""}
       <button class="tfi-go">Start quiz</button>`);
     box.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { pick[b.dataset.k] = b.dataset.v; home(); });
-    box.querySelector(".tfi-go").onclick = () => socket.emit("tfi:start", pick, r => { if (box) r.error ? home(r.error) : ask(r.question); });
+    box.querySelector(".tfi-go").onclick = e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Starting…"; socket.timeout(8000).emit("tfi:start", pick, (err, r) => { if (box) err ? home("The quiz server did not reply. Refresh the page and try again.") : r.error ? home(r.error) : ask(r.question); }); };
   }
   function ask(q) {
     busy = false;

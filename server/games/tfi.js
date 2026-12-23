@@ -1,6 +1,6 @@
 // TFI quiz (solo). Answers stay on the server; every event replies through its ack.
 const fs = require("fs"), path = require("path");
-const { BANK, CATS } = require("../data/tfi-bank");
+const { BANK, CATS } = require("./tfi-bank");
 const FILE = path.join(process.env.DATA_DIR || path.join(__dirname, "../../data"), "tfi-daily.json");
 const LIMIT = 15000, SPEED = 90000, LIVES = 3;
 let played = {}; try { played = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) {}

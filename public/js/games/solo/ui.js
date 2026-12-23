@@ -23,11 +23,11 @@
   }
   function recordBlocks() {
     if (!bl.score || bl.saved) return; bl.saved = true;
-    const r = records(); r.blocks = [...r.blocks, { score: bl.score, t: bl.t || 0, date: today() }].sort((a, b) => b.score - a.score).slice(0, 5); keep("gameZoneSoloRecords", r);
+    const r = records(); r.blocks = [...r.blocks, { score: bl.score, date: today() }].sort((a, b) => b.score - a.score).slice(0, 5); keep("gameZoneSoloRecords", r);
   }
   const table = (head, rows) => `<div class="rec"><h3>Your records</h3>${rows.length ? `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(c => `<tr>${c.map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}</table>` : "<p>Finish a game to set your first record.</p>"}</div>`;
   const sudokuTable = () => table(["Level", "Best", "Average", "Mistakes", "Solved", "Date"], Object.entries(records().sudoku).sort().map(([k, o]) => { const [b, l] = k.split("-"); return [`${b}×${b} ${LV[l]}`, clock(o.best), clock(Math.round(o.total / o.solved)), o.miss, o.solved, o.date]; }));
-  const blocksTable = () => table(["Rank", "Score", "Time", "Date"], records().blocks.map((o, i) => [i + 1, o.score, clock(o.t), o.date]));
+  const blocksTable = () => table(["Rank", "Score", "Date"], records().blocks.map((o, i) => [i + 1, o.score, o.date]));
   function reward(game, won, gems) {   // no streak reset for solo games
     stats.played[game] = (stats.played[game] || 0) + 1; if (won) stats.wins[game] = (stats.wins[game] || 0) + 1;
     localStorage.setItem("gameZoneStats", JSON.stringify(stats));
@@ -75,7 +75,7 @@
   const shapeHTML = p => { const w = Math.max(...p.s.map(c => c[0])) + 1; return `<span class="shape" style="--w:${w}">${p.s.map(([x, y]) => `<i class="t${p.c}" style="grid-area:${y + 1}/${x + 1}"></i>`).join("")}</span>`; };
   function drawBlocks(flash = []) {
     keep("gameZoneBlocks", bl);
-    shell("Block Puzzle", `<p class="hud"><span>Score <b>${bl.score}</b></span><span>Time <b id="blT">${clock(bl.t || 0)}</b></span><span>Best <b>${best()}</b></span><span>${bl.msg}</span></p>
+    shell("Block Puzzle", `<p class="hud"><span>Score <b>${bl.score}</b></span><span>Best <b>${best()}</b></span><span>${bl.msg}</span></p>
       <div class="wrap"><div class="board">${bl.g.map((v, i) => `<i class="${v ? "t" + v : ""}${flash.includes(i) ? " flash" : ""}"></i>`).join("")}</div>
       ${bl.over ? over("Game over", `No block fits. You scored ${bl.score}.`, "Play again", "restart") : paused ? over("Paused", "Your board is saved until you leave the page.", "Resume", "pause") : ""}</div>
       <div class="tray">${bl.tray.map((p, k) => `<div data-p="${k}">${p ? shapeHTML(p) : ""}</div>`).join("")}</div>
@@ -152,6 +152,5 @@
     if (game === "sudoku") su ? drawSudoku() : newSudoku(); else bl ? drawBlocks() : newBlocks();
   };
   addEventListener("popstate", () => { if (!mode) return; cancel(); if (mode === "blocks") paused = true; mode = null; root.className = "solo hidden"; document.body.style.overflow = ""; try { renderLibrary(); } catch (e) {} });
-  setInterval(() => { if (mode === "blocks" && !paused && !bl.over && !document.hidden) { bl.t = (bl.t || 0) + 1; const el = q("#blT"); if (el) el.textContent = clock(bl.t); } }, 1000);
   setInterval(() => { if (mode === "sudoku" && !su.done && !document.hidden) { su.t++; q("#suT").textContent = clock(su.t); saveSu(); } }, 1000);
 })();
