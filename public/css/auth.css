@@ -1,0 +1,18 @@
+/* Login / register screen + the "playing as" row */
+html.logged-out body>*:not(.auth){display:none!important}
+.auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px}
+.auth-card{width:100%;max-width:400px;padding:32px 24px 22px;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 24px 70px var(--sh);text-align:center}
+.auth-logo{width:60px;height:60px;margin:0 auto 14px;border-radius:18px;display:grid;place-items:center;font:italic 700 34px var(--disp);color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2),var(--pink))}
+.auth h1{margin:0 0 6px;font-size:26px}
+.auth-sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:18px;border-radius:14px;background:var(--soft)}
+.auth .auth-tabs button{margin:0;min-height:42px;padding:6px;background:transparent;color:var(--muted);box-shadow:none}
+.auth .auth-tabs button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.auth label{display:block;text-align:left;font-weight:700;font-size:13px;margin-bottom:6px}
+.auth input{width:100%;margin:0;min-height:50px;font-size:17px}
+.auth-error{min-height:20px;margin:8px 0;color:var(--bad);font-size:13px;text-align:left}
+.auth .auth-go{width:100%;margin:0;min-height:52px;font-size:16px}
+.auth-note{margin:16px 0 0;color:var(--muted);font-size:12px}
+.signed-in{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:8px 8px 8px 14px;border-radius:14px;border:1px solid var(--line);background:var(--soft);font-size:13px}
+.signed-in span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.signed-in button{flex:none;margin:0;min-height:36px;padding:5px 14px;font-size:13px}

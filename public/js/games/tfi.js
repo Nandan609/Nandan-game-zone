@@ -21,7 +21,7 @@
     busy = false;
     show(`<p>${q.of ? `Question ${q.n} of ${q.of}` : `Question ${q.n}`} · ${q.cat} · Score ${q.score}${q.lives != null ? ` · Lives ${q.lives}` : ""}</p>
       <div class="tfi-bar"><i style="animation-duration:${q.limit}ms"></i></div><h3>${escapeHtml(q.text)}</h3>
-      <div class="tfi-opts">${q.options.map((o, i) => `<button data-i="${i}">${escapeHtml(o)}</button>`).join("")}</div><p class="tfi-msg" aria-live="polite"></p>`);
+      <div class="tfi-opts">${q.options.map((o, i) => `<button data-i="${i}"><span>${"ABCD"[i]}</span>${escapeHtml(o)}</button>`).join("")}</div><p class="tfi-msg" aria-live="polite"></p>`);
     box.querySelectorAll("[data-i]").forEach(b => b.onclick = () => answer(+b.dataset.i));
     clearTimeout(timer); timer = setTimeout(() => answer(-1), q.limit);
   }

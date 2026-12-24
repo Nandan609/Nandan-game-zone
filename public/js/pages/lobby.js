@@ -37,8 +37,6 @@ function renderLobby() {
           ? n + " players are in. You can start now, or wait for " + more + " more. Players who join later need your approval."
           : "Waiting for the host to start (" + more + " seat" + (more > 1 ? "s" : "") + " still open).");
   $("readyRow").innerHTML = canStart && room.phase === "lobby" ? `<button class="${me && me.ready ? "green" : "secondary"}" onclick="toggleReady()">${me && me.ready ? "✓ Ready · tap to undo" : "I'm ready"}</button>` : "";
-  $("waitCard").classList.toggle("hidden", full);
-  candyPromo();
   updateStartButton();
 }
 
@@ -58,8 +56,6 @@ function renderLobbyNoGame() {
   $("seatText").textContent = n + " joined";
   $("hostHint").textContent = isHost ? (n < 2 ? "Share the room code " + room.code + " with friends, then choose a game." : "Everyone here? Choose a game to continue.") : "Waiting for the host to choose a game. Room code " + room.code + ".";
   $("readyRow").innerHTML = "";
-  $("waitCard").classList.remove("hidden");
-  candyPromo();
   updateStartButton();
   if (isHost && pendingPick && !modalKey) { const g = pendingPick; pendingPick = null; chooseGame(g); }
 }

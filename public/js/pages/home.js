@@ -78,14 +78,13 @@ function leaveRoom() {
   leaveHomeView(); document.body.dataset.screen = "home"; setTimeout(chatUI, 0);
   sessionStorage.removeItem("gameZoneRoomCode");
   document.documentElement.classList.remove("restoring");
-  localStorage.removeItem("gameZonePlayerName");
   room = null; currentGame = null; renderedGame = null;
   stopLocalLoops();
   $("connect").classList.remove("hidden");
   $("lobby").classList.add("hidden");
   $("game").classList.add("hidden");
   $("leaveBtn").hidden = true; $("roomChip").classList.add("hidden");
-  $("playerName").value = ""; $("roomCode").value = "";
+  $("roomCode").value = "";
 }
 
 function shareRoom() {

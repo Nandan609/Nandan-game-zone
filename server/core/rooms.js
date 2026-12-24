@@ -52,6 +52,7 @@ function publicRoom(room, viewerId) {
     state = {
       ...state,
       moves: ownMove ? { [viewerId]: ownMove } : {},
+      submitted: Object.keys(room.state.moves),     // who has picked (not what)
       submittedCount: Object.keys(room.state.moves).length
     };
   }

@@ -8,7 +8,6 @@ socket.on("connect", () => {
 socket.on("room:resume-failed", () => {
   document.documentElement.classList.remove("restoring");
   sessionStorage.removeItem("gameZoneRoomCode");
-  localStorage.removeItem("gameZonePlayerName");
   room = null;
   showConnect();
   toast("Your previous room is no longer available. Join or create a room.");
