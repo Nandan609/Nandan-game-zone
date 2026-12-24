@@ -210,3 +210,7 @@ Server logic was tested with simulated sockets (solo games, computers, rematch, 
 7. **Trust and reliability:** report and block players, stronger profanity filter (also names), reconnect screen that keeps your seat, "waking up the server" page that keeps trying.
 
 Server data (leaderboard, reports) is stored in `data/` (set `DATA_DIR` to change). On hosts with a temporary disk the leaderboard resets when the server restarts.
+
+## Accounts on any device
+
+Name-only accounts are saved in `DATA_DIR/accounts.json`. Login is case sensitive. Use a host with a persistent disk, or accounts are lost on restart.

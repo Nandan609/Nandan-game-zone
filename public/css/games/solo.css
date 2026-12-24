@@ -19,13 +19,26 @@
 .solo .hud span+span{border-left:1px solid #ffffff1a}
 .solo .hud b{display:block;font-size:1.15rem;color:#ffd23f}
 .solo .wrap{position:relative;max-width:none;margin:0;padding:0}
-.solo .grid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:0;border:2px solid #7c5cff;border-radius:12px;overflow:hidden;background:#121a3d}
-.solo .grid .c{aspect-ratio:1;min-height:0;padding:0;border:0;border-right:1px solid #ffffff1c;border-bottom:1px solid #ffffff1c;border-radius:0;background:#121a3d;color:#67e8f9;font-size:1.3rem}
-.solo .grid .given{color:#fff}.solo .grid .peer{background:#1d2856}.solo .grid .same{background:#33458f}.solo .grid .sel{background:#6d4df2;color:#fff}.solo .grid .bad{color:#ff8a9c;background:#4a1830;text-decoration:underline}
-.solo .grid .br{border-right:2px solid #7c5cff}.solo .grid .bb{border-bottom:2px solid #7c5cff}.solo .grid small{font-size:.55rem;color:#a5b4fc}
+.solo .grid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:0;border:2px solid #8b6dff;border-radius:4px;background:#121a3d}
+.solo .grid button.c{position:relative;overflow:visible;aspect-ratio:1;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#121a3d;color:#5eead4;font-family:'Kalam',cursive;font-weight:700;font-size:1.55rem;line-height:1;transition:background-color .12s}
+.solo .grid button.c.given{color:#fff;background:#1a2250;font-family:'Manrope',system-ui,sans-serif;font-weight:800;font-size:1.3rem}
+.solo .grid button.c.peer{background:#263266}.solo .grid button.c.same{background:#3b4f9e}.solo .grid button.c.sel{background:#6d4df2;color:#fff}.solo .grid button.c.bad{color:#ff8a9c;background:#4a1830;text-decoration:underline}
+/* the general button glow, brightness and shine must not spill over neighbouring cells */
+.solo .grid button.c:hover:not(:disabled),.solo .grid button.c:active:not(:disabled){filter:none;box-shadow:none;transform:none}
+.solo .grid button.c:focus-visible{outline:0}
+/* grid lines, drawn on top so every cell keeps the same size */
+.solo .grid button.c::before{content:"";position:absolute;inset:0;border-right:1px solid #ffffff26;border-bottom:1px solid #ffffff26;pointer-events:none}
+.solo .grid button.c.br::before{border-right:2px solid #8b6dff}.solo .grid button.c.bb::before{border-bottom:2px solid #8b6dff}
+.solo .grid button.c.lc::before{border-right:0}.solo .grid button.c.lr::before{border-bottom:0}
+/* highlight ring: all four sides, above the grid lines */
+.solo .grid button.c::after{content:"";display:block;position:absolute;inset:0;z-index:1;background:none;transform:none;transition:none;pointer-events:none}
+.solo .grid button.c:focus-visible::after{box-shadow:inset 0 0 0 3px #67e8f9}
+@media (hover:hover){.solo .grid button.c:hover::after{box-shadow:inset 0 0 0 3px #67e8f9;background:#67e8f922}}
+.solo .grid small{font-family:'Manrope',system-ui,sans-serif;font-size:.55rem;color:#a5b4fc}
 .solo .is-paused .grid{visibility:hidden}
 .solo .pad{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;margin-top:12px}
-.solo .pad button{padding:0;min-height:48px;font-size:1.2rem}
+.solo .pad button{position:relative;padding:0;min-height:48px;font-family:'Manrope',system-ui,sans-serif;font-size:1.3rem;font-weight:800}
+.solo .pad button.full{opacity:.35;cursor:default}.solo .pad button.full i{position:absolute;top:2px;right:4px;font-size:.65rem;font-style:normal;color:#5eead4}
 .solo .tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
 .solo .actions{display:flex;gap:8px;margin-top:8px}
 .solo .actions button{flex:1;min-height:46px}

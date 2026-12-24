@@ -1,6 +1,7 @@
 (() => {
   const root = document.createElement("div"); root.className = "solo hidden"; root.setAttribute("role", "dialog"); document.body.appendChild(root);
   const q = s => root.querySelector(s), snd = n => { try { sfx.play(n); } catch (e) {} };
+  const full = v => su.vals.filter((x, i) => x === v && su.solution[i] === v).length >= su.b * su.b;   // every place for v is filled
   const clock = t => (t / 60 | 0) + ":" + String(t % 60).padStart(2, "0");
   const LV = ["Easy", "Medium", "Hard"], BEST = "gameZoneBlockBest";
   let mode = null, su = null, bl = null, paused = false, drag = null;
@@ -47,7 +48,7 @@
     saveSu();
     const s = su, n = s.b * s.b, sv = s.vals[s.sel];
     const cells = s.vals.map((v, i) => {
-      const c = ["c", s.puzzle[i] ? "given" : "", i === s.sel ? "sel" : s.P[s.sel].includes(i) ? "peer" : "", v && v === sv ? "same" : "", v && v !== s.solution[i] ? "bad" : "", i % s.b === s.b - 1 && i % n !== n - 1 ? "br" : "", (i / n | 0) % s.b === s.b - 1 && i < n * (n - 1) ? "bb" : ""].join(" ");
+      const c = ["c", s.puzzle[i] ? "given" : "", i === s.sel ? "sel" : s.P[s.sel].includes(i) ? "peer" : "", v && v === sv ? "same" : "", v && v !== s.solution[i] ? "bad" : "", i % s.b === s.b - 1 && i % n !== n - 1 ? "br" : "", (i / n | 0) % s.b === s.b - 1 && i < n * (n - 1) ? "bb" : "", i % n === n - 1 ? "lc" : "", i >= n * (n - 1) ? "lr" : ""].join(" ");
       return `<button type="button" data-i="${i}" class="${c}" aria-label="Row ${(i / n | 0) + 1} column ${i % n + 1} ${v || "empty"}">${v || `<small>${s.notes[i].join(" ")}</small>`}</button>`;
     }).join("");
     const rec = records().sudoku[s.b + "-" + s.level], off = s.done || s.paused ? "disabled" : "";
@@ -55,13 +56,13 @@
     shell("Sudoku", `<div class="opts"><div class="seg">${btn("b2", "4×4", s.b === 2)}${btn("b3", "9×9", s.b === 3)}</div><div class="seg">${LV.map((l, k) => btn("l" + k, l, s.level === k)).join("")}</div></div>
       <div class="status-row"><p class="hud"><span>Time <b id="suT">${clock(s.t)}</b></span><span>Mistakes <b>${s.miss}</b></span><span>Best <b>${rec ? clock(rec.best) : "–"}</b></span></p>${s.done ? "" : btn("pause", s.paused ? "▶ Resume" : "⏸ Pause")}</div>
       <div class="wrap${s.paused ? " is-paused" : ""}"><div class="grid" style="--n:${n}">${cells}</div>${s.done ? over(s.record ? "🏆 New best time!" : "Puzzle solved", `${clock(s.t)} with ${s.miss} mistakes`, "New puzzle", "new") : s.paused ? over("Paused", "The timer is stopped.", "Resume", "pause") : ""}</div>
-      <div class="pad" style="--n:${n}">${[...Array(n).keys()].map(k => key("v" + (k + 1), k + 1)).join("")}</div>
+      <div class="pad" style="--n:${n}">${[...Array(n).keys()].map(k => full(k + 1) ? `<button type="button" class="full" aria-label="${k + 1} complete" disabled>${k + 1}<i>✓</i></button>` : key("v" + (k + 1), k + 1)).join("")}</div>
       <div class="tools">${key("erase", "Erase")}${key("notes", s.pencil ? "Notes on" : "Notes", s.pencil)}${key("undo", "Undo")}${key("hint", "Hint (" + s.hints + ")")}</div>
       <div class="actions">${btn("restart", "Restart")}${btn("new", "New puzzle")}</div>${sudokuTable()}`);
   }
   function enter(v, hint) {
     const s = su, i = s.sel;
-    if (s.done || s.paused || s.puzzle[i] || s.vals[i] === s.solution[i] && v !== 0) return;
+    if (s.done || s.paused || s.puzzle[i] || v && full(v) || s.vals[i] === s.solution[i] && v !== 0) return;
     s.undo.push([i, s.vals.slice(), s.notes.map(a => a.slice())]);
     if (s.pencil && !hint && v) { if (!s.vals[i]) s.notes[i] = s.notes[i].includes(v) ? s.notes[i].filter(x => x !== v) : [...s.notes[i], v].sort(); }
     else {
@@ -137,7 +138,7 @@
     else if (a === "erase") enter(0);
     else if (a === "notes" && !su.paused) { su.pencil = !su.pencil; drawSudoku(); }
     else if (a === "undo" && !su.done && !su.paused) { const u = su.undo.pop(); if (u) { [su.sel, su.vals, su.notes] = u; drawSudoku(); } }
-    else if (a === "restart") { Object.assign(su, { vals: su.puzzle.slice(), notes: su.puzzle.map(() => []), undo: [], miss: su.done ? 0 : su.miss, t: su.done ? 0 : su.t, done: false, paused: false }); drawSudoku(); }
+    else if (a === "restart") { Object.assign(su, { vals: su.puzzle.slice(), notes: su.puzzle.map(() => []), undo: [], miss: 0, t: 0, hints: 3, pencil: false, sel: su.puzzle.indexOf(0), done: false, paused: false }); drawSudoku(); }
     else if (a === "hint" && su.hints && !su.done && !su.paused) {
       if (su.vals[su.sel] === su.solution[su.sel]) su.sel = su.vals.findIndex((v, i) => v !== su.solution[i]);
       su.hints--; enter(su.solution[su.sel], true);

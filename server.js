@@ -11,6 +11,7 @@ const loop = require("./server/core/loop");
 const admin = require("./server/core/admin");
 const persist = require("./server/core/persist");
 const community = require("./server/core/community");
+const accounts = require("./server/core/accounts");
 const { list: gameList } = require("./server/games");
 
 const app = express();
@@ -19,6 +20,7 @@ const io = new Server(server);
 R.init(io);
 
 admin.mount(app);
+accounts.mount(app, express);
 community.mount(app, io);
 app.use(express.static(path.join(__dirname, "public")));
 
